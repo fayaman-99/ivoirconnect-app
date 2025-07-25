@@ -1,12 +1,18 @@
+
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import {
   LayoutGrid,
   Package,
   Settings2,
   PanelLeft,
   User,
+  LogOut,
 } from "lucide-react";
 import {
   usePathname
@@ -28,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardLayout({
   children,
@@ -35,12 +42,60 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setUser(user);
+      } else {
+        router.push("/login");
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [router]);
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push("/login");
+  };
 
   const navItems = [
     { href: "/dashboard", icon: LayoutGrid, label: "Commandes" },
     { href: "/dashboard/products", icon: Package, label: "Produits" },
     { href: "/dashboard/settings", icon: Settings2, label: "Paramètres" },
   ];
+
+  if (loading) {
+    return (
+        <div className="flex min-h-screen w-full flex-col bg-muted/40">
+            <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-card sm:flex">
+                <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                </nav>
+            </aside>
+            <div className="flex flex-col sm:gap-4 sm:py-4 sm:pl-14">
+                <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
+                   <Skeleton className="h-8 w-8 sm:hidden" />
+                   <div className="relative ml-auto flex-1 md:grow-0">
+                       <Skeleton className="h-6 w-32" />
+                   </div>
+                   <Skeleton className="h-8 w-8 rounded-full" />
+                </header>
+                <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+                   <Skeleton className="h-64 w-full" />
+                </main>
+            </div>
+        </div>
+    );
+  }
 
   const desktopNav = (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-card sm:flex">
@@ -120,7 +175,7 @@ export default function DashboardLayout({
           {mobileNav}
           <div className="relative ml-auto flex-1 md:grow-0">
              <h1 className="text-xl font-semibold">
-                {navItems.find(item => pathname === item.href)?.label}
+                {navItems.find(item => pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard'))?.label}
             </h1>
           </div>
           <DropdownMenu>
@@ -136,11 +191,14 @@ export default function DashboardLayout({
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Mon Compte</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Paramètres</DropdownMenuItem>
-              <DropdownMenuItem>Support</DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/settings">Paramètres</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled>Support</DropdownMenuItem>
               <DropdownMenuSeparator />
-               <DropdownMenuItem asChild>
-                 <Link href="/">Déconnexion</Link>
+               <DropdownMenuItem onClick={handleLogout}>
+                 <LogOut className="mr-2 h-4 w-4" />
+                 Déconnexion
                </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
