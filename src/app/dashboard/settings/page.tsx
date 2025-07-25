@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, Upload } from "lucide-react";
+import { Eye } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -165,8 +165,8 @@ export default function DashboardSettingsPage() {
 
 
   return (
+    <form onSubmit={handleSaveChanges}>
     <Card>
-      <form onSubmit={handleSaveChanges}>
         <CardHeader>
             <CardTitle>Paramètres de l'établissement</CardTitle>
             <CardDescription>
@@ -246,7 +246,7 @@ export default function DashboardSettingsPage() {
         <CardFooter className="border-t px-6 py-4">
             <Button type="submit">Enregistrer les modifications</Button>
         </CardFooter>
-      </form>
     </Card>
+    </form>
   );
 }
