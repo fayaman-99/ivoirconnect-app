@@ -37,6 +37,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 const products = [
     { name: "Alloco & Poulet Braisé", price: "5,000 FCFA", category: "Plats", image: "https://placehold.co/64x64.png", hint: "grilled chicken" },
@@ -45,6 +53,8 @@ const products = [
     { name: "Frites de Patate Douce", price: "2,000 FCFA", category: "Accompagnements", image: "https://placehold.co/64x64.png", hint: "sweet potato" },
     { name: "Mousse au Chocolat", price: "2,500 FCFA", category: "Desserts", image: "https://placehold.co/64x64.png", hint: "chocolate mousse" },
 ];
+
+const categories = [...new Set(products.map(p => p.category))];
 
 export default function DashboardProductsPage() {
   return (
@@ -117,7 +127,16 @@ export default function DashboardProductsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="category">Catégorie</Label>
-                                    <Input id="category" placeholder="Plats, Boissons..." />
+                                    <Select>
+                                      <SelectTrigger id="category">
+                                        <SelectValue placeholder="Sélectionner" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {categories.map(category => (
+                                          <SelectItem key={category} value={category}>{category}</SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
                                 </div>
                             </div>
                              <div className="grid gap-2">
