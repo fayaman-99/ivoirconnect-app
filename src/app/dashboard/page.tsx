@@ -1,0 +1,124 @@
+import {
+  Badge,
+} from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { MoreHorizontal, Store, Truck } from "lucide-react";
+
+const orders = [
+  { id: "CMD001", customer: "Kouassi Jean", date: "2023-11-23", status: "Livré", type: "Livraison", total: "15,000 FCFA" },
+  { id: "CMD002", customer: "Table 5", date: "2023-11-24", status: "En attente", type: "Sur place", total: "8,500 FCFA" },
+  { id: "CMD003", customer: "Fatima Diallo", date: "2023-11-24", status: "Annulé", type: "Livraison", total: "12,000 FCFA" },
+  { id: "CMD004", customer: "Table 2", date: "2023-11-25", status: "Livré", type: "Sur place", total: "25,000 FCFA" },
+  { id: "CMD005", customer: "Adama Traoré", date: "2023-11-26", status: "En attente", type: "Livraison", total: "5,500 FCFA" },
+];
+
+export default function DashboardOrdersPage() {
+  return (
+    <Tabs defaultValue="all">
+      <div className="flex items-center">
+        <TabsList>
+          <TabsTrigger value="all">Tout</TabsTrigger>
+          <TabsTrigger value="pending">En attente</TabsTrigger>
+          <TabsTrigger value="delivered">Livré</TabsTrigger>
+          <TabsTrigger value="cancelled" className="hidden sm:flex">Annulé</TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="all">
+        <Card>
+          <CardHeader>
+            <CardTitle>Commandes</CardTitle>
+            <CardDescription>
+              Gérez les commandes de votre établissement.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Client / Table</TableHead>
+                  <TableHead className="hidden sm:table-cell">Type</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Date</TableHead>
+                  <TableHead className="text-right">Montant</TableHead>
+                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {orders.map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell>
+                      <div className="font-medium">{order.customer}</div>
+                      <div className="hidden text-sm text-muted-foreground md:inline">{order.id}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <div className="flex items-center gap-2">
+                        {order.type === 'Livraison' ? <Truck className="h-4 w-4 text-muted-foreground" /> : <Store className="h-4 w-4 text-muted-foreground" />}
+                        {order.type}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge variant={
+                        order.status === "Livré" ? "default" :
+                        order.status === "En attente" ? "secondary" :
+                        "destructive"}
+                        className={order.status === "Livré" ? "bg-primary/80" : ""}
+                      >
+                        {order.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{order.date}</TableCell>
+                    <TableCell className="text-right">{order.total}</TableCell>
+                    <TableCell>
+                       <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuItem>Voir les détails</DropdownMenuItem>
+                          <DropdownMenuItem>Marquer comme livré</DropdownMenuItem>
+                          <DropdownMenuItem className="text-destructive">Annuler</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+}
