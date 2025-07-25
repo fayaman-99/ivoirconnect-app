@@ -33,19 +33,6 @@ export default function Home() {
                     La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez des commandes en quelques clics.
                   </p>
                 </div>
-                <div className="flex flex-col gap-2 min-[400px]:flex-row">
-                  <Button size="lg" asChild>
-                    <Link href="/signup" prefetch={false}>
-                      Commencer gratuitement
-                      <ArrowRight className="ml-2 h-4 w-4" />
-                    </Link>
-                  </Button>
-                  <Button size="lg" variant="secondary" asChild>
-                     <Link href="/menu/demo" prefetch={false}>
-                      Voir une démo
-                    </Link>
-                  </Button>
-                </div>
               </div>
               <img
                 src="https://placehold.co/600x400.png"
