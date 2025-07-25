@@ -1,3 +1,7 @@
+
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -46,7 +51,7 @@ import {
 } from "@/components/ui/select";
 
 
-const products = [
+const initialProducts = [
     { name: "Alloco & Poulet Braisé", price: "5,000 FCFA", category: "Plats", image: "https://placehold.co/64x64.png", hint: "grilled chicken" },
     { name: "Jus de Bissap", price: "1,000 FCFA", category: "Boissons", image: "https://placehold.co/64x64.png", hint: "hibiscus juice" },
     { name: "Garba", price: "1,500 FCFA", category: "Plats", image: "https://placehold.co/64x64.png", hint: "cassava semolina" },
@@ -54,9 +59,19 @@ const products = [
     { name: "Mousse au Chocolat", price: "2,500 FCFA", category: "Desserts", image: "https://placehold.co/64x64.png", hint: "chocolate mousse" },
 ];
 
-const categories = [...new Set(products.map(p => p.category))];
-
 export default function DashboardProductsPage() {
+  const [products, setProducts] = useState(initialProducts);
+  const [categories, setCategories] = useState([...new Set(initialProducts.map(p => p.category))]);
+  const [newCategory, setNewCategory] = useState("");
+
+  const handleAddCategory = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (newCategory && !categories.includes(newCategory)) {
+      setCategories(prev => [...prev, newCategory]);
+    }
+    setNewCategory(""); 
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -78,6 +93,7 @@ export default function DashboardProductsPage() {
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
+                      <form onSubmit={handleAddCategory}>
                         <DialogHeader>
                             <DialogTitle>Ajouter une nouvelle catégorie</DialogTitle>
                             <DialogDescription>
@@ -87,12 +103,20 @@ export default function DashboardProductsPage() {
                         <div className="grid gap-4 py-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="category-name">Nom de la catégorie</Label>
-                                <Input id="category-name" placeholder="Ex: Boissons" />
+                                <Input 
+                                  id="category-name" 
+                                  placeholder="Ex: Boissons" 
+                                  value={newCategory}
+                                  onChange={(e) => setNewCategory(e.target.value)}
+                                />
                             </div>
                         </div>
                         <DialogFooter>
-                            <Button type="submit">Enregistrer</Button>
+                            <DialogClose asChild>
+                              <Button type="submit">Enregistrer</Button>
+                            </DialogClose>
                         </DialogFooter>
+                      </form>
                     </DialogContent>
                 </Dialog>
                 <Dialog>
@@ -213,3 +237,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
