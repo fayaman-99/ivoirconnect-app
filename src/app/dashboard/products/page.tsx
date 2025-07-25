@@ -162,18 +162,27 @@ export default function DashboardProductsPage() {
       hint: imageHint,
     };
 
-    if (editingProduct && editingProduct.id) {
-      const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-      await updateDoc(productRef, newProductData);
-      toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
-    } else {
-      await addDoc(collection(db, "establishments", currentUser.uid, "products"), newProductData);
-      toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
+    try {
+        if (editingProduct && editingProduct.id) {
+            const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
+            await updateDoc(productRef, newProductData);
+            toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
+        } else {
+            await addDoc(collection(db, "establishments", currentUser.uid, "products"), newProductData);
+            toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
+        }
+        
+        await fetchProducts(currentUser.uid);
+        setLocalCategories([]); // Reset local categories after successful add/edit
+        resetProductDialog();
+    } catch (e) {
+        console.error("Error saving product:", e);
+        toast({
+            variant: "destructive",
+            title: "Erreur de sauvegarde",
+            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firestore."
+        });
     }
-    
-    await fetchProducts(currentUser.uid);
-    setLocalCategories([]); // Reset local categories after successful add/edit
-    resetProductDialog();
   };
 
   const handleEditClick = (product: Product) => {
@@ -183,10 +192,19 @@ export default function DashboardProductsPage() {
 
   const handleDeleteProduct = async (productId: string) => {
     if (!currentUser) return;
-    const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
-    await deleteDoc(productRef);
-    toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
-    await fetchProducts(currentUser.uid);
+    try {
+        const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
+        await deleteDoc(productRef);
+        toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
+        await fetchProducts(currentUser.uid);
+    } catch (e) {
+        console.error("Error deleting product:", e);
+        toast({
+            variant: "destructive",
+            title: "Erreur de suppression",
+            description: "Impossible de supprimer le produit. Vérifiez vos règles de sécurité Firestore."
+        });
+    }
   };
   
   const resetProductDialog = () => {
@@ -412,5 +430,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
