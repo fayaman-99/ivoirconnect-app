@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc, onSnapshot } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -40,40 +40,36 @@ export default function DashboardSettingsPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (user) {
         setCurrentUser(user);
-        try {
-            const establishmentRef = doc(db, "establishments", user.uid);
-            const establishmentSnap = await getDoc(establishmentRef);
-            if (establishmentSnap.exists()) {
-              const data = establishmentSnap.data();
-              setEstablishment({
-                name: data.name || "",
-                description: data.description || "Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.",
-                slug: data.slug || "",
-                openingHours: data.openingHours || "Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé",
-                logo: data.logo || "",
-              });
-            } else {
-                 setEstablishment({ name: '', description: '', slug: '', openingHours: '' });
-            }
-        } catch (error) {
+        const establishmentRef = doc(db, "establishments", user.uid);
+        const unsubscribeSnapshot = onSnapshot(establishmentRef, (doc) => {
+          if (doc.exists()) {
+            const data = doc.data() as Establishment;
+            setEstablishment(data);
+          } else {
+             setEstablishment({ name: '', description: 'Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.', slug: '', openingHours: 'Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé', logo: '' });
+          }
+          setIsLoading(false);
+        }, (error) => {
             console.error("Error fetching establishment data:", error);
             toast({
                 variant: "destructive",
                 title: "Erreur de chargement",
-                description: "Impossible de charger les données de l'établissement. Vérifiez vos règles de sécurité Firestore."
+                description: "Impossible de charger les données de l'établissement."
             });
-            setEstablishment(null);
-        }
+            setIsLoading(false);
+        });
+        return () => unsubscribeSnapshot();
       } else {
         setCurrentUser(null);
         setEstablishment(null);
+        setIsLoading(false);
       }
-      setIsLoading(false);
     });
-    return () => unsubscribe();
+
+    return () => unsubscribeAuth();
   }, [toast]);
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
@@ -96,7 +92,7 @@ export default function DashboardSettingsPage() {
                 title: "Erreur de chargement du logo",
                 description: "Impossible de téléverser le logo. Vérifiez vos règles de sécurité Storage."
             });
-            return; // Stop the save process if logo upload fails
+            return;
         }
       }
 
@@ -110,13 +106,13 @@ export default function DashboardSettingsPage() {
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       try {
           await updateDoc(establishmentRef, updatedData);
-          setEstablishment(prev => prev ? { ...prev, ...updatedData } : null);
-          setLogoFile(null); // Reset file input state
+          setLogoFile(null); 
           toast({
               title: "Modifications enregistrées",
               description: "Les informations de votre établissement ont été mises à jour."
           });
       } catch (error) {
+          console.error("Error updating document:", error)
           toast({
               variant: "destructive",
               title: "Erreur",
@@ -157,7 +153,7 @@ export default function DashboardSettingsPage() {
                   <CardTitle>Paramètres</CardTitle>
               </CardHeader>
               <CardContent>
-                  <p>Veuillez vous connecter pour gérer les paramètres de votre établissement. Si le problème persiste, vérifiez vos règles de sécurité Firestore.</p>
+                  <p>Veuillez vous connecter pour gérer les paramètres de votre établissement.</p>
               </CardContent>
           </Card>
       )
@@ -174,30 +170,32 @@ export default function DashboardSettingsPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6">
-            <Card className="bg-muted/40">
-                <CardHeader>
-                    <CardTitle className="text-lg">Votre Page Menu</CardTitle>
-                    <CardDescription>
-                        Ceci est le lien unique que vous pouvez partager avec vos clients.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center gap-2">
-                        <Input
-                            id="menu-url"
-                            readOnly
-                            value={`${window.location.origin}/menu/${establishment.slug}`}
-                            className="bg-background"
-                        />
-                        <Button variant="secondary" asChild>
-                        <Link href={`/menu/${establishment.slug}`} target="_blank">
-                            <Eye className="mr-2 h-4 w-4" />
-                            Voir la page
-                        </Link>
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
+            {establishment.slug && (
+              <Card className="bg-muted/40">
+                  <CardHeader>
+                      <CardTitle className="text-lg">Votre Page Menu</CardTitle>
+                      <CardDescription>
+                          Ceci est le lien unique que vous pouvez partager avec vos clients.
+                      </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                      <div className="flex items-center gap-2">
+                          <Input
+                              id="menu-url"
+                              readOnly
+                              value={`${window.location.origin}/menu/${establishment.slug}`}
+                              className="bg-background"
+                          />
+                          <Button variant="secondary" asChild>
+                          <Link href={`/menu/${establishment.slug}`} target="_blank">
+                              <Eye className="mr-2 h-4 w-4" />
+                              Voir la page
+                          </Link>
+                          </Button>
+                      </div>
+                  </CardContent>
+              </Card>
+            )}
 
             <div className="grid gap-3">
                 <Label htmlFor="name">Nom de l'établissement</Label>
@@ -222,12 +220,12 @@ export default function DashboardSettingsPage() {
                 <Label htmlFor="logo">Logo</Label>
                  {establishment.logo && !logoFile && (
                     <div className="mb-4">
-                        <Image src={establishment.logo} alt="Logo actuel" width={80} height={80} className="rounded-md" />
+                        <Image src={establishment.logo} alt="Logo actuel" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
                  {logoFile && (
                     <div className="mb-4">
-                        <Image src={URL.createObjectURL(logoFile)} alt="Aperçu du nouveau logo" width={80} height={80} className="rounded-md" />
+                        <Image src={URL.createObjectURL(logoFile)} alt="Aperçu du nouveau logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
                 <Input id="logo" type="file" onChange={(e) => setLogoFile(e.target.files ? e.target.files[0] : null)} accept="image/*" />
