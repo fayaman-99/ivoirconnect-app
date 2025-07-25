@@ -100,24 +100,26 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const newProduct: Product = {
-      id: editingProduct ? editingProduct.id : Date.now(),
+    const newProductData = {
       name: formData.get("name") as string,
       description: formData.get("description") as string,
       price: formData.get("price") as string,
       category: formData.get("category") as string,
-      image: editingProduct?.image || "https://placehold.co/64x64.png",
-      hint: editingProduct?.hint || "food"
     };
 
     if (editingProduct) {
-        setProducts(products.map(p => p.id === newProduct.id ? newProduct : p));
+      setProducts(products.map(p => p.id === editingProduct.id ? { ...editingProduct, ...newProductData } : p));
     } else {
-        setProducts([newProduct, ...products]);
+      const newProduct: Product = {
+        id: Date.now(),
+        ...newProductData,
+        image: "https://placehold.co/64x64.png",
+        hint: "food"
+      };
+      setProducts([newProduct, ...products]);
     }
     
-    setIsProductDialogOpen(false);
-    setEditingProduct(null);
+    resetProductDialog();
   };
 
   const handleEditClick = (product: Product) => {
@@ -176,16 +178,21 @@ export default function DashboardProductsPage() {
                         </div>
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button variant="outline">Annuler</Button>
+                                <Button variant="outline" type="button">Annuler</Button>
                             </DialogClose>
                             <Button type="submit">Enregistrer</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
                 </Dialog>
-                <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
+                <Dialog open={isProductDialogOpen} onOpenChange={(isOpen) => {
+                  setIsProductDialogOpen(isOpen);
+                  if (!isOpen) {
+                    setEditingProduct(null);
+                  }
+                }}>
                     <DialogTrigger asChild>
-                        <Button size="sm" className="gap-1" onClick={() => setEditingProduct(null)}>
+                         <Button size="sm" className="gap-1">
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                             Ajouter un produit
@@ -302,7 +309,8 @@ export default function DashboardProductsPage() {
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                             <AlertDialogCancel>Annuler</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</DropdownMenuItem>
+                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                            </AlertDialogFooter>
                         </AlertDialogContent>
                         </AlertDialog>
                     </DropdownMenuContent>
