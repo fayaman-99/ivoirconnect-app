@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,54 +54,83 @@ export default function DashboardProductsPage() {
             <div>
                 <CardTitle>Produits</CardTitle>
                 <CardDescription>
-                Gérez les produits de votre établissement.
+                Gérez les produits et les catégories de votre établissement.
                 </CardDescription>
             </div>
-            <Dialog>
-                <DialogTrigger asChild>
-                    <Button size="sm" className="gap-1">
-                        <PlusCircle className="h-3.5 w-3.5" />
-                        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                        Ajouter un produit
-                        </span>
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Ajouter un nouveau produit</DialogTitle>
-                        <DialogDescription>
-                            Remplissez les informations ci-dessous pour ajouter un produit à votre menu.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Nom</Label>
-                            <Input id="name" placeholder="Nom du produit" />
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="description">Description</Label>
-                            <Textarea id="description" placeholder="Description du produit" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
+            <div className="flex gap-2">
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button size="sm" variant="outline" className="gap-1">
+                            <Tag className="h-3.5 w-3.5" />
+                            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                            Ajouter une catégorie
+                            </span>
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Ajouter une nouvelle catégorie</DialogTitle>
+                            <DialogDescription>
+                                Créez une nouvelle catégorie pour organiser vos produits.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
                             <div className="grid gap-2">
-                                <Label htmlFor="price">Prix (FCFA)</Label>
-                                <Input id="price" type="number" placeholder="5000" />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="category">Catégorie</Label>
-                                <Input id="category" placeholder="Plats, Boissons..." />
+                                <Label htmlFor="category-name">Nom de la catégorie</Label>
+                                <Input id="category-name" placeholder="Ex: Boissons" />
                             </div>
                         </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="picture">Image</Label>
-                            <Input id="picture" type="file" />
+                        <DialogFooter>
+                            <Button type="submit">Enregistrer</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button size="sm" className="gap-1">
+                            <PlusCircle className="h-3.5 w-3.5" />
+                            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                            Ajouter un produit
+                            </span>
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Ajouter un nouveau produit</DialogTitle>
+                            <DialogDescription>
+                                Remplissez les informations ci-dessous pour ajouter un produit à votre menu.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="name">Nom</Label>
+                                <Input id="name" placeholder="Nom du produit" />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="description">Description</Label>
+                                <Textarea id="description" placeholder="Description du produit" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="price">Prix (FCFA)</Label>
+                                    <Input id="price" type="number" placeholder="5000" />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="category">Catégorie</Label>
+                                    <Input id="category" placeholder="Plats, Boissons..." />
+                                </div>
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="picture">Image</Label>
+                                <Input id="picture" type="file" />
+                            </div>
                         </div>
-                    </div>
-                    <DialogFooter>
-                        <Button type="submit">Enregistrer</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                        <DialogFooter>
+                            <Button type="submit">Enregistrer</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            </div>
         </div>
       </CardHeader>
       <CardContent>
