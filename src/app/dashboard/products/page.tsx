@@ -215,7 +215,7 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="description">Description</Label>
-                                <Textarea id="description" name="description" placeholder="Description du produit" defaultValue={editingProduct?.description} required/>
+                                <Textarea id="description" name="description" placeholder="Description du produit" defaultValue={editingProduct?.description}/>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
