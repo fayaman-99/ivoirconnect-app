@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState, useEffect, FormEvent } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -60,10 +60,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, setDoc, getDoc } from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { useToast } from "@/hooks/use-toast";
 
 
 type Product = {
-    id: number;
+    id: string;
     name: string;
     price: string;
     category: string;
@@ -72,53 +77,98 @@ type Product = {
     hint: string;
 };
 
-const initialProducts: Product[] = [
-    { id: 1, name: "Alloco & Poulet Braisé", price: "5000", description: "Le meilleur poulet", category: "Plats", image: "https://placehold.co/64x64.png", hint: "grilled chicken" },
-    { id: 2, name: "Jus de Bissap", price: "1000", description: "Jus de foléré", category: "Boissons", image: "https://placehold.co/64x64.png", hint: "hibiscus juice" },
-    { id: 3, name: "Garba", price: "1500", description: "Attiéké et poisson", category: "Plats", image: "https://placehold.co/64x64.png", hint: "cassava semolina" },
-    { id: 4, name: "Frites de Patate Douce", price: "2000", description: "Croustillantes", category: "Accompagnements", image: "https://placehold.co/64x64.png", hint: "sweet potato" },
-    { id: 5, name: "Mousse au Chocolat", price: "2500", description: "Un délice", category: "Desserts", image: "https://placehold.co/64x64.png", hint: "chocolate mousse" },
-];
-
 export default function DashboardProductsPage() {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [categories, setCategories] = useState([...new Set(initialProducts.map(p => p.category))]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const { toast } = useToast();
 
-  const handleAddCategory = (e: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        setCurrentUser(user);
+        await fetchCategories(user.uid);
+        await fetchProducts(user.uid);
+      } else {
+        setCurrentUser(null);
+        setProducts([]);
+        setCategories([]);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+  
+  const fetchCategories = async (userId: string) => {
+    const establishmentRef = doc(db, "establishments", userId);
+    const establishmentSnap = await getDoc(establishmentRef);
+    if (establishmentSnap.exists() && establishmentSnap.data().categories) {
+      setCategories(establishmentSnap.data().categories);
+    }
+  };
+
+  const fetchProducts = async (userId: string) => {
+    const productsCollection = collection(db, "establishments", userId, "products");
+    const productsSnapshot = await getDocs(productsCollection);
+    const productsList = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+    setProducts(productsList);
+  };
+  
+  const updateCategoriesInFirestore = async (newCategories: string[]) => {
+      if (!currentUser) return;
+      const establishmentRef = doc(db, "establishments", currentUser.uid);
+      await updateDoc(establishmentRef, { categories: newCategories });
+  }
+
+  const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newCategory && !categories.includes(newCategory)) {
-      setCategories(prev => [...prev, newCategory].sort());
+      const updatedCategories = [...categories, newCategory].sort();
+      setCategories(updatedCategories);
+      await updateCategoriesInFirestore(updatedCategories);
     }
     setNewCategory("");
     setIsAddCategoryOpen(false);
   };
   
-  const handleProductFormSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!currentUser) return;
+
     const formData = new FormData(e.currentTarget);
+    const imageFile = formData.get("picture") as File;
+    let imageUrl = editingProduct?.image || "https://placehold.co/64x64.png";
+    let imageHint = editingProduct?.hint || "food";
+
+    if (imageFile && imageFile.size > 0) {
+        const storage = getStorage();
+        const storageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}_${imageFile.name}`);
+        await uploadBytes(storageRef, imageFile);
+        imageUrl = await getDownloadURL(storageRef);
+    }
+
     const newProductData = {
       name: formData.get("name") as string,
       description: formData.get("description") as string,
       price: formData.get("price") as string,
       category: formData.get("category") as string,
+      image: imageUrl,
+      hint: imageHint,
     };
 
     if (editingProduct) {
-      setProducts(products.map(p => p.id === editingProduct.id ? { ...editingProduct, ...newProductData } : p));
+      const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
+      await updateDoc(productRef, newProductData);
+      toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
     } else {
-      const newProduct: Product = {
-        id: Date.now(),
-        ...newProductData,
-        image: "https://placehold.co/64x64.png",
-        hint: "food"
-      };
-      setProducts([newProduct, ...products]);
+      await addDoc(collection(db, "establishments", currentUser.uid, "products"), newProductData);
+      toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
     }
     
+    fetchProducts(currentUser.uid);
     resetProductDialog();
   };
 
@@ -127,8 +177,12 @@ export default function DashboardProductsPage() {
     setIsProductDialogOpen(true);
   };
 
-  const handleDeleteProduct = (productId: number) => {
-    setProducts(products.filter(p => p.id !== productId));
+  const handleDeleteProduct = async (productId: string) => {
+    if (!currentUser) return;
+    const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
+    await deleteDoc(productRef);
+    toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
+    fetchProducts(currentUser.uid);
   };
   
   const resetProductDialog = () => {
@@ -139,6 +193,19 @@ export default function DashboardProductsPage() {
   const handleOpenProductDialog = (product: Product | null) => {
     setEditingProduct(product);
     setIsProductDialogOpen(true);
+  }
+
+  if (!currentUser) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Produits</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>Veuillez vous connecter pour gérer vos produits.</p>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -243,8 +310,14 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" name="picture" type="file" />
+                                <Input id="picture" name="picture" type="file" accept="image/*" />
                             </div>
+                             {editingProduct?.image && (
+                                <div className="grid gap-2">
+                                    <Label>Image actuelle</Label>
+                                    <Image src={editingProduct.image} alt="Image actuelle" width={64} height={64} className="rounded-md" />
+                                </div>
+                            )}
                         </div>
                         <DialogFooter>
                            <DialogClose asChild>
@@ -278,7 +351,7 @@ export default function DashboardProductsPage() {
               <TableRow key={product.id}>
                 <TableCell className="hidden sm:table-cell">
                   <Image
-                    alt="Product image"
+                    alt={product.name}
                     className="aspect-square rounded-md object-cover"
                     height="64"
                     src={product.image}
@@ -335,3 +408,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
