@@ -176,7 +176,7 @@ export default function MenuPage() {
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValuechange={setPaymentMethod}>
+                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod}>
                                   <Label>Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
