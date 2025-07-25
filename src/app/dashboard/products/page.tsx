@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, setDoc, getDoc } from "firebase/firestore";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, getDoc } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
@@ -168,7 +168,7 @@ export default function DashboardProductsPage() {
       toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
     }
     
-    fetchProducts(currentUser.uid);
+    await fetchProducts(currentUser.uid);
     resetProductDialog();
   };
 
@@ -182,7 +182,7 @@ export default function DashboardProductsPage() {
     const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
     await deleteDoc(productRef);
     toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
-    fetchProducts(currentUser.uid);
+    await fetchProducts(currentUser.uid);
   };
   
   const resetProductDialog = () => {
