@@ -122,7 +122,7 @@ export default function MenuPage() {
                             <SheetTitle>Valider ma commande</SheetTitle>
                         </SheetHeader>
                         <div className="flex-grow overflow-y-auto pr-4 -mr-4">
-                            <div className="space-y-4 my-4">
+                            <form className="space-y-4 my-4">
                                 {cart.map(item => (
                                     <div key={item.product.id} className="flex items-center justify-between">
                                         <div>
@@ -130,16 +130,16 @@ export default function MenuPage() {
                                             <p className="text-sm text-muted-foreground">{(item.product.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => removeFromCart(item.product.id)}><Minus className="h-4 w-4" /></Button>
+                                            <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => removeFromCart(item.product.id)}><Minus className="h-4 w-4" /></Button>
                                             <span>{item.quantity}</span>
-                                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => addToCart(item.product)}><Plus className="h-4 w-4" /></Button>
+                                            <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => addToCart(item.product)}><Plus className="h-4 w-4" /></Button>
                                         </div>
                                     </div>
                                 ))}
-                            </div>
-                            <Separator />
-                            <div className="mt-4 space-y-4">
-                               <RadioGroup defaultValue="sur-place" onValueChange={setOrderType}>
+                            
+                                <Separator />
+                                <div className="space-y-4">
+                                <RadioGroup defaultValue="sur-place" onValueChange={setOrderType}>
                                   <Label>Type de commande</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="sur-place" id="sur-place" />
@@ -160,18 +160,22 @@ export default function MenuPage() {
                                     <div className="space-y-2">
                                          <div className="grid w-full max-w-sm items-center gap-1.5">
                                             <Label htmlFor="client-name">Nom du client</Label>
-                                            <Input type="text" id="client-name" placeholder="Ex: Kouassi Jean" />
+                                            <Input type="text" id="client-name" placeholder="Ex: Kouassi Jean" required />
+                                        </div>
+                                        <div className="grid w-full max-w-sm items-center gap-1.5">
+                                            <Label htmlFor="phone-number">Numéro de téléphone</Label>
+                                            <Input type="tel" id="phone-number" placeholder="Ex: 0707070707" required />
                                         </div>
                                         <div className="grid w-full max-w-sm items-center gap-1.5">
                                             <Label htmlFor="delivery-address">Adresse de livraison</Label>
-                                            <Textarea id="delivery-address" placeholder="Ex: Cocody Angré 7ème tranche" />
+                                            <Textarea id="delivery-address" placeholder="Ex: Cocody Angré 7ème tranche" required />
                                         </div>
                                     </div>
                                 )}
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValue-change={setPaymentMethod}>
+                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod}>
                                   <Label>Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
@@ -183,6 +187,7 @@ export default function MenuPage() {
                                   </div>
                                 </RadioGroup>
                             </div>
+                            </form>
                         </div>
                         <SheetFooter className="mt-auto">
                             <div className="w-full space-y-2">
@@ -191,7 +196,7 @@ export default function MenuPage() {
                                     <span>{totalPrice.toLocaleString('fr-FR')} FCFA</span>
                                 </div>
                                 <SheetClose asChild>
-                                  <Button type="submit" className="w-full" size="lg">Confirmer la commande</Button>
+                                  <Button type="submit" form="order-form" className="w-full" size="lg">Confirmer la commande</Button>
                                 </SheetClose>
                             </div>
                         </SheetFooter>
