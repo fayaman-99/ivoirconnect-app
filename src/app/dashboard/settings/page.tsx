@@ -3,6 +3,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,9 +16,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye } from "lucide-react";
+import { Eye, Upload } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,11 +29,13 @@ type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
+    logo?: string;
 };
 
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
@@ -49,6 +53,7 @@ export default function DashboardSettingsPage() {
                 description: data.description || "Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.",
                 slug: data.slug || "",
                 openingHours: data.openingHours || "Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé",
+                logo: data.logo || "",
               });
             } else {
                  setEstablishment({ name: '', description: '', slug: '', openingHours: '' });
@@ -60,7 +65,6 @@ export default function DashboardSettingsPage() {
                 title: "Erreur de chargement",
                 description: "Impossible de charger les données de l'établissement. Vérifiez vos règles de sécurité Firestore."
             });
-            // Ensure we don't show an empty form if we fail to load
             setEstablishment(null);
         }
       } else {
@@ -77,16 +81,37 @@ export default function DashboardSettingsPage() {
       if (!currentUser || !establishment) return;
 
       const formData = new FormData(e.currentTarget);
+      let logoUrl = establishment.logo || "";
+
+      if (logoFile) {
+        try {
+            const storage = getStorage();
+            const storageRef = ref(storage, `establishments/${currentUser.uid}/logo/${logoFile.name}`);
+            await uploadBytes(storageRef, logoFile);
+            logoUrl = await getDownloadURL(storageRef);
+        } catch (error) {
+            console.error("Error uploading logo:", error);
+            toast({
+                variant: "destructive",
+                title: "Erreur de chargement du logo",
+                description: "Impossible de téléverser le logo. Vérifiez vos règles de sécurité Storage."
+            });
+            return; // Stop the save process if logo upload fails
+        }
+      }
+
       const updatedData = {
           name: formData.get("name") as string,
           description: formData.get("description") as string,
           openingHours: formData.get("hours") as string,
+          logo: logoUrl,
       };
 
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       try {
           await updateDoc(establishmentRef, updatedData);
           setEstablishment(prev => prev ? { ...prev, ...updatedData } : null);
+          setLogoFile(null); // Reset file input state
           toast({
               title: "Modifications enregistrées",
               description: "Les informations de votre établissement ont été mises à jour."
@@ -194,8 +219,19 @@ export default function DashboardSettingsPage() {
                 />
             </div>
             <div className="grid gap-3">
-                <Label>Logo (Bientôt disponible)</Label>
-                <Input id="logo" type="file" disabled />
+                <Label htmlFor="logo">Logo</Label>
+                 {establishment.logo && !logoFile && (
+                    <div className="mb-4">
+                        <Image src={establishment.logo} alt="Logo actuel" width={80} height={80} className="rounded-md" />
+                    </div>
+                 )}
+                 {logoFile && (
+                    <div className="mb-4">
+                        <Image src={URL.createObjectURL(logoFile)} alt="Aperçu du nouveau logo" width={80} height={80} className="rounded-md" />
+                    </div>
+                 )}
+                <Input id="logo" type="file" onChange={(e) => setLogoFile(e.target.files ? e.target.files[0] : null)} accept="image/*" />
+                <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement.</p>
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>

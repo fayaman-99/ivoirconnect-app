@@ -33,6 +33,7 @@ async function getEstablishmentData(slug: string) {
             description: establishmentData.description,
             slug: establishmentData.slug,
             openingHours: establishmentData.openingHours,
+            logo: establishmentData.logo,
         };
 
         return { establishment, products, categories };
@@ -69,6 +70,5 @@ export default async function MenuPage({ params }: { params: { id: string } }) {
         />
     );
 }
-
 
     

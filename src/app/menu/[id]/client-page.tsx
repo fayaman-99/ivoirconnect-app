@@ -109,9 +109,13 @@ export default function MenuClientPage({ establishment, initialProducts, initial
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
-                    <Link href="/" className="mb-2">
-                        <Logo className="h-10 w-auto" />
-                    </Link>
+                    {establishment.logo ? (
+                        <Image src={establishment.logo} alt="Logo" width={64} height={64} className="mb-2 rounded-md" />
+                    ) : (
+                        <Link href="/" className="mb-2">
+                            <Logo className="h-10 w-auto" />
+                        </Link>
+                    )}
                     <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
                 </div>
@@ -248,4 +252,3 @@ export default function MenuClientPage({ establishment, initialProducts, initial
         </div>
     );
 }
-
