@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
 
 const products = [
     { id: 1, name: "Alloco & Poulet Braisé", description: "Bananes plantains frites accompagnées de poulet mariné et grillé.", price: 5000, category: "Plats", image: "https://placehold.co/400x300.png", hint: "grilled chicken" },
@@ -34,6 +35,8 @@ export default function MenuPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [orderType, setOrderType] = useState("sur-place");
     const [paymentMethod, setPaymentMethod] = useState("espece");
+    const { toast } = useToast();
+    const [isSheetOpen, setIsSheetOpen] = useState(false);
 
     const addToCart = (product: typeof products[0]) => {
         setCart(prevCart => {
@@ -57,6 +60,25 @@ export default function MenuPage() {
             }
             return prevCart.filter(item => item.product.id !== productId);
         });
+    };
+
+    const handleOrderSubmit = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        // In a real application, you would send the order to the backend here.
+        console.log("Order submitted:", {
+            cart,
+            orderType,
+            paymentMethod,
+            total: totalPrice,
+        });
+
+        toast({
+            title: "Commande confirmée !",
+            description: "Votre commande a été envoyée avec succès.",
+        });
+
+        setCart([]);
+        setIsSheetOpen(false); // This will close the sheet
     };
 
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -106,7 +128,7 @@ export default function MenuPage() {
             </main>
             
             {totalItems > 0 && (
-                <Sheet>
+                <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                     <SheetTrigger asChild>
                         <footer className="fixed bottom-0 left-0 right-0 bg-primary text-primary-foreground p-4 shadow-lg cursor-pointer hover:bg-primary/90 transition-colors">
                             <div className="container mx-auto flex justify-between items-center">
@@ -123,7 +145,7 @@ export default function MenuPage() {
                             <SheetTitle>Valider ma commande</SheetTitle>
                         </SheetHeader>
                         <div className="flex-grow overflow-y-auto pr-4 -mr-4">
-                            <form className="space-y-4 my-4">
+                            <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-4 my-4">
                                 {cart.map(item => (
                                     <div key={item.product.id} className="flex items-center justify-between">
                                         <div>
@@ -196,9 +218,7 @@ export default function MenuPage() {
                                     <span>Total</span>
                                     <span>{totalPrice.toLocaleString('fr-FR')} FCFA</span>
                                 </div>
-                                <SheetClose asChild>
-                                  <Button type="submit" form="order-form" className="w-full" size="lg">Confirmer la commande</Button>
-                                </SheetClose>
+                                <Button type="submit" form="order-form" className="w-full" size="lg">Confirmer la commande</Button>
                             </div>
                         </SheetFooter>
                     </SheetContent>
