@@ -1,7 +1,10 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { collection, query, onSnapshot, doc, updateDoc, orderBy } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import {
   Badge,
 } from "@/components/ui/badge";
@@ -39,44 +42,92 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Store, Truck, CheckCircle, Clock, XCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
-type OrderStatus = "Livré" | "En attente" | "Annulé";
+type OrderStatus = "En attente" | "Livré" | "Annulé";
 
 type Order = { 
   id: string; 
   customer: string; 
-  date: string; 
+  createdAt: any;
   status: OrderStatus;
-  type: "Livraison" | "Sur place"; 
-  total: string;
+  type: "Sur place" | "Livraison"; 
+  total: number;
 };
 
-const initialOrders: Order[] = [
-  { id: "CMD001", customer: "Kouassi Jean", date: "2023-11-23", status: "Livré", type: "Livraison", total: "15,000 FCFA" },
-  { id: "CMD002", customer: "Table 5", date: "2023-11-24", status: "En attente", type: "Sur place", total: "8,500 FCFA" },
-  { id: "CMD003", customer: "Fatima Diallo", date: "2023-11-24", status: "Annulé", type: "Livraison", total: "12,000 FCFA" },
-  { id: "CMD004", customer: "Table 2", date: "2023-11-25", status: "Livré", type: "Sur place", total: "25,000 FCFA" },
-  { id: "CMD005", customer: "Adama Traoré", date: "2023-11-26", status: "En attente", type: "Livraison", total: "5,500 FCFA" },
-];
-
 export default function DashboardOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const handleStatusChange = (orderId: string, newStatus: OrderStatus) => {
-    setOrders(prevOrders => 
-      prevOrders.map(order => 
-        order.id === orderId ? { ...order, status: newStatus } : order
-      )
-    );
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      if (!user) {
+        setLoading(false);
+      }
+    });
+    return () => unsubscribeAuth();
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const ordersRef = collection(db, "establishments", currentUser.uid, "orders");
+    const q = query(ordersRef, orderBy("createdAt", "desc"));
+
+    const unsubscribeOrders = onSnapshot(q, (snapshot) => {
+      const ordersList = snapshot.docs.map(doc => ({ 
+        id: doc.id, 
+        ...doc.data(),
+        createdAt: doc.data().createdAt?.toDate() // Convert Firestore Timestamp to Date
+      } as Order));
+      setOrders(ordersList);
+      setLoading(false);
+    }, (error) => {
+        console.error("Error fetching orders:", error);
+        setLoading(false);
+    });
+
+    return () => unsubscribeOrders();
+  }, [currentUser]);
+
+
+  const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
+    if (!currentUser) return;
+    const orderRef = doc(db, "establishments", currentUser.uid, "orders", orderId);
+    await updateDoc(orderRef, { status: newStatus });
   };
+  
+  const formatDate = (date: any) => {
+    if (!date) return 'Date inconnue';
+    if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
 
   const renderOrders = (filteredOrders: Order[]) => (
      <TableBody>
-      {filteredOrders.map((order) => (
+      {filteredOrders.length === 0 && !loading && (
+        <TableRow>
+          <TableCell colSpan={6} className="text-center h-24">Aucune commande à afficher.</TableCell>
+        </TableRow>
+      )}
+      {loading ? (
+          Array.from({ length: 5 }).map((_, index) => (
+            <TableRow key={index}>
+              <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+              <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-16" /></TableCell>
+              <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
+              <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-20" /></TableCell>
+              <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+              <TableCell><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+            </TableRow>
+          ))
+      ) : filteredOrders.map((order) => (
         <TableRow key={order.id}>
           <TableCell>
             <div className="font-medium">{order.customer}</div>
-            <div className="hidden text-sm text-muted-foreground md:inline">{order.id}</div>
+            <div className="hidden text-sm text-muted-foreground md:inline">{order.id.substring(0,6)}...</div>
           </TableCell>
           <TableCell className="hidden sm:table-cell">
             <div className="flex items-center gap-2">
@@ -94,8 +145,8 @@ export default function DashboardOrdersPage() {
               {order.status}
             </Badge>
           </TableCell>
-          <TableCell className="hidden md:table-cell">{order.date}</TableCell>
-          <TableCell className="text-right">{order.total}</TableCell>
+          <TableCell className="hidden md:table-cell">{formatDate(order.createdAt)}</TableCell>
+          <TableCell className="text-right">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
           <TableCell>
               <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -106,7 +157,7 @@ export default function DashboardOrdersPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem>Voir les détails</DropdownMenuItem>
+                <DropdownMenuItem disabled>Voir les détails</DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Changer le statut</DropdownMenuSubTrigger>
                   <DropdownMenuPortal>
