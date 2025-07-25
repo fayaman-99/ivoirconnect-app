@@ -183,9 +183,9 @@ export default function DashboardProductsPage() {
                       </form>
                     </DialogContent>
                 </Dialog>
-                <Dialog open={isProductDialogOpen} onOpenChange={resetProductDialog}>
+                <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
                     <DialogTrigger asChild>
-                        <Button size="sm" className="gap-1" onClick={() => setIsProductDialogOpen(true)}>
+                        <Button size="sm" className="gap-1" onClick={() => setEditingProduct(null)}>
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                             Ajouter un produit
@@ -298,12 +298,11 @@ export default function DashboardProductsPage() {
                             <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce produit ?</AlertDialogTitle>
                             <AlertDialogDescription>
                                 Cette action est irréversible. Le produit sera définitivement supprimé.
-                            </AlertDialogDescription>
+                            </DialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                             <AlertDialogCancel>Annuler</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
-                            </AlertDialogFooter>
+                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</DropdownMenuItem>
                         </AlertDialogContent>
                         </AlertDialog>
                     </DropdownMenuContent>
