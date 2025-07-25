@@ -1,3 +1,7 @@
+
+"use client";
+
+import { useState } from "react";
 import {
   Badge,
 } from "@/components/ui/badge";
@@ -27,12 +31,27 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Store, Truck } from "lucide-react";
+import { MoreHorizontal, Store, Truck, CheckCircle, Clock, XCircle } from "lucide-react";
 
-const orders = [
+type OrderStatus = "Livré" | "En attente" | "Annulé";
+
+type Order = { 
+  id: string; 
+  customer: string; 
+  date: string; 
+  status: OrderStatus;
+  type: "Livraison" | "Sur place"; 
+  total: string;
+};
+
+const initialOrders: Order[] = [
   { id: "CMD001", customer: "Kouassi Jean", date: "2023-11-23", status: "Livré", type: "Livraison", total: "15,000 FCFA" },
   { id: "CMD002", customer: "Table 5", date: "2023-11-24", status: "En attente", type: "Sur place", total: "8,500 FCFA" },
   { id: "CMD003", customer: "Fatima Diallo", date: "2023-11-24", status: "Annulé", type: "Livraison", total: "12,000 FCFA" },
@@ -41,6 +60,16 @@ const orders = [
 ];
 
 export default function DashboardOrdersPage() {
+  const [orders, setOrders] = useState<Order[]>(initialOrders);
+
+  const handleStatusChange = (orderId: string, newStatus: OrderStatus) => {
+    setOrders(prevOrders => 
+      prevOrders.map(order => 
+        order.id === orderId ? { ...order, status: newStatus } : order
+      )
+    );
+  };
+
   return (
     <Tabs defaultValue="all">
       <div className="flex items-center">
@@ -107,8 +136,25 @@ export default function DashboardOrdersPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuItem>Voir les détails</DropdownMenuItem>
-                          <DropdownMenuItem>Marquer comme livré</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Annuler</DropdownMenuItem>
+                          <DropdownMenuSub>
+                            <DropdownMenuSubTrigger>Changer le statut</DropdownMenuSubTrigger>
+                            <DropdownMenuPortal>
+                                <DropdownMenuSubContent>
+                                    <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'En attente')}>
+                                        <Clock className="mr-2 h-4 w-4" />
+                                        En attente
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Livré')}>
+                                        <CheckCircle className="mr-2 h-4 w-4" />
+                                        Livré
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Annulé')} className="text-destructive">
+                                        <XCircle className="mr-2 h-4 w-4" />
+                                        Annulé
+                                    </DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuPortal>
+                          </DropdownMenuSub>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
