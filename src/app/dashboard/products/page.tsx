@@ -186,9 +186,10 @@ export default function DashboardProductsPage() {
                     </DialogContent>
                 </Dialog>
                 <Dialog open={isProductDialogOpen} onOpenChange={(isOpen) => {
-                  setIsProductDialogOpen(isOpen);
                   if (!isOpen) {
-                    setEditingProduct(null);
+                    resetProductDialog();
+                  } else {
+                    setIsProductDialogOpen(true);
                   }
                 }}>
                     <DialogTrigger asChild>
@@ -305,7 +306,7 @@ export default function DashboardProductsPage() {
                             <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce produit ?</AlertDialogTitle>
                             <AlertDialogDescription>
                                 Cette action est irréversible. Le produit sera définitivement supprimé.
-                            </DialogDescription>
+                            </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                             <AlertDialogCancel>Annuler</AlertDialogCancel>
