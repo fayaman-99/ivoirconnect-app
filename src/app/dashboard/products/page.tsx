@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, FormEvent, useMemo } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, getDoc } from "firebase/firestore";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, getDoc, query, where } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
@@ -79,7 +79,6 @@ type Product = {
 
 export default function DashboardProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
@@ -87,48 +86,64 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { toast } = useToast();
 
+  const categories = useMemo(() => {
+    const allCategories = products.map(p => p.category);
+    return [...new Set(allCategories)].sort();
+  }, [products]);
+
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setCurrentUser(user);
-        await fetchCategories(user.uid);
         await fetchProducts(user.uid);
       } else {
         setCurrentUser(null);
         setProducts([]);
-        setCategories([]);
       }
     });
     return () => unsubscribe();
   }, []);
   
-  const fetchCategories = async (userId: string) => {
-    const establishmentRef = doc(db, "establishments", userId);
-    const establishmentSnap = await getDoc(establishmentRef);
-    if (establishmentSnap.exists() && establishmentSnap.data().categories) {
-      setCategories(establishmentSnap.data().categories);
+  const fetchProducts = async (userId: string) => {
+    try {
+      const productsCollection = collection(db, "establishments", userId, "products");
+      const productsSnapshot = await getDocs(productsCollection);
+      const productsList = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+      setProducts(productsList);
+    } catch(e) {
+        console.error("Error fetching products", e);
+        toast({
+            variant: "destructive",
+            title: "Erreur",
+            description: "Impossible de charger les produits. Veuillez vérifier vos règles de sécurité Firestore."
+        })
     }
   };
-
-  const fetchProducts = async (userId: string) => {
-    const productsCollection = collection(db, "establishments", userId, "products");
-    const productsSnapshot = await getDocs(productsCollection);
-    const productsList = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-    setProducts(productsList);
-  };
   
-  const updateCategoriesInFirestore = async (newCategories: string[]) => {
-      if (!currentUser) return;
-      const establishmentRef = doc(db, "establishments", currentUser.uid);
-      await updateDoc(establishmentRef, { categories: newCategories });
-  }
-
   const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!currentUser) return;
+    
+    // This is a soft-add. The category is only "real" when a product uses it.
+    // For this UI, we need to show it in the dropdown.
+    // A more robust solution might store categories in Firestore.
     if (newCategory && !categories.includes(newCategory)) {
-      const updatedCategories = [...categories, newCategory].sort();
-      setCategories(updatedCategories);
-      await updateCategoriesInFirestore(updatedCategories);
+        // We'll just add a dummy product to create the category, then open the dialog.
+        const dummyProduct = {
+            name: "Nouveau Produit",
+            price: "0",
+            category: newCategory,
+            description: "",
+            image: "https://placehold.co/64x64.png",
+            hint: "food"
+        }
+        const newDocRef = await addDoc(collection(db, "establishments", currentUser.uid, "products"), dummyProduct);
+        await fetchProducts(currentUser.uid);
+        const newProduct = { id: newDocRef.id, ...dummyProduct };
+        setEditingProduct(newProduct);
+        setIsProductDialogOpen(true);
+        toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" a été créée. Vous pouvez maintenant modifier ce nouveau produit.` });
     }
     setNewCategory("");
     setIsAddCategoryOpen(false);
@@ -233,7 +248,7 @@ export default function DashboardProductsPage() {
                         <DialogHeader>
                             <DialogTitle>Ajouter une nouvelle catégorie</DialogTitle>
                             <DialogDescription>
-                                Créez une nouvelle catégorie pour organiser vos produits.
+                                Créez une nouvelle catégorie pour organiser vos produits. Ceci créera un produit fictif que vous pourrez ensuite modifier.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
@@ -252,7 +267,7 @@ export default function DashboardProductsPage() {
                             <DialogClose asChild>
                                 <Button variant="outline" type="button">Annuler</Button>
                             </DialogClose>
-                            <Button type="submit">Enregistrer</Button>
+                            <Button type="submit">Créer</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
@@ -408,5 +423,7 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
 
     
