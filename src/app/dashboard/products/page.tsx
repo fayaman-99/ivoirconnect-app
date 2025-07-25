@@ -25,6 +25,17 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -51,26 +62,77 @@ import {
 } from "@/components/ui/select";
 
 
-const initialProducts = [
-    { name: "Alloco & Poulet Braisé", price: "5,000 FCFA", category: "Plats", image: "https://placehold.co/64x64.png", hint: "grilled chicken" },
-    { name: "Jus de Bissap", price: "1,000 FCFA", category: "Boissons", image: "https://placehold.co/64x64.png", hint: "hibiscus juice" },
-    { name: "Garba", price: "1,500 FCFA", category: "Plats", image: "https://placehold.co/64x64.png", hint: "cassava semolina" },
-    { name: "Frites de Patate Douce", price: "2,000 FCFA", category: "Accompagnements", image: "https://placehold.co/64x64.png", hint: "sweet potato" },
-    { name: "Mousse au Chocolat", price: "2,500 FCFA", category: "Desserts", image: "https://placehold.co/64x64.png", hint: "chocolate mousse" },
+type Product = {
+    id: number;
+    name: string;
+    price: string;
+    category: string;
+    description: string;
+    image: string;
+    hint: string;
+};
+
+const initialProducts: Product[] = [
+    { id: 1, name: "Alloco & Poulet Braisé", price: "5000", description: "Le meilleur poulet", category: "Plats", image: "https://placehold.co/64x64.png", hint: "grilled chicken" },
+    { id: 2, name: "Jus de Bissap", price: "1000", description: "Jus de foléré", category: "Boissons", image: "https://placehold.co/64x64.png", hint: "hibiscus juice" },
+    { id: 3, name: "Garba", price: "1500", description: "Attiéké et poisson", category: "Plats", image: "https://placehold.co/64x64.png", hint: "cassava semolina" },
+    { id: 4, name: "Frites de Patate Douce", price: "2000", description: "Croustillantes", category: "Accompagnements", image: "https://placehold.co/64x64.png", hint: "sweet potato" },
+    { id: 5, name: "Mousse au Chocolat", price: "2500", description: "Un délice", category: "Desserts", image: "https://placehold.co/64x64.png", hint: "chocolate mousse" },
 ];
 
 export default function DashboardProductsPage() {
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
   const [categories, setCategories] = useState([...new Set(initialProducts.map(p => p.category))]);
   const [newCategory, setNewCategory] = useState("");
+  const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
+  const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   const handleAddCategory = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newCategory && !categories.includes(newCategory)) {
-      setCategories(prev => [...prev, newCategory]);
+      setCategories(prev => [...prev, newCategory].sort());
     }
-    setNewCategory(""); 
+    setNewCategory("");
+    setIsAddCategoryOpen(false);
   };
+  
+  const handleProductFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const newProduct: Product = {
+      id: editingProduct ? editingProduct.id : Date.now(),
+      name: formData.get("name") as string,
+      description: formData.get("description") as string,
+      price: formData.get("price") as string,
+      category: formData.get("category") as string,
+      image: editingProduct?.image || "https://placehold.co/64x64.png",
+      hint: editingProduct?.hint || "food"
+    };
+
+    if (editingProduct) {
+        setProducts(products.map(p => p.id === newProduct.id ? newProduct : p));
+    } else {
+        setProducts([newProduct, ...products]);
+    }
+    
+    setIsProductDialogOpen(false);
+    setEditingProduct(null);
+  };
+
+  const handleEditClick = (product: Product) => {
+    setEditingProduct(product);
+    setIsProductDialogOpen(true);
+  };
+
+  const handleDeleteProduct = (productId: number) => {
+    setProducts(products.filter(p => p.id !== productId));
+  };
+  
+  const resetProductDialog = () => {
+    setEditingProduct(null);
+    setIsProductDialogOpen(false);
+  }
 
   return (
     <Card>
@@ -83,7 +145,7 @@ export default function DashboardProductsPage() {
                 </CardDescription>
             </div>
             <div className="flex gap-2">
-                <Dialog>
+                <Dialog open={isAddCategoryOpen} onOpenChange={setIsAddCategoryOpen}>
                     <DialogTrigger asChild>
                         <Button size="sm" variant="outline" className="gap-1">
                             <Tag className="h-3.5 w-3.5" />
@@ -108,20 +170,22 @@ export default function DashboardProductsPage() {
                                   placeholder="Ex: Boissons" 
                                   value={newCategory}
                                   onChange={(e) => setNewCategory(e.target.value)}
+                                  required
                                 />
                             </div>
                         </div>
                         <DialogFooter>
                             <DialogClose asChild>
-                              <Button type="submit">Enregistrer</Button>
+                                <Button variant="outline">Annuler</Button>
                             </DialogClose>
+                            <Button type="submit">Enregistrer</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
                 </Dialog>
-                <Dialog>
+                <Dialog open={isProductDialogOpen} onOpenChange={resetProductDialog}>
                     <DialogTrigger asChild>
-                        <Button size="sm" className="gap-1">
+                        <Button size="sm" className="gap-1" onClick={() => setIsProductDialogOpen(true)}>
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                             Ajouter un produit
@@ -129,29 +193,30 @@ export default function DashboardProductsPage() {
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
+                      <form onSubmit={handleProductFormSubmit}>
                         <DialogHeader>
-                            <DialogTitle>Ajouter un nouveau produit</DialogTitle>
+                            <DialogTitle>{editingProduct ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
                             <DialogDescription>
-                                Remplissez les informations ci-dessous pour ajouter un produit à votre menu.
+                                Remplissez les informations ci-dessous pour {editingProduct ? 'modifier' : 'ajouter'} un produit à votre menu.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Nom</Label>
-                                <Input id="name" placeholder="Nom du produit" />
+                                <Input id="name" name="name" placeholder="Nom du produit" defaultValue={editingProduct?.name} required />
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="description">Description</Label>
-                                <Textarea id="description" placeholder="Description du produit" />
+                                <Textarea id="description" name="description" placeholder="Description du produit" defaultValue={editingProduct?.description} required/>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="price">Prix (FCFA)</Label>
-                                    <Input id="price" type="number" placeholder="5000" />
+                                    <Input id="price" name="price" type="number" placeholder="5000" defaultValue={editingProduct?.price} required />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="category">Catégorie</Label>
-                                    <Select>
+                                    <Select name="category" defaultValue={editingProduct?.category} required>
                                       <SelectTrigger id="category">
                                         <SelectValue placeholder="Sélectionner" />
                                       </SelectTrigger>
@@ -165,12 +230,16 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" type="file" />
+                                <Input id="picture" name="picture" type="file" />
                             </div>
                         </div>
                         <DialogFooter>
+                           <DialogClose asChild>
+                                <Button variant="outline" type="button" onClick={resetProductDialog}>Annuler</Button>
+                            </DialogClose>
                             <Button type="submit">Enregistrer</Button>
                         </DialogFooter>
+                       </form>
                     </DialogContent>
                 </Dialog>
             </div>
@@ -193,7 +262,7 @@ export default function DashboardProductsPage() {
           </TableHeader>
           <TableBody>
             {products.map((product) => (
-              <TableRow key={product.name}>
+              <TableRow key={product.id}>
                 <TableCell className="hidden sm:table-cell">
                   <Image
                     alt="Product image"
@@ -208,7 +277,7 @@ export default function DashboardProductsPage() {
                 <TableCell>
                   <Badge variant="outline">{product.category}</Badge>
                 </TableCell>
-                <TableCell className="text-right">{product.price}</TableCell>
+                <TableCell className="text-right">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</TableCell>
                 <TableCell>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -219,8 +288,24 @@ export default function DashboardProductsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
+                       <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce produit ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Cette action est irréversible. Le produit sera définitivement supprimé.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                        </AlertDialog>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>
@@ -231,11 +316,9 @@ export default function DashboardProductsPage() {
       </CardContent>
       <CardFooter>
         <div className="text-xs text-muted-foreground">
-          Affichage de <strong>1-5</strong> sur <strong>{products.length}</strong> produits
+          Affichage de <strong>1-{products.length}</strong> sur <strong>{products.length}</strong> produits
         </div>
       </CardFooter>
     </Card>
   );
 }
-
-    
