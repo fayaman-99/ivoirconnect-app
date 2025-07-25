@@ -39,16 +39,29 @@ export default function DashboardSettingsPage() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setCurrentUser(user);
-        const establishmentRef = doc(db, "establishments", user.uid);
-        const establishmentSnap = await getDoc(establishmentRef);
-        if (establishmentSnap.exists()) {
-          const data = establishmentSnap.data();
-          setEstablishment({
-            name: data.name || "",
-            description: data.description || "Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.",
-            slug: data.slug || "",
-            openingHours: data.openingHours || "Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé",
-          });
+        try {
+            const establishmentRef = doc(db, "establishments", user.uid);
+            const establishmentSnap = await getDoc(establishmentRef);
+            if (establishmentSnap.exists()) {
+              const data = establishmentSnap.data();
+              setEstablishment({
+                name: data.name || "",
+                description: data.description || "Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.",
+                slug: data.slug || "",
+                openingHours: data.openingHours || "Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé",
+              });
+            } else {
+                 setEstablishment({ name: '', description: '', slug: '', openingHours: '' });
+            }
+        } catch (error) {
+            console.error("Error fetching establishment data:", error);
+            toast({
+                variant: "destructive",
+                title: "Erreur de chargement",
+                description: "Impossible de charger les données de l'établissement. Vérifiez vos règles de sécurité Firestore."
+            });
+            // Ensure we don't show an empty form if we fail to load
+            setEstablishment(null);
         }
       } else {
         setCurrentUser(null);
@@ -57,7 +70,7 @@ export default function DashboardSettingsPage() {
       setIsLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -119,7 +132,7 @@ export default function DashboardSettingsPage() {
                   <CardTitle>Paramètres</CardTitle>
               </CardHeader>
               <CardContent>
-                  <p>Veuillez vous connecter pour gérer les paramètres de votre établissement.</p>
+                  <p>Veuillez vous connecter pour gérer les paramètres de votre établissement. Si le problème persiste, vérifiez vos règles de sécurité Firestore.</p>
               </CardContent>
           </Card>
       )
