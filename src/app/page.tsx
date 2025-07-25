@@ -18,11 +18,6 @@ export default function Home() {
               Connexion
             </Link>
           </Button>
-          <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground">
-            <Link href="/signup" prefetch={false}>
-              S'inscrire
-            </Link>
-          </Button>
         </nav>
       </header>
       <main className="flex-1">
