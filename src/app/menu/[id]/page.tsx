@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
 const products = [
     { id: 1, name: "Alloco & Poulet Braisé", description: "Bananes plantains frites accompagnées de poulet mariné et grillé.", price: 5000, category: "Plats", image: "https://placehold.co/400x300.png", hint: "grilled chicken" },
@@ -170,7 +171,7 @@ export default function MenuPage() {
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod}>
+                                <RadioGroup defaultValue="espece" onValue-change={setPaymentMethod}>
                                   <Label>Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
