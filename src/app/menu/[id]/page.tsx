@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -175,7 +176,7 @@ export default function MenuPage() {
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod}>
+                                <RadioGroup defaultValue="espece" onValuechange={setPaymentMethod}>
                                   <Label>Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
