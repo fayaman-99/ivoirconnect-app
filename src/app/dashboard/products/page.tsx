@@ -79,6 +79,7 @@ type Product = {
 
 export default function DashboardProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [localCategories, setLocalCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
@@ -88,8 +89,9 @@ export default function DashboardProductsPage() {
 
   const categories = useMemo(() => {
     const allCategories = products.map(p => p.category);
-    return [...new Set(allCategories)].sort();
-  }, [products]);
+    const combined = [...new Set([...allCategories, ...localCategories])];
+    return combined.sort();
+  }, [products, localCategories]);
 
 
   useEffect(() => {
@@ -121,29 +123,15 @@ export default function DashboardProductsPage() {
     }
   };
   
-  const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
+  const handleAddCategory = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!currentUser) return;
-    
-    // This is a soft-add. The category is only "real" when a product uses it.
-    // For this UI, we need to show it in the dropdown.
-    // A more robust solution might store categories in Firestore.
     if (newCategory && !categories.includes(newCategory)) {
-        // We'll just add a dummy product to create the category, then open the dialog.
-        const dummyProduct = {
-            name: "Nouveau Produit",
-            price: "0",
-            category: newCategory,
-            description: "",
-            image: "https://placehold.co/64x64.png",
-            hint: "food"
-        }
-        const newDocRef = await addDoc(collection(db, "establishments", currentUser.uid, "products"), dummyProduct);
-        await fetchProducts(currentUser.uid);
-        const newProduct = { id: newDocRef.id, ...dummyProduct };
-        setEditingProduct(newProduct);
+        setLocalCategories(prev => [...prev, newCategory]);
+        toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible dans la liste.` });
+        setEditingProduct({
+            id: '', name: '', price: '', category: newCategory, description: '', image: '', hint: ''
+        });
         setIsProductDialogOpen(true);
-        toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" a été créée. Vous pouvez maintenant modifier ce nouveau produit.` });
     }
     setNewCategory("");
     setIsAddCategoryOpen(false);
@@ -174,7 +162,7 @@ export default function DashboardProductsPage() {
       hint: imageHint,
     };
 
-    if (editingProduct) {
+    if (editingProduct && editingProduct.id) {
       const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
       await updateDoc(productRef, newProductData);
       toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
@@ -184,6 +172,7 @@ export default function DashboardProductsPage() {
     }
     
     await fetchProducts(currentUser.uid);
+    setLocalCategories([]); // Reset local categories after successful add/edit
     resetProductDialog();
   };
 
@@ -248,7 +237,7 @@ export default function DashboardProductsPage() {
                         <DialogHeader>
                             <DialogTitle>Ajouter une nouvelle catégorie</DialogTitle>
                             <DialogDescription>
-                                Créez une nouvelle catégorie pour organiser vos produits. Ceci créera un produit fictif que vous pourrez ensuite modifier.
+                                Créez une nouvelle catégorie pour organiser vos produits.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
@@ -267,7 +256,7 @@ export default function DashboardProductsPage() {
                             <DialogClose asChild>
                                 <Button variant="outline" type="button">Annuler</Button>
                             </DialogClose>
-                            <Button type="submit">Créer</Button>
+                            <Button type="submit">Créer et ajouter un produit</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
@@ -290,9 +279,9 @@ export default function DashboardProductsPage() {
                     <DialogContent>
                       <form onSubmit={handleProductFormSubmit}>
                         <DialogHeader>
-                            <DialogTitle>{editingProduct ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
+                            <DialogTitle>{editingProduct?.id ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
                             <DialogDescription>
-                                Remplissez les informations ci-dessous pour {editingProduct ? 'modifier' : 'ajouter'} un produit à votre menu.
+                                Remplissez les informations ci-dessous pour {editingProduct?.id ? 'modifier' : 'ajouter'} un produit à votre menu.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
@@ -423,7 +412,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
 
     
