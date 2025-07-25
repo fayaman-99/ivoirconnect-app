@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, FormEvent } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +88,7 @@ export default function DashboardProductsPage() {
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
-  const handleAddCategory = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddCategory = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newCategory && !categories.includes(newCategory)) {
       setCategories(prev => [...prev, newCategory].sort());
@@ -97,7 +97,7 @@ export default function DashboardProductsPage() {
     setIsAddCategoryOpen(false);
   };
   
-  const handleProductFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleProductFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     const newProductData = {
@@ -134,6 +134,11 @@ export default function DashboardProductsPage() {
   const resetProductDialog = () => {
     setEditingProduct(null);
     setIsProductDialogOpen(false);
+  }
+
+  const handleOpenProductDialog = (product: Product | null) => {
+    setEditingProduct(product);
+    setIsProductDialogOpen(true);
   }
 
   return (
@@ -193,7 +198,7 @@ export default function DashboardProductsPage() {
                   }
                 }}>
                     <DialogTrigger asChild>
-                         <Button size="sm" className="gap-1">
+                         <Button size="sm" className="gap-1" onClick={() => handleOpenProductDialog(null)}>
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                             Ajouter un produit
@@ -215,7 +220,7 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="description">Description</Label>
-                                <Textarea id="description" name="description" placeholder="Description du produit" defaultValue={editingProduct?.description}/>
+                                <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" defaultValue={editingProduct?.description}/>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
@@ -296,7 +301,7 @@ export default function DashboardProductsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleOpenProductDialog(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
                        <AlertDialog>
                         <AlertDialogTrigger asChild>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
