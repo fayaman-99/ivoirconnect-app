@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, updateDoc, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -49,7 +49,13 @@ export default function DashboardSettingsPage() {
             const data = doc.data() as Establishment;
             setEstablishment(data);
           } else {
-             setEstablishment({ name: '', description: 'Le meilleur de la cuisine ivoirienne, servi avec amour. Venez déguster nos spécialités dans une ambiance chaleureuse et conviviale.', slug: '', openingHours: 'Lundi - Vendredi: 9h - 22h\nSamedi: 10h - 23h\nDimanche: Fermé', logo: '' });
+             // Let's create a default structure if it doesn't exist, but we won't save it yet.
+             // The save operation will handle creation.
+             getDoc(doc(db, "establishments", user.uid)).then(docSnap => {
+                if (!docSnap.exists()) {
+                    setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
+                }
+             })
           }
           setIsLoading(false);
         }, (error) => {
@@ -74,10 +80,10 @@ export default function DashboardSettingsPage() {
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!currentUser || !establishment) return;
+      if (!currentUser) return;
 
       const formData = new FormData(e.currentTarget);
-      let logoUrl = establishment.logo || "";
+      let logoUrl = establishment?.logo || "";
 
       if (logoFile) {
         try {
@@ -105,7 +111,8 @@ export default function DashboardSettingsPage() {
 
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       try {
-          await updateDoc(establishmentRef, updatedData);
+          // Use setDoc with merge:true to create or update the document.
+          await setDoc(establishmentRef, updatedData, { merge: true });
           setLogoFile(null); 
           toast({
               title: "Modifications enregistrées",
