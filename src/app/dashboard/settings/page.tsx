@@ -132,7 +132,7 @@ export default function DashboardSettingsPage() {
         toast({
             variant: "destructive",
             title: "Erreur d'enregistrement",
-            description: error.message || "Impossible d'enregistrer les modifications."
+            description: "Impossible d'enregistrer les modifications. Vérifiez vos règles de sécurité Firebase Storage."
         });
     } finally {
       setIsSaving(false);
@@ -275,3 +275,5 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
+
+    

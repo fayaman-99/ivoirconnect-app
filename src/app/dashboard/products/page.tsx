@@ -196,7 +196,11 @@ export default function DashboardProductsPage() {
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!currentUser || !productForm.category) {
+    if (!currentUser) {
+        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
+        return;
+    }
+     if (!productForm.category) {
         toast({
             variant: "destructive",
             title: "Catégorie requise",
@@ -204,6 +208,7 @@ export default function DashboardProductsPage() {
         });
         return;
     }
+
     setIsSubmitting(true);
     
     try {
@@ -225,10 +230,11 @@ export default function DashboardProductsPage() {
             await updateDoc(productRef, productData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
-            const productsInCategory = products.filter(p => p.category === productForm.category);
-            const newPosition = productsInCategory.length > 0 ? Math.max(...productsInCategory.map(p => p.position)) + 1 : 0;
-            
-            await addDoc(collection(db, "establishments", currentUser.uid, "products"), {
+            const productsCollection = collection(db, "establishments", currentUser.uid, "products");
+            const productsSnapshot = await getDocs(query(productsCollection, where("category", "==", productForm.category)));
+            const newPosition = productsSnapshot.docs.length;
+
+            await addDoc(productsCollection, {
               ...productData,
               position: newPosition,
             });
@@ -242,7 +248,7 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: e.message || "Impossible d'enregistrer le produit."
+            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firebase Storage."
         });
     } finally {
         setIsSubmitting(false);
