@@ -126,10 +126,11 @@ export default function DashboardSettingsPage() {
         const establishmentRef = doc(db, "establishments", currentUser.uid);
         await setDoc(establishmentRef, dataToSave, { merge: true });
         
+        // Update local state after successful save
         setFormData(dataToSave); 
-        setLogoFile(null);
+        setLogoFile(null); // Reset the file input
         if (logoUrl) {
-            setLogoPreview(logoUrl);
+            // No need to setLogoPreview here as it will be handled by onSnapshot or re-render with formData
         }
         
         toast({
@@ -283,4 +284,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-    

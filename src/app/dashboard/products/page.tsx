@@ -197,8 +197,7 @@ export default function DashboardProductsPage() {
     try {
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-            // If the user hasn't provided a new image, keep the old one.
-            const imageUrl = productForm.image || editingProduct.image || "https://placehold.co/120x120.png";
+            const imageUrl = productForm.image || "https://placehold.co/120x120.png";
             const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
 
             const updatedProductData = {
@@ -207,7 +206,7 @@ export default function DashboardProductsPage() {
                 description: productForm.description,
                 price: productForm.price,
                 category: productForm.category,
-                image: imageUrl,
+                image: productForm.image, // Use the form's image URL directly
                 hint: imageHint,
             };
             await updateDoc(productRef, updatedProductData);
@@ -577,5 +576,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
