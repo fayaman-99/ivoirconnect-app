@@ -5,9 +5,12 @@ import { getStorage } from "firebase-admin/storage";
 import { getApps, initializeApp } from "firebase-admin/app";
 
 // Initialize Firebase Admin SDK if not already initialized
-// In a managed environment, it should discover credentials automatically.
+// In a managed environment, it should discover credentials automatically,
+// but we need to specify the storage bucket.
 if (!getApps().length) {
-    initializeApp();
+    initializeApp({
+        storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    });
 }
 
 export async function uploadFile(formData: FormData) {
@@ -22,8 +25,10 @@ export async function uploadFile(formData: FormData) {
       return { success: false, error: 'No path provided.' };
     }
 
+    // Get the default bucket from the initialized app
     const storage = getStorage();
-    const bucket = storage.bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
+    const bucket = storage.bucket(); 
+    
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileRef = bucket.file(path);
 
@@ -45,4 +50,3 @@ export async function uploadFile(formData: FormData) {
     return { success: false, error: error.message };
   }
 }
-
