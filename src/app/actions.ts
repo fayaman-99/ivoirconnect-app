@@ -45,7 +45,8 @@ export async function uploadFile(formData: FormData) {
     const publicUrl = `https://storage.googleapis.com/${bucket.name}/${path}`;
 
     return { success: true, url: publicUrl };
-  } catch (error: any) {
+  } catch (error: any)
+{
     console.error('Upload failed:', error);
     return { success: false, error: error.message };
   }
