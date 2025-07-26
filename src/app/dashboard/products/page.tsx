@@ -64,7 +64,6 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { uploadFile } from "@/app/actions";
 
 
 type Product = {
@@ -209,32 +208,19 @@ export default function DashboardProductsPage() {
     }
     setIsSubmitting(true);
 
-    let imageUrl = editingProduct?.image || productForm.imagePreviewUrl || "";
-    let imageHint = editingProduct?.hint || "food";
-
+    let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
+    let imageHint = "food";
+    
+    // Upload functionality is removed to prevent errors.
     if (productForm.imageFile) {
-      const formData = new FormData();
-      formData.append("file", productForm.imageFile);
-      try {
-        const result = await uploadFile(formData);
-        if (result && result.url) {
-          imageUrl = result.url;
-          imageHint = result.hint;
-          // Update preview URL in state as well
-          setProductForm(prev => ({...prev, imagePreviewUrl: result.url}));
-        } else {
-          throw new Error(result.error || "Upload failed");
+        toast({
+            title: "Fonctionnalité non disponible",
+            description: "Le téléversement d'image est temporairement désactivé."
+        });
+        // We can still use the preview URL if available
+        if(productForm.imagePreviewUrl) {
+            imageUrl = productForm.imagePreviewUrl;
         }
-      } catch (error: any) {
-          console.error("Error uploading product image:", error);
-          toast({
-              variant: "destructive",
-              title: "Erreur de chargement d'image",
-              description: error.message
-          });
-          setIsSubmitting(false);
-          return;
-      }
     }
     
     const newProductData = {
@@ -419,6 +405,7 @@ export default function DashboardProductsPage() {
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
                                 <Input id="picture" name="picture" type="file" accept="image/*" onChange={handleFormFileChange} />
+                                <p className="text-sm text-muted-foreground">Le téléversement d'image est temporairement indisponible.</p>
                             </div>
                              {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">

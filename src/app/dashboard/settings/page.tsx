@@ -22,7 +22,6 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { uploadFile } from "@/app/actions";
 
 
 type Establishment = {
@@ -93,25 +92,14 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       let logoUrl = establishment?.logo || "";
       
+      // Upload functionality is removed to prevent errors
       if (logoFile) {
-        const fileFormData = new FormData();
-        fileFormData.append("file", logoFile);
-        try {
-            const result = await uploadFile(fileFormData);
-            if (result && result.url) {
-                logoUrl = result.url;
-            } else {
-                 throw new Error(result.error || "Upload failed");
-            }
-        } catch (error: any) {
-            console.error("Error uploading logo:", error);
-            toast({
-                variant: "destructive",
-                title: "Erreur de chargement du logo",
-                description: error.message
-            });
-            setIsUploading(false);
-            return;
+        toast({
+            title: "Fonctionnalité non disponible",
+            description: "Le téléversement d'image est temporairement désactivé."
+        });
+        if (logoPreview) {
+          logoUrl = logoPreview;
         }
       }
       
@@ -251,7 +239,7 @@ export default function DashboardSettingsPage() {
                     </div>
                  )}
                 <Input id="logo" name="logo" type="file" onChange={handleFileChange} accept="image/*" />
-                <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement.</p>
+                <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement. Le téléversement est temporairement indisponible.</p>
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
