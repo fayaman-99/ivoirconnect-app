@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect, FormEvent, useMemo } from "react";
-import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -452,7 +451,8 @@ export default function DashboardProductsPage() {
                              {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">
                                     <Label>Aperçu de l'image</Label>
-                                    <Image 
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img 
                                       src={productForm.imagePreviewUrl} 
                                       alt="Aperçu de l'image" 
                                       width={64} height={64} 
@@ -502,7 +502,8 @@ export default function DashboardProductsPage() {
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
                           <TableCell className="hidden sm:table-cell">
-                            <Image
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
                               alt={product.name}
                               className="aspect-square rounded-md object-cover"
                               height="64"

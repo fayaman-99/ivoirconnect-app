@@ -3,7 +3,6 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -235,7 +234,8 @@ export default function DashboardSettingsPage() {
                 <Label>Logo</Label>
                  {logoPreview && (
                     <div className="mb-4">
-                        <Image src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
                 <Input id="logo" name="logo" type="file" onChange={handleLogoFileChange} accept="image/*" />

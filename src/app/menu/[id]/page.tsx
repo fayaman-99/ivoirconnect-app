@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -191,7 +190,8 @@ export default function MenuPage() {
             <header className="bg-card shadow-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
                     {establishment.logo ? (
-                        <Image src={establishment.logo} alt="Logo" width={64} height={64} className="mb-2 rounded-md" />
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={establishment.logo} alt="Logo" width={64} height={64} className="mb-2 rounded-md" />
                     ) : (
                         <Link href="/" className="mb-2">
                             <Logo className="h-10 w-auto" />
@@ -217,7 +217,8 @@ export default function MenuPage() {
                                                 <p className="font-semibold mt-2">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
                                             </div>
                                              <div className="flex-shrink-0">
-                                                <Image src={product.image || "https://placehold.co/120x120.png"} data-ai-hint={product.hint} alt={product.name} width={120} height={120} className="object-cover h-full w-[120px]" />
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src={product.image || "https://placehold.co/120x120.png"} data-ai-hint={product.hint} alt={product.name} width={120} height={120} className="object-cover h-full w-[120px]" />
                                             </div>
                                         </div>
                                     </CardContent>

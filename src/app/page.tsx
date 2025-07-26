@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowRight, ShoppingBasket, Settings, ClipboardList } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
-import Image from "next/image";
 
 export default function Home() {
   return (
@@ -36,7 +35,8 @@ export default function Home() {
                   </p>
                 </div>
               </div>
-              <Image
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src="https://placehold.co/600x400.png"
                 width="600"
                 height="400"
