@@ -206,7 +206,7 @@ export default function DashboardProductsPage() {
                 description: productForm.description,
                 price: productForm.price,
                 category: productForm.category,
-                image: imageUrl,
+                image: productForm.image, // Use the form image directly
                 hint: imageHint,
             };
             await updateDoc(productRef, updatedProductData);
@@ -220,7 +220,7 @@ export default function DashboardProductsPage() {
               description: productForm.description,
               price: productForm.price,
               category: productForm.category,
-              image: imageUrl,
+              image: productForm.image, // Use the form image directly
               hint: imageHint,
               position: newPosition,
             });

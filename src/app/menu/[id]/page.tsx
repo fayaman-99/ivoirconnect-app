@@ -209,7 +209,7 @@ export default function MenuPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {products.filter(p => p.category === category).map(product => (
                                 <Card key={product.id} className="overflow-hidden flex flex-col">
-                                    <div className="aspect-video bg-muted">
+                                    <div className="relative aspect-video bg-muted">
                                         <img 
                                             src={product.image || "https://placehold.co/400x225.png"} 
                                             alt={product.name} 
@@ -217,18 +217,18 @@ export default function MenuPage() {
                                             className="w-full h-full object-cover"
                                         />
                                     </div>
-                                    <CardContent className="p-4 flex-grow flex flex-col">
+                                    <div className="p-4 flex-grow flex flex-col">
                                         <div className="flex-grow">
                                             <h3 className="font-bold text-lg">{product.name}</h3>
                                             <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
                                         </div>
-                                        <p className="font-semibold text-lg mt-4">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
-                                    </CardContent>
-                                    <CardFooter className="p-4 pt-0">
-                                         <Button onClick={() => addToCart(product)} className="w-full">
-                                            <Plus className="mr-2 h-4 w-4" /> Ajouter
-                                        </Button>
-                                    </CardFooter>
+                                        <div className="flex justify-between items-center mt-4">
+                                            <p className="font-semibold text-lg">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
+                                            <Button onClick={() => addToCart(product)} size="sm">
+                                                <Plus className="mr-2 h-4 w-4" /> Ajouter
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </Card>
                             ))}
                         </div>
@@ -336,3 +336,5 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
