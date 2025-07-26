@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -62,7 +62,6 @@ export default function DashboardSettingsPage() {
                 setLogoPreview(data.logo);
             }
           } else {
-             // If document doesn't exist, use default data but don't set it in stone yet
              const defaultData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logo: '' };
              setFormData(defaultData);
           }
@@ -107,8 +106,6 @@ export default function DashboardSettingsPage() {
       setIsSaving(true);
       
       try {
-        const establishmentRef = doc(db, "establishments", currentUser.uid);
-        
         let logoUrl = formData.logo || "";
 
         if (logoFile) {
@@ -119,15 +116,14 @@ export default function DashboardSettingsPage() {
 
         const slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-        const updatedData: EstablishmentData = {
-            name: formData.name,
+        const establishmentRef = doc(db, "establishments", currentUser.uid);
+        const dataToSave: Partial<EstablishmentData> = {
+            ...formData,
             slug: slug,
-            description: formData.description,
-            openingHours: formData.openingHours,
             logo: logoUrl,
         };
 
-        await setDoc(establishmentRef, updatedData, { merge: true });
+        await setDoc(establishmentRef, dataToSave, { merge: true });
         
         toast({
             title: "Modifications enregistrées",
