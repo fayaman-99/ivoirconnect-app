@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, getDoc, query, where } from "firebase/firestore";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
@@ -108,7 +108,7 @@ export default function DashboardProductsPage() {
   const categories = useMemo(() => {
     const allCategories = products.map(p => p.category);
     const combined = [...new Set([...allCategories, ...localCategories])];
-    return combined.sort();
+    return combined.filter(c => c).sort();
   }, [products, localCategories]);
 
 
@@ -126,23 +126,23 @@ export default function DashboardProductsPage() {
   }, []);
 
    useEffect(() => {
-    if (editingProduct) {
-      setProductForm({
-        name: editingProduct.name,
-        description: editingProduct.description,
-        price: editingProduct.price,
-        category: editingProduct.category,
-        imageFile: null,
-      });
-    } else {
-      // If we are creating a new product but have a new local category, pre-select it
-      if(localCategories.length > 0) {
-        setProductForm({...initialFormState, category: localCategories[localCategories.length - 1]});
-      } else {
-        setProductForm(initialFormState);
-      }
+    if (isProductDialogOpen) {
+        if (editingProduct) {
+          setProductForm({
+            name: editingProduct.name,
+            description: editingProduct.description,
+            price: editingProduct.price,
+            category: editingProduct.category,
+            imageFile: null,
+          });
+        } else {
+          setProductForm({
+            ...initialFormState,
+            category: categories.length > 0 ? categories[0] : ''
+          });
+        }
     }
-  }, [editingProduct, isProductDialogOpen, localCategories]);
+  }, [editingProduct, isProductDialogOpen, categories]);
   
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -176,23 +176,34 @@ export default function DashboardProductsPage() {
     }
   };
   
-  const handleAddCategory = (e: FormEvent<HTMLFormElement>) => {
+  const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newCategory && !categories.includes(newCategory)) {
         setLocalCategories(prev => [...prev, newCategory]);
         toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible dans la liste.` });
-        setProductForm(prev => ({ ...prev, category: newCategory }));
+        setNewCategory("");
+        setIsAddCategoryOpen(false);
+        // Open product dialog and pre-select the new category
+        setEditingProduct(null);
+        setProductForm(prev => ({ ...initialFormState, category: newCategory }));
+        setIsProductDialogOpen(true);
+    } else {
+        setIsAddCategoryOpen(false);
     }
-    setNewCategory("");
-    setIsAddCategoryOpen(false);
-    setIsProductDialogOpen(true);
   };
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!currentUser) return;
+    if (!currentUser || !productForm.category) {
+        toast({
+            variant: "destructive",
+            title: "Catégorie requise",
+            description: "Veuillez sélectionner une catégorie pour le produit."
+        });
+        return;
+    }
 
-    let imageUrl = editingProduct?.image || "https://placehold.co/64x64.png";
+    let imageUrl = editingProduct?.image || "";
     let imageHint = editingProduct?.hint || "food";
 
     if (productForm.imageFile) {
@@ -207,7 +218,7 @@ export default function DashboardProductsPage() {
       description: productForm.description,
       price: productForm.price,
       category: productForm.category,
-      image: imageUrl,
+      image: imageUrl || "https://placehold.co/120x120.png",
       hint: imageHint,
     };
 
@@ -323,7 +334,7 @@ export default function DashboardProductsPage() {
                             <DialogClose asChild>
                                 <Button variant="outline" type="button">Annuler</Button>
                             </DialogClose>
-                            <Button type="submit">Créer et ajouter un produit</Button>
+                            <Button type="submit">Créer la catégorie</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
@@ -369,7 +380,7 @@ export default function DashboardProductsPage() {
                                     <Label htmlFor="category">Catégorie</Label>
                                     <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange} required>
                                       <SelectTrigger id="category">
-                                        <SelectValue placeholder="Sélectionner" />
+                                        <SelectValue placeholder="Sélectionner une catégorie" />
                                       </SelectTrigger>
                                       <SelectContent>
                                         {categories.map(category => (
@@ -385,12 +396,12 @@ export default function DashboardProductsPage() {
                             </div>
                              {(editingProduct?.image || productForm.imageFile) && (
                                 <div className="grid gap-2">
-                                    <Label>Image actuelle</Label>
+                                    <Label>Aperçu de l'image</Label>
                                     <Image 
                                       src={productForm.imageFile ? URL.createObjectURL(productForm.imageFile) : (editingProduct?.image || 'https://placehold.co/64x64.png')} 
                                       alt="Aperçu de l'image" 
                                       width={64} height={64} 
-                                      className="rounded-md" 
+                                      className="rounded-md object-cover" 
                                     />
                                 </div>
                             )}
@@ -430,7 +441,7 @@ export default function DashboardProductsPage() {
                     alt={product.name}
                     className="aspect-square rounded-md object-cover"
                     height="64"
-                    src={product.image}
+                    src={product.image || "https://placehold.co/64x64.png"}
                     width="64"
                     data-ai-hint={product.hint}
                   />
@@ -450,7 +461,7 @@ export default function DashboardProductsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => handleOpenProductDialog(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
                        <AlertDialog>
                         <AlertDialogTrigger asChild>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
@@ -484,5 +495,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
