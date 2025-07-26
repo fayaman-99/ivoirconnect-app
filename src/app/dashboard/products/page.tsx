@@ -215,14 +215,15 @@ export default function DashboardProductsPage() {
       let imageUrl = editingProduct?.imageUrl || '';
 
       if (imageFile) {
-        const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
+        const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
+        const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
         const snapshot = await uploadBytes(storageRef, imageFile);
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
       const productData = {
         ...productForm,
-        imageUrl: imageUrl || '',
+        imageUrl: imageUrl,
       };
 
       if (editingProduct) {
