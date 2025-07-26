@@ -117,8 +117,10 @@ export default function DashboardSettingsPage() {
         const slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
-        const dataToSave: Partial<EstablishmentData> = {
-            ...formData,
+        const dataToSave = {
+            name: formData.name,
+            description: formData.description,
+            openingHours: formData.openingHours,
             slug: slug,
             logo: logoUrl,
         };
