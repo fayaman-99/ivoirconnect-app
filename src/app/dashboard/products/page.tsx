@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 
 type Product = {
@@ -73,6 +73,7 @@ type Product = {
     description: string;
     image: string;
     hint: string;
+    position: number;
 };
 
 // Form state type
@@ -154,7 +155,8 @@ export default function DashboardProductsPage() {
   const fetchProducts = async (userId: string) => {
     try {
       const productsCollection = collection(db, "establishments", userId, "products");
-      const productsSnapshot = await getDocs(productsCollection);
+      const q = query(productsCollection, orderBy("position"));
+      const productsSnapshot = await getDocs(q);
       const productsList = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
       setProducts(productsList);
     } catch(e) {
@@ -197,21 +199,28 @@ export default function DashboardProductsPage() {
         const imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
         const imageHint = "food";
         
-        const newProductData = {
-          name: productForm.name,
-          description: productForm.description,
-          price: productForm.price,
-          category: productForm.category,
-          image: imageUrl,
-          hint: imageHint,
-        };
-
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-            await updateDoc(productRef, newProductData);
+            await updateDoc(productRef, {
+              name: productForm.name,
+              description: productForm.description,
+              price: productForm.price,
+              category: productForm.category,
+            });
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
-            await addDoc(collection(db, "establishments", currentUser.uid, "products"), newProductData);
+            const productsInCategory = products.filter(p => p.category === productForm.category);
+            const newPosition = productsInCategory.length > 0 ? Math.max(...productsInCategory.map(p => p.position)) + 1 : 0;
+            
+            await addDoc(collection(db, "establishments", currentUser.uid, "products"), {
+              name: productForm.name,
+              description: productForm.description,
+              price: productForm.price,
+              category: productForm.category,
+              image: imageUrl,
+              hint: imageHint,
+              position: newPosition,
+            });
             toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
         }
         
@@ -261,6 +270,47 @@ export default function DashboardProductsPage() {
     setEditingProduct(product);
     setIsProductDialogOpen(true);
   }
+
+  const handleMoveProduct = async (productToMove: Product, direction: 'up' | 'down') => {
+    if (!currentUser) return;
+
+    const productsInCategory = products
+        .filter(p => p.category === productToMove.category)
+        .sort((a, b) => a.position - b.position);
+
+    const currentIndex = productsInCategory.findIndex(p => p.id === productToMove.id);
+    if (currentIndex === -1) return;
+
+    let otherProduct: Product | undefined;
+    if (direction === 'up' && currentIndex > 0) {
+        otherProduct = productsInCategory[currentIndex - 1];
+    } else if (direction === 'down' && currentIndex < productsInCategory.length - 1) {
+        otherProduct = productsInCategory[currentIndex + 1];
+    }
+    
+    if (otherProduct) {
+        try {
+            const batch = writeBatch(db);
+            const productRef = doc(db, "establishments", currentUser.uid, "products", productToMove.id);
+            const otherProductRef = doc(db, "establishments", currentUser.uid, "products", otherProduct.id);
+
+            // Swap positions
+            batch.update(productRef, { position: otherProduct.position });
+            batch.update(otherProductRef, { position: productToMove.position });
+
+            await batch.commit();
+            await fetchProducts(currentUser.uid); // Re-fetch to reflect changes
+        } catch (error) {
+            console.error("Error moving product:", error);
+            toast({
+                variant: "destructive",
+                title: "Erreur",
+                description: "Impossible de déplacer le produit."
+            });
+        }
+    }
+  };
+
 
   if (!currentUser) {
     return (
@@ -407,7 +457,12 @@ export default function DashboardProductsPage() {
       <CardContent>
         {categories.length > 0 ? (
           <div className="space-y-8">
-            {categories.map((category) => (
+            {categories.map((category) => {
+              const productsInCategory = products
+                .filter((product) => product.category === category)
+                .sort((a,b) => a.position - b.position);
+
+              return (
               <div key={category}>
                 <h3 className="text-lg font-semibold mb-4">{category}</h3>
                 <Table>
@@ -418,15 +473,14 @@ export default function DashboardProductsPage() {
                       </TableHead>
                       <TableHead>Nom</TableHead>
                       <TableHead className="text-right">Prix</TableHead>
+                       <TableHead>Ordre</TableHead>
                       <TableHead>
                         <span className="sr-only">Actions</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {products
-                      .filter((product) => product.category === category)
-                      .map((product) => (
+                    {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
                           <TableCell className="hidden sm:table-cell">
                             <Image
@@ -440,6 +494,28 @@ export default function DashboardProductsPage() {
                           </TableCell>
                           <TableCell className="font-medium">{product.name}</TableCell>
                           <TableCell className="text-right">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</TableCell>
+                           <TableCell>
+                             <div className="flex items-center gap-1">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleMoveProduct(product, 'up')}
+                                    disabled={index === 0}
+                                    className="h-7 w-7"
+                                >
+                                    <ArrowUp className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleMoveProduct(product, 'down')}
+                                    disabled={index === productsInCategory.length - 1}
+                                    className="h-7 w-7"
+                                >
+                                    <ArrowDown className="h-4 w-4" />
+                                </Button>
+                             </div>
+                           </TableCell>
                           <TableCell>
                             <div className="flex justify-end">
                                 <DropdownMenu>
@@ -478,7 +554,7 @@ export default function DashboardProductsPage() {
                   </TableBody>
                 </Table>
               </div>
-            ))}
+            )})}
           </div>
         ) : (
           <div className="text-center text-muted-foreground py-12">
@@ -495,3 +571,4 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+

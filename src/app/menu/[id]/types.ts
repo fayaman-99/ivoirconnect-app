@@ -9,6 +9,7 @@ export type Product = {
     category: string;
     image: string;
     hint: string;
+    position: number;
 };
 
 export type Category = string;

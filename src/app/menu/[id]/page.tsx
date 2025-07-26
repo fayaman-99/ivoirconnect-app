@@ -17,7 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Establishment, Product, Category, CartItem, Order } from "./types";
-import { collection, addDoc, serverTimestamp, getDocs, query, where } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 export default function MenuPage() {
@@ -55,7 +55,8 @@ export default function MenuPage() {
                 const establishmentId = establishmentDoc.id;
 
                 const productsRef = collection(db, "establishments", establishmentId, "products");
-                const productsSnapshot = await getDocs(productsRef);
+                const productsQuery = query(productsRef, orderBy("position"));
+                const productsSnapshot = await getDocs(productsQuery);
                 const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
                 const fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
