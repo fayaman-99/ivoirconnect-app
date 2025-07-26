@@ -60,11 +60,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, storage } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
-import { uploadFile } from "@/app/actions";
 
 type Product = {
     id: string;
@@ -211,17 +211,9 @@ export default function DashboardProductsPage() {
         let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
         
         if (productForm.imageFile) {
-            const formData = new FormData();
-            formData.append('file', productForm.imageFile);
-            formData.append('userId', currentUser.uid);
-            
-            const result = await uploadFile(formData);
-
-            if (result.url) {
-                imageUrl = result.url;
-            } else {
-                 throw new Error(result.error || "Upload failed");
-            }
+             const imageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}-${productForm.imageFile.name}`);
+             await uploadBytes(imageRef, productForm.imageFile);
+             imageUrl = await getDownloadURL(imageRef);
         }
         
         const imageHint = "food";

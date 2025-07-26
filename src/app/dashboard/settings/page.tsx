@@ -17,12 +17,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, updateDoc } from "firebase/firestore";
+import { auth, db, storage } from "@/lib/firebase";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { uploadFile } from "@/app/actions";
 
 
 type Establishment = {
@@ -100,17 +100,9 @@ export default function DashboardSettingsPage() {
         let logoUrl = establishment.logo || `https://placehold.co/80x80.png`;
 
         if (logoFile) {
-            const uploadFormData = new FormData();
-            uploadFormData.append('file', logoFile);
-            uploadFormData.append('userId', currentUser.uid);
-
-            const result = await uploadFile(uploadFormData);
-            
-            if (result.url) {
-                logoUrl = result.url;
-            } else {
-                 throw new Error(result.error || "Upload failed");
-            }
+            const logoRef = ref(storage, `establishments/${currentUser.uid}/logos/${logoFile.name}`);
+            await uploadBytes(logoRef, logoFile);
+            logoUrl = await getDownloadURL(logoRef);
         }
 
         const establishmentName = formData.get("name") as string;
