@@ -70,8 +70,6 @@ type Product = {
     price: string;
     category: string;
     description: string;
-    image: string;
-    hint: string;
     position: number;
 };
 
@@ -81,7 +79,6 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
-  image: string;
 };
 
 const initialFormState: ProductFormState = {
@@ -89,7 +86,6 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
-  image: '',
 };
 
 export default function DashboardProductsPage() {
@@ -131,7 +127,6 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
-            image: editingProduct.image
           });
         } else {
           setProductForm({
@@ -195,8 +190,6 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
-        
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
             const updatedProductData = {
@@ -204,8 +197,6 @@ export default function DashboardProductsPage() {
                 description: productForm.description,
                 price: productForm.price,
                 category: productForm.category,
-                image: productForm.image || editingProduct.image, // Conserver l'ancienne image si la nouvelle est vide
-                hint: imageHint,
             };
             await updateDoc(productRef, updatedProductData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
@@ -218,8 +209,6 @@ export default function DashboardProductsPage() {
               description: productForm.description,
               price: productForm.price,
               category: productForm.category,
-              image: productForm.image || "https://placehold.co/120x120.png",
-              hint: imageHint,
               position: newPosition,
             });
             toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
@@ -426,22 +415,6 @@ export default function DashboardProductsPage() {
                                     </Select>
                                 </div>
                             </div>
-                             <div className="grid gap-2">
-                                <Label htmlFor="image">URL de l'image</Label>
-                                <Input id="image" name="image" type="text" placeholder="https://example.com/image.png" value={productForm.image} onChange={handleFormInputChange} />
-                            </div>
-                             {productForm.image && (
-                                <div className="grid gap-2">
-                                    <Label>Aperçu de l'image</Label>
-                                    <img 
-                                      src={productForm.image} 
-                                      alt="Aperçu de l'image" 
-                                      width={64} height={64} 
-                                      className="rounded-md object-cover" 
-                                      onError={(e) => (e.currentTarget.style.display = 'none')}
-                                    />
-                                </div>
-                            )}
                         </div>
                         <DialogFooter>
                            <DialogClose asChild>
@@ -469,9 +442,6 @@ export default function DashboardProductsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="hidden w-[100px] sm:table-cell">
-                        <span className="sr-only">Image</span>
-                      </TableHead>
                       <TableHead>Nom</TableHead>
                       <TableHead className="text-right">Prix</TableHead>
                        <TableHead>Ordre</TableHead>
@@ -483,16 +453,6 @@ export default function DashboardProductsPage() {
                   <TableBody>
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
-                          <TableCell className="hidden sm:table-cell">
-                            <img
-                              alt={product.name}
-                              className="aspect-square rounded-md object-cover"
-                              height="64"
-                              src={product.image || "https://placehold.co/64x64.png"}
-                              width="64"
-                              data-ai-hint={product.hint}
-                            />
-                          </TableCell>
                           <TableCell className="font-medium">{product.name}</TableCell>
                           <TableCell className="text-right">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</TableCell>
                            <TableCell>

@@ -6,7 +6,7 @@ import { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
@@ -67,7 +67,6 @@ export default function MenuPage() {
                     description: establishmentData.description,
                     slug: establishmentData.slug,
                     openingHours: establishmentData.openingHours,
-                    logo: establishmentData.logo
                 };
                 
                 setEstablishment(fetchedEstablishment);
@@ -190,13 +189,9 @@ export default function MenuPage() {
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
-                    {establishment.logo ? (
-                         <img src={establishment.logo} alt={`Logo de ${establishment.name}`} className="h-20 w-20 rounded-full object-cover mb-4" />
-                    ) : (
-                        <Link href="/" className="mb-2">
-                           <Logo className="h-10 w-auto" />
-                        </Link>
-                    )}
+                    <Link href="/" className="mb-2">
+                        <Logo className="h-10 w-auto" />
+                    </Link>
                     <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
                 </div>
@@ -209,14 +204,6 @@ export default function MenuPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {products.filter(p => p.category === category).map(product => (
                                 <Card key={product.id} className="overflow-hidden flex flex-col">
-                                    <div className="relative aspect-video bg-muted">
-                                        <img 
-                                            src={product.image || "https://placehold.co/400x225.png"} 
-                                            alt={product.name} 
-                                            data-ai-hint={product.hint}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </div>
                                     <div className="p-4 flex-grow flex flex-col">
                                         <div className="flex-grow">
                                             <h3 className="font-bold text-lg">{product.name}</h3>
