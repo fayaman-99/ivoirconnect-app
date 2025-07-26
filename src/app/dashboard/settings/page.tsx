@@ -22,6 +22,8 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/app/actions";
+
 
 type Establishment = {
     name: string;
@@ -35,6 +37,7 @@ export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
@@ -48,6 +51,7 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
+            setLogoPreview(data.logo || null);
           } else {
              setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
           }
@@ -71,6 +75,14 @@ export default function DashboardSettingsPage() {
 
     return () => unsubscribeAuth();
   }, [toast]);
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (e.target.files && e.target.files[0]) {
+          const file = e.target.files[0];
+          setLogoFile(file);
+          setLogoPreview(URL.createObjectURL(file));
+      }
+  }
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -80,18 +92,27 @@ export default function DashboardSettingsPage() {
       const form = e.currentTarget;
       const formData = new FormData(form);
       let logoUrl = establishment?.logo || "";
-
-      const fileInput = form.elements.namedItem("logo") as HTMLInputElement;
-      const file = fileInput.files?.[0];
-
-      if (file) {
-        toast({
-            variant: "destructive",
-            title: "Fonctionnalité non disponible",
-            description: "Le chargement d'image est temporairement désactivé."
-        });
-        setIsUploading(false);
-        return;
+      
+      if (logoFile) {
+        const fileFormData = new FormData();
+        fileFormData.append("file", logoFile);
+        try {
+            const result = await uploadFile(fileFormData);
+            if (result && result.url) {
+                logoUrl = result.url;
+            } else {
+                 throw new Error(result.error || "Upload failed");
+            }
+        } catch (error: any) {
+            console.error("Error uploading logo:", error);
+            toast({
+                variant: "destructive",
+                title: "Erreur de chargement du logo",
+                description: error.message
+            });
+            setIsUploading(false);
+            return;
+        }
       }
       
       const establishmentName = formData.get("name") as string;
@@ -224,17 +245,12 @@ export default function DashboardSettingsPage() {
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="logo">Logo</Label>
-                 {establishment.logo && !logoFile && (
+                 {logoPreview && (
                     <div className="mb-4">
-                        <Image src={establishment.logo} alt="Logo actuel" width={80} height={80} className="rounded-md object-cover" />
+                        <Image src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
-                 {logoFile && (
-                    <div className="mb-4">
-                        <Image src={URL.createObjectURL(logoFile)} alt="Aperçu du nouveau logo" width={80} height={80} className="rounded-md object-cover" />
-                    </div>
-                 )}
-                <Input id="logo" name="logo" type="file" onChange={(e) => setLogoFile(e.target.files ? e.target.files[0] : null)} accept="image/*" />
+                <Input id="logo" name="logo" type="file" onChange={handleFileChange} accept="image/*" />
                 <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement.</p>
             </div>
             <div className="grid gap-3">
@@ -255,5 +271,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    

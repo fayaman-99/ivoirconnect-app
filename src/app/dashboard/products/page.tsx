@@ -64,6 +64,8 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { uploadFile } from "@/app/actions";
+
 
 type Product = {
     id: string;
@@ -211,13 +213,28 @@ export default function DashboardProductsPage() {
     let imageHint = editingProduct?.hint || "food";
 
     if (productForm.imageFile) {
-        toast({
-            variant: "destructive",
-            title: "Fonctionnalité non disponible",
-            description: "Le chargement d'image est temporairement désactivé."
-        });
-        setIsSubmitting(false);
-        return;
+      const formData = new FormData();
+      formData.append("file", productForm.imageFile);
+      try {
+        const result = await uploadFile(formData);
+        if (result && result.url) {
+          imageUrl = result.url;
+          imageHint = result.hint;
+          // Update preview URL in state as well
+          setProductForm(prev => ({...prev, imagePreviewUrl: result.url}));
+        } else {
+          throw new Error(result.error || "Upload failed");
+        }
+      } catch (error: any) {
+          console.error("Error uploading product image:", error);
+          toast({
+              variant: "destructive",
+              title: "Erreur de chargement d'image",
+              description: error.message
+          });
+          setIsSubmitting(false);
+          return;
+      }
     }
     
     const newProductData = {
@@ -504,5 +521,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
