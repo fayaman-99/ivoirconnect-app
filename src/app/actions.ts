@@ -2,18 +2,12 @@
 'use server';
 
 import { getStorage } from "firebase-admin/storage";
-import { getApps, initializeApp, cert } from "firebase-admin/app";
+import { getApps, initializeApp } from "firebase-admin/app";
 
 // Initialize Firebase Admin SDK if not already initialized
+// In a managed environment, it should discover credentials automatically.
 if (!getApps().length) {
-    if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-        throw new Error("FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set.");
-    }
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!);
-    initializeApp({
-        credential: cert(serviceAccount),
-        storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-    });
+    initializeApp();
 }
 
 export async function uploadFile(formData: FormData) {
@@ -29,7 +23,7 @@ export async function uploadFile(formData: FormData) {
     }
 
     const storage = getStorage();
-    const bucket = storage.bucket();
+    const bucket = storage.bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileRef = bucket.file(path);
 
@@ -39,8 +33,11 @@ export async function uploadFile(formData: FormData) {
       },
     });
     
-    // We need to get the public URL differently for Admin SDK
-    const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media`;
+    // Make the file public to get a predictable URL
+    await fileRef.makePublic();
+
+    // The public URL is in a standard format
+    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${path}`;
 
     return { success: true, url: publicUrl };
   } catch (error: any) {
