@@ -63,9 +63,8 @@ import {
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
-
+import { uploadFile } from "@/app/actions";
 
 type Product = {
     id: string;
@@ -84,6 +83,7 @@ type ProductFormState = {
   price: string;
   category: string;
   imageFile: File | null;
+  imagePreviewUrl: string | null;
 };
 
 const initialFormState: ProductFormState = {
@@ -91,7 +91,8 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
-  imageFile: null
+  imageFile: null,
+  imagePreviewUrl: null,
 };
 
 export default function DashboardProductsPage() {
@@ -103,6 +104,7 @@ export default function DashboardProductsPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState<ProductFormState>(initialFormState);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
   const categories = useMemo(() => {
@@ -110,7 +112,6 @@ export default function DashboardProductsPage() {
     const combined = [...new Set([...allCategories, ...localCategories])];
     return combined.filter(c => c).sort();
   }, [products, localCategories]);
-
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -134,6 +135,7 @@ export default function DashboardProductsPage() {
             price: editingProduct.price,
             category: editingProduct.category,
             imageFile: null,
+            imagePreviewUrl: editingProduct.image
           });
         } else {
           setProductForm({
@@ -155,10 +157,14 @@ export default function DashboardProductsPage() {
   
   const handleFormFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setProductForm(prev => ({ ...prev, imageFile: e.target.files![0] }));
+      const file = e.target.files[0];
+      setProductForm(prev => ({ 
+        ...prev, 
+        imageFile: file,
+        imagePreviewUrl: URL.createObjectURL(file)
+      }));
     }
   };
-
 
   const fetchProducts = async (userId: string) => {
     try {
@@ -171,7 +177,7 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Erreur",
-            description: "Impossible de charger les produits. Veuillez vérifier vos règles de sécurité Firestore."
+            description: "Impossible de charger les produits."
         })
     }
   };
@@ -183,8 +189,6 @@ export default function DashboardProductsPage() {
         toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible dans la liste.` });
         setNewCategory("");
         setIsAddCategoryOpen(false);
-        // Open product dialog and pre-select the new category
-        setEditingProduct(null);
         setProductForm(prev => ({ ...initialFormState, category: newCategory }));
         setIsProductDialogOpen(true);
     } else {
@@ -202,15 +206,32 @@ export default function DashboardProductsPage() {
         });
         return;
     }
+    setIsSubmitting(true);
 
     let imageUrl = editingProduct?.image || "";
     let imageHint = editingProduct?.hint || "food";
 
     if (productForm.imageFile) {
-        const storage = getStorage();
-        const storageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}_${productForm.imageFile.name}`);
-        await uploadBytes(storageRef, productForm.imageFile);
-        imageUrl = await getDownloadURL(storageRef);
+        try {
+          const fileData = new FormData();
+          fileData.append('file', productForm.imageFile);
+          fileData.append('path', `establishments/${currentUser.uid}/products/${Date.now()}_${productForm.imageFile.name}`);
+          const result = await uploadFile(fileData);
+          if (result.success && result.url) {
+            imageUrl = result.url;
+          } else {
+            throw new Error(result.error || "Upload failed");
+          }
+        } catch (error: any) {
+            console.error("Error uploading product image:", error);
+            toast({
+                variant: "destructive",
+                title: "Erreur de chargement d'image",
+                description: error.message || "Impossible de téléverser l'image."
+            });
+            setIsSubmitting(false);
+            return;
+        }
     }
     
     const newProductData = {
@@ -239,8 +260,10 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firestore."
+            description: "Impossible d'enregistrer le produit."
         });
+    } finally {
+        setIsSubmitting(false);
     }
   };
 
@@ -261,7 +284,7 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Erreur de suppression",
-            description: "Impossible de supprimer le produit. Vérifiez vos règles de sécurité Firestore."
+            description: "Impossible de supprimer le produit."
         });
     }
   };
@@ -378,7 +401,7 @@ export default function DashboardProductsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="category">Catégorie</Label>
-                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange} required>
+                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange}>
                                       <SelectTrigger id="category">
                                         <SelectValue placeholder="Sélectionner une catégorie" />
                                       </SelectTrigger>
@@ -394,11 +417,11 @@ export default function DashboardProductsPage() {
                                 <Label htmlFor="picture">Image</Label>
                                 <Input id="picture" name="picture" type="file" accept="image/*" onChange={handleFormFileChange} />
                             </div>
-                             {(editingProduct?.image || productForm.imageFile) && (
+                             {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">
                                     <Label>Aperçu de l'image</Label>
                                     <Image 
-                                      src={productForm.imageFile ? URL.createObjectURL(productForm.imageFile) : (editingProduct?.image || 'https://placehold.co/64x64.png')} 
+                                      src={productForm.imagePreviewUrl} 
                                       alt="Aperçu de l'image" 
                                       width={64} height={64} 
                                       className="rounded-md object-cover" 
@@ -410,7 +433,7 @@ export default function DashboardProductsPage() {
                            <DialogClose asChild>
                                 <Button variant="outline" type="button" onClick={resetProductDialog}>Annuler</Button>
                             </DialogClose>
-                            <Button type="submit">Enregistrer</Button>
+                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement...' : 'Enregistrer'}</Button>
                         </DialogFooter>
                        </form>
                     </DialogContent>

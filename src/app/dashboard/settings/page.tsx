@@ -18,11 +18,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/app/actions";
 
 type Establishment = {
     name: string;
@@ -37,6 +37,7 @@ export default function DashboardSettingsPage() {
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -49,9 +50,6 @@ export default function DashboardSettingsPage() {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
           } else {
-             // Document doesn't exist, maybe it's a new user.
-             // We'll set a default state for the form.
-             // The save function will create the document.
              setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
           }
           setIsLoading(false);
@@ -79,22 +77,33 @@ export default function DashboardSettingsPage() {
       e.preventDefault();
       if (!currentUser || !establishment) return;
 
-      const formData = new FormData(e.currentTarget);
+      setIsUploading(true);
+      const form = e.currentTarget;
+      const formData = new FormData(form);
       let logoUrl = establishment?.logo || "";
 
-      if (logoFile) {
+      const fileInput = form.elements.namedItem("logo") as HTMLInputElement;
+      const file = fileInput.files?.[0];
+
+      if (file) {
         try {
-            const storage = getStorage();
-            const storageRef = ref(storage, `establishments/${currentUser.uid}/logo/${logoFile.name}`);
-            await uploadBytes(storageRef, logoFile);
-            logoUrl = await getDownloadURL(storageRef);
-        } catch (error) {
+            const fileData = new FormData();
+            fileData.append("file", file);
+            fileData.append("path", `establishments/${currentUser.uid}/logo/${file.name}`);
+            const result = await uploadFile(fileData);
+            if(result.success && result.url) {
+                logoUrl = result.url;
+            } else {
+                 throw new Error(result.error || "Upload failed");
+            }
+        } catch (error: any) {
             console.error("Error uploading logo:", error);
             toast({
                 variant: "destructive",
                 title: "Erreur de chargement du logo",
-                description: "Impossible de téléverser le logo. Vérifiez vos règles de sécurité Storage."
+                description: error.message || "Impossible de téléverser le logo."
             });
+            setIsUploading(false);
             return;
         }
       }
@@ -102,12 +111,10 @@ export default function DashboardSettingsPage() {
       const establishmentName = formData.get("name") as string;
       const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-
-      // We create a new object to avoid issues with state updates
       const updatedData = {
-          ...establishment, // Keep existing data
+          ...establishment,
           name: establishmentName,
-          slug: slug, // Set the slug
+          slug: slug,
           description: formData.get("description") as string,
           openingHours: formData.get("hours") as string,
           logo: logoUrl,
@@ -115,7 +122,6 @@ export default function DashboardSettingsPage() {
 
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       try {
-          // Use setDoc with merge:true to create or update the document.
           await setDoc(establishmentRef, updatedData, { merge: true });
           setLogoFile(null); 
           toast({
@@ -129,6 +135,8 @@ export default function DashboardSettingsPage() {
               title: "Erreur",
               description: "Impossible d'enregistrer les modifications."
           });
+      } finally {
+        setIsUploading(false);
       }
   };
   
@@ -169,7 +177,6 @@ export default function DashboardSettingsPage() {
           </Card>
       )
   }
-
 
   return (
     <form onSubmit={handleSaveChanges}>
@@ -241,7 +248,7 @@ export default function DashboardSettingsPage() {
                         <Image src={URL.createObjectURL(logoFile)} alt="Aperçu du nouveau logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
-                <Input id="logo" type="file" onChange={(e) => setLogoFile(e.target.files ? e.target.files[0] : null)} accept="image/*" />
+                <Input id="logo" name="logo" type="file" onChange={(e) => setLogoFile(e.target.files ? e.target.files[0] : null)} accept="image/*" />
                 <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement.</p>
             </div>
             <div className="grid gap-3">
@@ -256,7 +263,7 @@ export default function DashboardSettingsPage() {
             </div>
         </CardContent>
         <CardFooter className="border-t px-6 py-4">
-            <Button type="submit">Enregistrer les modifications</Button>
+            <Button type="submit" disabled={isUploading}>{isUploading ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
         </CardFooter>
     </Card>
     </form>
