@@ -1,11 +1,12 @@
 
+
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
@@ -208,23 +209,26 @@ export default function MenuPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {products.filter(p => p.category === category).map(product => (
                                 <Card key={product.id} className="overflow-hidden flex flex-col">
-                                    <CardContent className="p-0 flex-grow flex flex-col">
-                                        <div className="flex">
-                                            <div className="p-4 flex-grow">
-                                                <h3 className="font-bold">{product.name}</h3>
-                                                <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
-                                                <p className="font-semibold mt-2">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
-                                            </div>
-                                             <div className="flex-shrink-0">
-                                                <img src={product.image || "https://placehold.co/120x120.png"} data-ai-hint={product.hint} alt={product.name} width={120} height={120} className="object-cover h-full w-[120px]" />
-                                            </div>
+                                    <div className="aspect-video bg-muted">
+                                        <img 
+                                            src={product.image || "https://placehold.co/400x225.png"} 
+                                            alt={product.name} 
+                                            data-ai-hint={product.hint}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
+                                    <CardContent className="p-4 flex-grow flex flex-col">
+                                        <div className="flex-grow">
+                                            <h3 className="font-bold text-lg">{product.name}</h3>
+                                            <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
                                         </div>
+                                        <p className="font-semibold text-lg mt-4">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
                                     </CardContent>
-                                    <div className="p-4 pt-0">
+                                    <CardFooter className="p-4 pt-0">
                                          <Button onClick={() => addToCart(product)} className="w-full">
                                             <Plus className="mr-2 h-4 w-4" /> Ajouter
                                         </Button>
-                                    </div>
+                                    </CardFooter>
                                 </Card>
                             ))}
                         </div>
