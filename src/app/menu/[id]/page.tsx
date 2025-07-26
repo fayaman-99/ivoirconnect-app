@@ -50,15 +50,16 @@ export default function MenuPage({ params }: { params: { id: string } }) {
 
                 const establishmentDoc = querySnapshot.docs[0];
                 const establishmentData = establishmentDoc.data();
+                const establishmentId = establishmentDoc.id;
 
-                const productsRef = collection(db, "establishments", establishmentDoc.id, "products");
+                const productsRef = collection(db, "establishments", establishmentId, "products");
                 const productsSnapshot = await getDocs(productsRef);
-                const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Product[];
+                const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
                 const fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
 
                 const fetchedEstablishment: Establishment = {
-                    id: establishmentDoc.id,
+                    id: establishmentId,
                     name: establishmentData.name,
                     description: establishmentData.description,
                     slug: establishmentData.slug,
@@ -213,7 +214,7 @@ export default function MenuPage({ params }: { params: { id: string } }) {
                                                 <p className="font-semibold mt-2">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
                                             </div>
                                              <div className="flex-shrink-0">
-                                                <Image src={product.image} data-ai-hint={product.hint} alt={product.name} width={120} height={120} className="object-cover h-full w-[120px]" />
+                                                <Image src={product.image || "https://placehold.co/120x120.png"} data-ai-hint={product.hint} alt={product.name} width={120} height={120} className="object-cover h-full w-[120px]" />
                                             </div>
                                         </div>
                                     </CardContent>
@@ -329,3 +330,6 @@ export default function MenuPage({ params }: { params: { id: string } }) {
         </div>
     );
 }
+
+
+    
