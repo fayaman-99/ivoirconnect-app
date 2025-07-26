@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -44,6 +44,7 @@ export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -92,7 +93,7 @@ export default function DashboardSettingsPage() {
         const file = e.target.files[0];
         setLogoFile(file);
         const previewUrl = URL.createObjectURL(file);
-        setFormData(prev => ({...prev, logo: previewUrl}));
+        setLogoPreview(previewUrl);
     }
   }
 
@@ -103,24 +104,29 @@ export default function DashboardSettingsPage() {
       setIsSaving(true);
       
       try {
-        const establishmentRef = doc(db, "establishments", currentUser.uid);
-        let dataToSave = { ...formData };
+        let logoUrl = formData.logo; // Keep existing logo by default
 
+        // If a new file is selected, upload it
         if (logoFile) {
              const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
              await uploadBytes(logoRef, logoFile);
-             const logoUrl = await getDownloadURL(logoRef);
-             dataToSave.logo = logoUrl;
+             logoUrl = await getDownloadURL(logoRef);
         }
 
-        if (!dataToSave.slug) {
-          dataToSave.slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-        }
+        // Prepare data to save, ensuring slug exists
+        const dataToSave = { 
+          ...formData,
+          logo: logoUrl,
+          slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
+        };
 
+        const establishmentRef = doc(db, "establishments", currentUser.uid);
         await setDoc(establishmentRef, dataToSave, { merge: true });
         
+        // Update local state to reflect saved data
         setFormData(dataToSave); 
         setLogoFile(null);
+        setLogoPreview(null);
         
         toast({
             title: "Modifications enregistrées",
@@ -130,7 +136,7 @@ export default function DashboardSettingsPage() {
           console.error("Error updating document:", error)
           toast({
               variant: "destructive",
-              title: "Erreur",
+              title: "Erreur d'enregistrement",
               description: error.message || "Impossible d'enregistrer les modifications. Vérifiez les règles de sécurité de Firebase Storage."
           });
       } finally {
@@ -216,12 +222,11 @@ export default function DashboardSettingsPage() {
             <div className="grid gap-3">
                 <Label htmlFor="logo-upload">Logo de l'établissement</Label>
                 <div className="flex items-center gap-4">
-                    {formData.logo && (
+                    {(logoPreview || formData.logo) && (
                         <img
-                            src={formData.logo}
+                            src={logoPreview || formData.logo}
                             alt="Aperçu du logo"
                             className="h-20 w-20 rounded-lg object-cover"
-                            key={formData.logo} // Add key to force re-render on change
                         />
                     )}
                     <Input
@@ -274,3 +279,5 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
+
+    
