@@ -103,17 +103,17 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let finalLogoUrl = formData.logoUrl;
+      let finalLogoUrl = formData.logoUrl || '';
       
       if (logoFile) {
-        const storageRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
+        const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${logoFile.name}`);
         const snapshot = await uploadBytes(storageRef, logoFile);
         finalLogoUrl = await getDownloadURL(snapshot.ref);
       }
       
       const dataToSave: EstablishmentData = { 
         ...formData,
-        logoUrl: finalLogoUrl || '',
+        logoUrl: finalLogoUrl,
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
       };
 
@@ -132,7 +132,7 @@ export default function DashboardSettingsPage() {
         toast({
             variant: "destructive",
             title: "Erreur d'enregistrement",
-            description: "Impossible d'enregistrer les modifications. Vérifiez vos règles de sécurité Firebase Storage."
+            description: "Impossible d'enregistrer les modifications. Vérifiez vos règles de sécurité Firebase Storage et la console pour plus de détails."
         });
     } finally {
       setIsSaving(false);
@@ -275,7 +275,3 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
-
-    
-
-    

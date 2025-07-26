@@ -222,7 +222,7 @@ export default function DashboardProductsPage() {
 
         const productData = {
           ...productForm,
-          imageUrl: imageUrl || '',
+          imageUrl: imageUrl,
         };
         
         if (editingProduct) {
@@ -231,7 +231,8 @@ export default function DashboardProductsPage() {
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
             const productsCollection = collection(db, "establishments", currentUser.uid, "products");
-            const productsSnapshot = await getDocs(query(productsCollection, where("category", "==", productForm.category)));
+            const q = query(productsCollection, where("category", "==", productForm.category));
+            const productsSnapshot = await getDocs(q);
             const newPosition = productsSnapshot.docs.length;
 
             await addDoc(productsCollection, {
@@ -248,7 +249,7 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firebase Storage."
+            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firebase et la console."
         });
     } finally {
         setIsSubmitting(false);
