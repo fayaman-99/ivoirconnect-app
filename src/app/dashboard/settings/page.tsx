@@ -62,7 +62,8 @@ export default function DashboardSettingsPage() {
                 setLogoPreview(data.logo);
             }
           } else {
-             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' };
+             // If document doesn't exist, use default data but don't set it in stone yet
+             const defaultData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logo: '' };
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -105,12 +106,8 @@ export default function DashboardSettingsPage() {
 
       setIsSaving(true);
       
-       try {
+      try {
         const establishmentRef = doc(db, "establishments", currentUser.uid);
-
-        // Fetch the current data to ensure we have the latest version
-        const docSnap = await getDoc(establishmentRef);
-        const currentData = docSnap.exists() ? docSnap.data() : {};
         
         let logoUrl = formData.logo || "";
 
@@ -120,10 +117,9 @@ export default function DashboardSettingsPage() {
              logoUrl = await getDownloadURL(logoRef);
         }
 
-        const slug = currentData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        const slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-        const updatedData = {
-            ...currentData,
+        const updatedData: EstablishmentData = {
             name: formData.name,
             slug: slug,
             description: formData.description,
@@ -174,7 +170,7 @@ export default function DashboardSettingsPage() {
       )
   }
 
-  if (!currentUser || !formData) {
+  if (!currentUser) {
       return (
           <Card>
               <CardHeader>
