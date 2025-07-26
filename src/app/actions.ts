@@ -5,11 +5,12 @@ import { initializeApp, getApps, App } from "firebase-admin/app";
 import { getStorage } from "firebase-admin/storage";
 import { storageBucket } from "@/lib/firebase";
 
+// Initialize Firebase Admin SDK.
+// In a managed environment like App Hosting, the SDK should automatically
+// discover the necessary credentials.
 let app: App;
 if (!getApps().length) {
-    app = initializeApp({
-      storageBucket: storageBucket,
-    });
+    app = initializeApp();
 } else {
     app = getApps()[0];
 }
@@ -21,7 +22,11 @@ export async function uploadFile(formData: FormData) {
       return { error: "No file provided." };
     }
 
-    // Explicitly provide the bucket name
+    if (!storageBucket) {
+        return { error: "Firebase storage bucket name is not configured."}
+    }
+
+    // Explicitly provide the bucket name to the getBucket method.
     const bucket = getStorage(app).bucket(storageBucket);
     const fileName = `${Date.now()}-${file.name}`;
     const fileBuffer = Buffer.from(await file.arrayBuffer());
@@ -45,7 +50,6 @@ export async function uploadFile(formData: FormData) {
       blobStream.end(fileBuffer);
     });
 
-    // Use the modern way to get the public URL
     const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
     
     return { url: publicUrl, hint: "custom image" };
