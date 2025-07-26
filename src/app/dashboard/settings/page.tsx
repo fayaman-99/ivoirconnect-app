@@ -18,10 +18,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, updateDoc } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/app/actions";
 
 
 type Establishment = {
@@ -35,6 +36,8 @@ type Establishment = {
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -48,6 +51,9 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
+            if (data.logo) {
+              setLogoPreview(data.logo);
+            }
           } else {
              setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
           }
@@ -73,6 +79,15 @@ export default function DashboardSettingsPage() {
   }, [toast]);
   
 
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const previewUrl = URL.createObjectURL(file);
+      setLogoPreview(previewUrl);
+    }
+  };
+
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (!currentUser || !establishment) return;
@@ -82,16 +97,31 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       
        try {
+        let logoUrl = establishment.logo || `https://placehold.co/80x80.png`;
+
+        if (logoFile) {
+            const uploadFormData = new FormData();
+            uploadFormData.append('file', logoFile);
+            uploadFormData.append('userId', currentUser.uid);
+
+            const result = await uploadFile(uploadFormData);
+            
+            if (result.url) {
+                logoUrl = result.url;
+            } else {
+                 throw new Error(result.error || "Upload failed");
+            }
+        }
+
         const establishmentName = formData.get("name") as string;
         const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
         const updatedData = {
-            ...establishment,
             name: establishmentName,
             slug: slug,
             description: formData.get("description") as string,
             openingHours: formData.get("hours") as string,
-            logo: establishment.logo || `https://placehold.co/80x80.png`,
+            logo: logoUrl,
         };
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -211,13 +241,12 @@ export default function DashboardSettingsPage() {
             </div>
             <div className="grid gap-3">
                 <Label>Logo</Label>
-                 {establishment.logo && (
+                 {logoPreview && (
                     <div className="mb-4">
-                        <Image src={establishment.logo} alt="Logo de l'établissement" width={80} height={80} className="rounded-md object-cover" />
+                        <Image src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
-                <Input id="logo" name="logo" type="file" disabled />
-                 <p className="text-sm text-muted-foreground">La fonctionnalité de téléversement d'image est temporairement désactivée.</p>
+                <Input id="logo" name="logo" type="file" onChange={handleLogoFileChange} accept="image/*" />
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>

@@ -64,6 +64,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { uploadFile } from "@/app/actions";
 
 type Product = {
     id: string;
@@ -82,6 +83,7 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
+  imageFile: File | null;
   imagePreviewUrl: string | null;
 };
 
@@ -90,6 +92,7 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
+  imageFile: null,
   imagePreviewUrl: null,
 };
 
@@ -132,6 +135,7 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
+            imageFile: null,
             imagePreviewUrl: editingProduct.image
           });
         } else {
@@ -146,6 +150,14 @@ export default function DashboardProductsPage() {
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setProductForm(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const previewUrl = URL.createObjectURL(file);
+      setProductForm(prev => ({ ...prev, imageFile: file, imagePreviewUrl: previewUrl }));
+    }
   };
 
   const handleFormSelectChange = (value: string) => {
@@ -196,7 +208,22 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        const imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
+        let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
+        
+        if (productForm.imageFile) {
+            const formData = new FormData();
+            formData.append('file', productForm.imageFile);
+            formData.append('userId', currentUser.uid);
+            
+            const result = await uploadFile(formData);
+
+            if (result.url) {
+                imageUrl = result.url;
+            } else {
+                 throw new Error(result.error || "Upload failed");
+            }
+        }
+        
         const imageHint = "food";
         
         if (editingProduct && editingProduct.id) {
@@ -206,6 +233,7 @@ export default function DashboardProductsPage() {
               description: productForm.description,
               price: productForm.price,
               category: productForm.category,
+              image: imageUrl,
             });
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
@@ -427,8 +455,7 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" name="picture" type="file" disabled />
-                                <p className="text-sm text-muted-foreground">La fonctionnalité de téléversement d'image est temporairement désactivée.</p>
+                                <Input id="picture" name="picture" type="file" onChange={handleImageFileChange} accept="image/*" />
                             </div>
                              {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">
@@ -571,4 +598,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
