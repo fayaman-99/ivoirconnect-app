@@ -1,32 +1,18 @@
 
 "use server";
 
-import { initializeApp, getApps, getApp, cert } from "firebase-admin/app";
+import { initializeApp, getApps, getApp } from "firebase-admin/app";
 import { getStorage } from "firebase-admin/storage";
-import { auth } from "firebase-admin";
 
 // Helper to safely initialize Firebase Admin SDK
 function initializeFirebaseAdmin() {
     if (getApps().length > 0) {
         return getApp();
     }
-    
     // In a managed environment like Firebase App Hosting,
-    // initializeApp() can often be called without arguments 
+    // initializeApp() can be called without arguments 
     // to use Application Default Credentials.
-    try {
-       return initializeApp();
-    } catch(e) {
-        console.error("Standard initialization failed, falling back to service account key", e);
-        // Fallback for local development or environments where GOOGLE_APPLICATION_CREDENTIALS is not set
-         if (!process.env.SERVICE_ACCOUNT_KEY) {
-            throw new Error("SERVICE_ACCOUNT_KEY environment variable is not set.");
-        }
-        const serviceAccount = JSON.parse(process.env.SERVICE_ACCOUNT_KEY);
-        return initializeApp({
-            credential: cert(serviceAccount)
-        });
-    }
+    return initializeApp();
 }
 
 
