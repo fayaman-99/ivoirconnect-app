@@ -1,11 +1,14 @@
 
 'use server';
 
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase-admin/storage";
+import { getStorage } from "firebase-admin/storage";
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 
 // Initialize Firebase Admin SDK if not already initialized
 if (!getApps().length) {
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+        throw new Error("FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set.");
+    }
     const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY!);
     initializeApp({
         credential: cert(serviceAccount),
@@ -35,10 +38,11 @@ export async function uploadFile(formData: FormData) {
         contentType: file.type,
       },
     });
+    
+    // We need to get the public URL differently for Admin SDK
+    const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media`;
 
-    const url = await getDownloadURL(fileRef);
-
-    return { success: true, url };
+    return { success: true, url: publicUrl };
   } catch (error: any) {
     console.error('Upload failed:', error);
     return { success: false, error: error.message };
