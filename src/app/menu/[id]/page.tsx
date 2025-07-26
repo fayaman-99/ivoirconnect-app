@@ -4,6 +4,7 @@
 import { useState, useEffect, FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ import type { Establishment, Product, Category, CartItem, Order } from "./types"
 import { collection, addDoc, serverTimestamp, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-export default function MenuPage({ params }: { params: { id: string } }) {
+export default function MenuPage() {
     const [establishment, setEstablishment] = useState<Establishment | null>(null);
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
@@ -31,7 +32,8 @@ export default function MenuPage({ params }: { params: { id: string } }) {
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     
-    const slug = params.id;
+    const params = useParams();
+    const slug = params.id as string;
 
     useEffect(() => {
         const getEstablishmentData = async () => {
@@ -330,6 +332,3 @@ export default function MenuPage({ params }: { params: { id: string } }) {
         </div>
     );
 }
-
-
-    
