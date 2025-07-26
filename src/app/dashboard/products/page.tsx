@@ -215,17 +215,20 @@ export default function DashboardProductsPage() {
              imageUrl = await getDownloadURL(imageRef);
         }
         
-        const imageHint = "food";
+        const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
         
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-            await updateDoc(productRef, {
-              name: productForm.name,
-              description: productForm.description,
-              price: productForm.price,
-              category: productForm.category,
-              image: imageUrl,
-            });
+            const updatedProductData = {
+                ...editingProduct,
+                name: productForm.name,
+                description: productForm.description,
+                price: productForm.price,
+                category: productForm.category,
+                image: imageUrl,
+                hint: imageHint,
+            };
+            await updateDoc(productRef, updatedProductData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
             const productsInCategory = products.filter(p => p.category === productForm.category);
@@ -591,3 +594,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
