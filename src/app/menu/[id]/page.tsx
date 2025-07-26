@@ -194,9 +194,9 @@ export default function MenuPage() {
                     {establishment.logoUrl ? (
                          <Image src={establishment.logoUrl} alt={`Logo de ${establishment.name}`} width={80} height={80} className="rounded-full object-cover mb-4" />
                     ): (
-                        <Link href="/" className="mb-2">
-                            <Logo className="h-10 w-auto" />
-                        </Link>
+                        <div className="mb-2">
+                           <Logo className="h-10 w-auto" />
+                        </div>
                     )}
                     <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
@@ -215,7 +215,8 @@ export default function MenuPage() {
                                             <Image 
                                                 src={product.imageUrl} 
                                                 alt={product.name} 
-                                                layout="fill" 
+                                                fill
+                                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                                 className="object-cover" 
                                             />
                                         </div>
@@ -310,7 +311,7 @@ export default function MenuPage() {
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValue-change={setPaymentMethod} name="paymentMethod">
+                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod">
                                   <Label>Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
@@ -339,3 +340,5 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    

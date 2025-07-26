@@ -210,7 +210,7 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        let imageUrl = editingProduct?.imageUrl || '';
+        let imageUrl = productForm.imageUrl || '';
         if (imageFile) {
             const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
             const snapshot = await uploadBytes(storageRef, imageFile);
@@ -482,7 +482,7 @@ export default function DashboardProductsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Image</TableHead>
+                      <TableHead className="w-[80px]">Image</TableHead>
                       <TableHead>Nom</TableHead>
                       <TableHead className="text-right">Prix</TableHead>
                        <TableHead>Ordre</TableHead>
@@ -495,16 +495,17 @@ export default function DashboardProductsPage() {
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
                           <TableCell>
-                             <div className="w-12 h-12 relative">
+                             <div className="w-12 h-12 relative rounded-md overflow-hidden">
                                 {product.imageUrl ? (
                                     <Image
                                         src={product.imageUrl}
                                         alt={product.name}
-                                        layout="fill"
-                                        className="rounded-md object-cover"
+                                        fill
+                                        sizes="48px"
+                                        className="object-cover"
                                     />
                                 ) : (
-                                    <div className="w-full h-full bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
+                                    <div className="w-full h-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
                                         N/A
                                     </div>
                                 )}
@@ -589,3 +590,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
