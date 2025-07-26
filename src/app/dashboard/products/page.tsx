@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db, storage } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy, where } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
@@ -594,5 +594,7 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
 
     
