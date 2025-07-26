@@ -212,38 +212,39 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        let imageUrl = editingProduct?.imageUrl || '';
-        
-        if (imageFile) {
-            const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
-            const snapshot = await uploadBytes(storageRef, imageFile);
-            imageUrl = await getDownloadURL(snapshot.ref);
-        }
+      let imageUrl = editingProduct?.imageUrl || '';
 
-        const productData = {
-          ...productForm,
-          imageUrl: imageUrl,
-        };
-        
-        if (editingProduct) {
-            const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-            await updateDoc(productRef, productData);
-            toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
-        } else {
-            const productsCollection = collection(db, "establishments", currentUser.uid, "products");
-            const q = query(productsCollection, where("category", "==", productForm.category));
-            const productsSnapshot = await getDocs(q);
-            const newPosition = productsSnapshot.docs.length;
+      if (imageFile) {
+        const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
+        const snapshot = await uploadBytes(storageRef, imageFile);
+        imageUrl = await getDownloadURL(snapshot.ref);
+      }
 
-            await addDoc(productsCollection, {
-              ...productData,
-              position: newPosition,
-            });
-            toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
-        }
-        
-        await fetchProducts(currentUser.uid);
-        resetProductDialog();
+      const productData = {
+        ...productForm,
+        imageUrl: imageUrl,
+      };
+
+      if (editingProduct) {
+        const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
+        await updateDoc(productRef, productData);
+        toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
+      } else {
+        const productsCollection = collection(db, "establishments", currentUser.uid, "products");
+        const q = query(productsCollection, where("category", "==", productForm.category));
+        const productsSnapshot = await getDocs(q);
+        const newPosition = productsSnapshot.docs.length;
+
+        await addDoc(productsCollection, {
+          ...productData,
+          position: newPosition,
+        });
+        toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
+      }
+      
+      await fetchProducts(currentUser.uid);
+      resetProductDialog();
+
     } catch (e: any) {
         console.error("Error saving product:", e);
         toast({
@@ -255,6 +256,7 @@ export default function DashboardProductsPage() {
         setIsSubmitting(false);
     }
   };
+
 
   const handleEditClick = (product: Product) => {
     setEditingProduct(product);
@@ -595,3 +597,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
