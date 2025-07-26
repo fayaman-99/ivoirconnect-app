@@ -104,7 +104,7 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let finalLogoUrl = formData.logoUrl || '';
+      let finalLogoUrl = formData.logoUrl;
       
       if (logoFile) {
         const storageRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
@@ -114,7 +114,7 @@ export default function DashboardSettingsPage() {
       
       const dataToSave: EstablishmentData = { 
         ...formData,
-        logoUrl: finalLogoUrl,
+        logoUrl: finalLogoUrl || '',
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
       };
 
