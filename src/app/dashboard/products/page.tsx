@@ -217,7 +217,7 @@ export default function DashboardProductsPage() {
 
         const productData = {
           ...productForm,
-          imageUrl: imageUrl,
+          imageUrl: imageUrl || '', // Ensure imageUrl is never undefined
         };
         
         if (editingProduct) {
@@ -588,5 +588,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    

@@ -104,7 +104,7 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let finalLogoUrl = formData.logoUrl;
+      let finalLogoUrl = formData.logoUrl || '';
       
       if (logoFile) {
         const storageRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
@@ -278,5 +278,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    
