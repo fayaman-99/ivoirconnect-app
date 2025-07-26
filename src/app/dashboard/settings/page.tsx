@@ -112,7 +112,7 @@ export default function DashboardSettingsPage() {
         finalLogoUrl = await getDownloadURL(snapshot.ref);
       }
       
-      const dataToSave = { 
+      const dataToSave: EstablishmentData = { 
         ...formData,
         logoUrl: finalLogoUrl,
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
