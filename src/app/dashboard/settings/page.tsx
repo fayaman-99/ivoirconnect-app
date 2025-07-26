@@ -22,6 +22,7 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/app/actions";
 
 
 type Establishment = {
@@ -92,43 +93,43 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       let logoUrl = establishment?.logo || "";
       
-      // Upload functionality is removed to prevent errors
-      if (logoFile) {
-        toast({
-            title: "Fonctionnalité non disponible",
-            description: "Le téléversement d'image est temporairement désactivé."
-        });
-        if (logoPreview) {
-          logoUrl = logoPreview;
+       try {
+        if (logoFile) {
+          const fileData = new FormData();
+          fileData.append('file', logoFile);
+          const result = await uploadFile(fileData);
+          if (result.url) {
+            logoUrl = result.url;
+          } else {
+            throw new Error(result.error || "Upload failed");
+          }
         }
-      }
-      
-      const establishmentName = formData.get("name") as string;
-      const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        
+        const establishmentName = formData.get("name") as string;
+        const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-      const updatedData = {
-          ...establishment,
-          name: establishmentName,
-          slug: slug,
-          description: formData.get("description") as string,
-          openingHours: formData.get("hours") as string,
-          logo: logoUrl,
-      };
+        const updatedData = {
+            ...establishment,
+            name: establishmentName,
+            slug: slug,
+            description: formData.get("description") as string,
+            openingHours: formData.get("hours") as string,
+            logo: logoUrl,
+        };
 
-      const establishmentRef = doc(db, "establishments", currentUser.uid);
-      try {
-          await setDoc(establishmentRef, updatedData, { merge: true });
-          setLogoFile(null); 
-          toast({
-              title: "Modifications enregistrées",
-              description: "Les informations de votre établissement ont été mises à jour."
-          });
-      } catch (error) {
+        const establishmentRef = doc(db, "establishments", currentUser.uid);
+        await setDoc(establishmentRef, updatedData, { merge: true });
+        setLogoFile(null); 
+        toast({
+            title: "Modifications enregistrées",
+            description: "Les informations de votre établissement ont été mises à jour."
+        });
+      } catch (error: any) {
           console.error("Error updating document:", error)
           toast({
               variant: "destructive",
               title: "Erreur",
-              description: "Impossible d'enregistrer les modifications."
+              description: error.message || "Impossible d'enregistrer les modifications."
           });
       } finally {
         setIsUploading(false);
@@ -239,7 +240,6 @@ export default function DashboardSettingsPage() {
                     </div>
                  )}
                 <Input id="logo" name="logo" type="file" onChange={handleFileChange} accept="image/*" />
-                <p className="text-sm text-muted-foreground">Le téléversement d'image est temporairement indisponible.</p>
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
@@ -259,5 +259,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    

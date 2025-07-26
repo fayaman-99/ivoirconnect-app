@@ -64,6 +64,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { uploadFile } from "@/app/actions";
 
 
 type Product = {
@@ -211,28 +212,28 @@ export default function DashboardProductsPage() {
     let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
     let imageHint = "food";
     
-    // Upload functionality is removed to prevent errors.
-    if (productForm.imageFile) {
-        toast({
-            title: "Fonctionnalité non disponible",
-            description: "Le téléversement d'image est temporairement désactivé."
-        });
-        // We can still use the preview URL if available
-        if(productForm.imagePreviewUrl) {
-            imageUrl = productForm.imagePreviewUrl;
-        }
-    }
-    
-    const newProductData = {
-      name: productForm.name,
-      description: productForm.description,
-      price: productForm.price,
-      category: productForm.category,
-      image: imageUrl,
-      hint: imageHint,
-    };
-
     try {
+        if (productForm.imageFile) {
+            const formData = new FormData();
+            formData.append("file", productForm.imageFile);
+            const result = await uploadFile(formData);
+
+            if (result.url) {
+                imageUrl = result.url;
+            } else {
+                 throw new Error(result.error || "Upload failed");
+            }
+        }
+        
+        const newProductData = {
+          name: productForm.name,
+          description: productForm.description,
+          price: productForm.price,
+          category: productForm.category,
+          image: imageUrl,
+          hint: imageHint,
+        };
+
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
             await updateDoc(productRef, newProductData);
@@ -244,12 +245,12 @@ export default function DashboardProductsPage() {
         
         await fetchProducts(currentUser.uid);
         resetProductDialog();
-    } catch (e) {
+    } catch (e: any) {
         console.error("Error saving product:", e);
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: "Impossible d'enregistrer le produit."
+            description: e.message || "Impossible d'enregistrer le produit."
         });
     } finally {
         setIsSubmitting(false);
@@ -405,7 +406,6 @@ export default function DashboardProductsPage() {
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
                                 <Input id="picture" name="picture" type="file" accept="image/*" onChange={handleFormFileChange} />
-                                <p className="text-sm text-muted-foreground">Le téléversement d'image est temporairement indisponible.</p>
                             </div>
                              {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">
@@ -508,5 +508,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
