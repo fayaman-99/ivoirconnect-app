@@ -20,7 +20,6 @@ export type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
-    logo?: string;
 }
 
 export type CartItem = {

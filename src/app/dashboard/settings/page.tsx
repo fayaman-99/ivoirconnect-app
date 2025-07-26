@@ -28,13 +28,11 @@ type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
-    logo?: string;
 };
 
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
-  const [logoUrl, setLogoUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -48,11 +46,9 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
-            setLogoUrl(data.logo || '');
           } else {
-             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' };
+             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h' };
              setEstablishment(defaultData);
-             setLogoUrl(defaultData.logo);
           }
           setIsLoading(false);
         }, (error) => {
@@ -85,8 +81,6 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       
        try {
-        const finalLogoUrl = logoUrl || `https://placehold.co/80x80.png`;
-
         const establishmentName = formData.get("name") as string;
         const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
@@ -95,7 +89,6 @@ export default function DashboardSettingsPage() {
             slug: slug,
             description: formData.get("description") as string,
             openingHours: formData.get("hours") as string,
-            logo: finalLogoUrl,
         };
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -214,22 +207,6 @@ export default function DashboardSettingsPage() {
                 />
             </div>
             <div className="grid gap-3">
-                <Label htmlFor="logo">URL du logo</Label>
-                <Input 
-                  id="logo" 
-                  name="logo" 
-                  type="text" 
-                  placeholder="https://example.com/logo.png" 
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                />
-                 {logoUrl && (
-                    <div className="mb-4">
-                        <img src={logoUrl} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
-                    </div>
-                 )}
-            </div>
-            <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
                 <Textarea
                 id="hours"
@@ -247,5 +224,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    
