@@ -8,6 +8,7 @@ export type Product = {
     price: string;
     category: string;
     position: number;
+    imageUrl?: string;
 };
 
 export type Category = string;
@@ -18,6 +19,7 @@ export type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
+    logoUrl?: string;
 }
 
 export type CartItem = {

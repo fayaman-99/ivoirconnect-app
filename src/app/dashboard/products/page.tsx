@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent, useMemo } from "react";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
+import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
+import Image from "next/image";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,9 +60,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, storage } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
 type Product = {
@@ -71,6 +73,7 @@ type Product = {
     category: string;
     description: string;
     position: number;
+    imageUrl?: string;
 };
 
 // Form state type
@@ -79,6 +82,7 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
+  imageUrl?: string;
 };
 
 const initialFormState: ProductFormState = {
@@ -86,6 +90,7 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
+  imageUrl: '',
 };
 
 export default function DashboardProductsPage() {
@@ -98,6 +103,8 @@ export default function DashboardProductsPage() {
   const [productForm, setProductForm] = useState<ProductFormState>(initialFormState);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
 
   const categories = useMemo(() => {
@@ -127,19 +134,32 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
+            imageUrl: editingProduct.imageUrl || '',
           });
+          setImagePreview(editingProduct.imageUrl || null);
         } else {
           setProductForm({
             ...initialFormState,
             category: categories.length > 0 ? categories[0] : ''
           });
+          setImagePreview(null);
         }
+    } else {
+      resetProductDialog();
     }
   }, [editingProduct, isProductDialogOpen, categories]);
   
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setProductForm(prev => ({ ...prev, [name]: value }));
+  };
+  
+  const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
   };
 
   const handleFormSelectChange = (value: string) => {
@@ -190,25 +210,28 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
+        let imageUrl = editingProduct?.imageUrl || '';
+        if (imageFile) {
+            const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
+            const snapshot = await uploadBytes(storageRef, imageFile);
+            imageUrl = await getDownloadURL(snapshot.ref);
+        }
+
+        const productData = {
+          ...productForm,
+          imageUrl: imageUrl,
+        };
+        
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-            const updatedProductData = {
-                name: productForm.name,
-                description: productForm.description,
-                price: productForm.price,
-                category: productForm.category,
-            };
-            await updateDoc(productRef, updatedProductData);
+            await updateDoc(productRef, productData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
             const productsInCategory = products.filter(p => p.category === productForm.category);
             const newPosition = productsInCategory.length > 0 ? Math.max(...productsInCategory.map(p => p.position)) + 1 : 0;
             
             await addDoc(collection(db, "establishments", currentUser.uid, "products"), {
-              name: productForm.name,
-              description: productForm.description,
-              price: productForm.price,
-              category: productForm.category,
+              ...productData,
               position: newPosition,
             });
             toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
@@ -253,6 +276,8 @@ export default function DashboardProductsPage() {
   const resetProductDialog = () => {
     setEditingProduct(null);
     setProductForm(initialFormState);
+    setImageFile(null);
+    setImagePreview(null);
     setIsProductDialogOpen(false);
   }
 
@@ -379,7 +404,7 @@ export default function DashboardProductsPage() {
                             </span>
                         </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="sm:max-w-lg">
                       <form onSubmit={handleProductFormSubmit}>
                         <DialogHeader>
                             <DialogTitle>{editingProduct?.id ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
@@ -388,6 +413,21 @@ export default function DashboardProductsPage() {
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
+                           <div className="grid gap-2">
+                              <Label htmlFor="image">Image du produit</Label>
+                                {imagePreview && (
+                                  <div className="mt-2">
+                                      <Image
+                                          src={imagePreview}
+                                          alt="Aperçu du produit"
+                                          width={100}
+                                          height={100}
+                                          className="rounded-md object-cover"
+                                      />
+                                  </div>
+                                )}
+                              <Input id="image" type="file" onChange={handleImageFileChange} className="mt-2" />
+                            </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Nom</Label>
                                 <Input id="name" name="name" placeholder="Nom du produit" value={productForm.name} onChange={handleFormInputChange} required />
@@ -442,6 +482,7 @@ export default function DashboardProductsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Image</TableHead>
                       <TableHead>Nom</TableHead>
                       <TableHead className="text-right">Prix</TableHead>
                        <TableHead>Ordre</TableHead>
@@ -453,6 +494,22 @@ export default function DashboardProductsPage() {
                   <TableBody>
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
+                          <TableCell>
+                             <div className="w-12 h-12 relative">
+                                {product.imageUrl ? (
+                                    <Image
+                                        src={product.imageUrl}
+                                        alt={product.name}
+                                        layout="fill"
+                                        className="rounded-md object-cover"
+                                    />
+                                ) : (
+                                    <div className="w-full h-full bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
+                                        N/A
+                                    </div>
+                                )}
+                            </div>
+                          </TableCell>
                           <TableCell className="font-medium">{product.name}</TableCell>
                           <TableCell className="text-right">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</TableCell>
                            <TableCell>

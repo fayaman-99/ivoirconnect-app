@@ -4,6 +4,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,6 +68,7 @@ export default function MenuPage() {
                     description: establishmentData.description,
                     slug: establishmentData.slug,
                     openingHours: establishmentData.openingHours,
+                    logoUrl: establishmentData.logoUrl,
                 };
                 
                 setEstablishment(fetchedEstablishment);
@@ -189,9 +191,13 @@ export default function MenuPage() {
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
-                    <Link href="/" className="mb-2">
-                        <Logo className="h-10 w-auto" />
-                    </Link>
+                    {establishment.logoUrl ? (
+                         <Image src={establishment.logoUrl} alt={`Logo de ${establishment.name}`} width={80} height={80} className="rounded-full object-cover mb-4" />
+                    ): (
+                        <Link href="/" className="mb-2">
+                            <Logo className="h-10 w-auto" />
+                        </Link>
+                    )}
                     <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
                 </div>
@@ -204,6 +210,16 @@ export default function MenuPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {products.filter(p => p.category === category).map(product => (
                                 <Card key={product.id} className="overflow-hidden flex flex-col">
+                                    {product.imageUrl && (
+                                        <div className="relative w-full h-48">
+                                            <Image 
+                                                src={product.imageUrl} 
+                                                alt={product.name} 
+                                                layout="fill" 
+                                                className="object-cover" 
+                                            />
+                                        </div>
+                                    )}
                                     <div className="p-4 flex-grow flex flex-col">
                                         <div className="flex-grow">
                                             <h3 className="font-bold text-lg">{product.name}</h3>
