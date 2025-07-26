@@ -195,11 +195,12 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        const imageUrl = productForm.image || "https://placehold.co/120x120.png";
-        const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
-        
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
+            // If the user hasn't provided a new image, keep the old one.
+            const imageUrl = productForm.image || editingProduct.image || "https://placehold.co/120x120.png";
+            const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
+
             const updatedProductData = {
                 ...editingProduct, // Preserve existing data like position
                 name: productForm.name,
@@ -212,6 +213,8 @@ export default function DashboardProductsPage() {
             await updateDoc(productRef, updatedProductData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
         } else {
+            const imageUrl = productForm.image || "https://placehold.co/120x120.png";
+            const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
             const productsInCategory = products.filter(p => p.category === productForm.category);
             const newPosition = productsInCategory.length > 0 ? Math.max(...productsInCategory.map(p => p.position)) + 1 : 0;
             
@@ -574,3 +577,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
