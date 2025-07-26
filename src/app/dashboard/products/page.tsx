@@ -240,7 +240,7 @@ export default function DashboardProductsPage() {
       description: productForm.description,
       price: productForm.price,
       category: productForm.category,
-      image: imageUrl || "https://placehold.co/120x120.png",
+      image: imageUrl,
       hint: imageHint,
     };
 
@@ -465,7 +465,7 @@ export default function DashboardProductsPage() {
                     alt={product.name}
                     className="aspect-square rounded-md object-cover"
                     height="64"
-                    src={product.image || "https://placehold.co/64x64.png"}
+                    src={product.image || "/placeholder.svg"}
                     width="64"
                     data-ai-hint={product.hint}
                   />
@@ -519,5 +519,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
