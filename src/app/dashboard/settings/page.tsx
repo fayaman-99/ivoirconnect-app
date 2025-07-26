@@ -239,7 +239,7 @@ export default function DashboardSettingsPage() {
                     </div>
                  )}
                 <Input id="logo" name="logo" type="file" onChange={handleFileChange} accept="image/*" />
-                <p className="text-sm text-muted-foreground">Chargez le logo de votre établissement. Le téléversement est temporairement indisponible.</p>
+                <p className="text-sm text-muted-foreground">Le téléversement d'image est temporairement indisponible.</p>
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
@@ -259,3 +259,5 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
+
+    
