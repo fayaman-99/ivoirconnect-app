@@ -201,12 +201,12 @@ export default function DashboardProductsPage() {
         if (editingProduct && editingProduct.id) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
             const updatedProductData = {
-                ...editingProduct,
+                ...editingProduct, // Preserve existing data like position
                 name: productForm.name,
                 description: productForm.description,
                 price: productForm.price,
                 category: productForm.category,
-                image: productForm.image, // Use the form image directly
+                image: imageUrl,
                 hint: imageHint,
             };
             await updateDoc(productRef, updatedProductData);
@@ -220,7 +220,7 @@ export default function DashboardProductsPage() {
               description: productForm.description,
               price: productForm.price,
               category: productForm.category,
-              image: productForm.image, // Use the form image directly
+              image: imageUrl,
               hint: imageHint,
               position: newPosition,
             });
@@ -440,6 +440,7 @@ export default function DashboardProductsPage() {
                                       alt="Aperçu de l'image" 
                                       width={64} height={64} 
                                       className="rounded-md object-cover" 
+                                      onError={(e) => (e.currentTarget.style.display = 'none')}
                                     />
                                 </div>
                             )}
@@ -573,5 +574,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
