@@ -132,7 +132,9 @@ export default function DashboardSettingsPage() {
         console.error("Error updating document:", error)
         let description = "Impossible d'enregistrer les modifications.";
         if (error.code === 'storage/unauthorized') {
-            description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage.";
+            description = "Erreur de permissions. Assurez-vous que les règles de sécurité de Firebase Storage sont correctes.";
+        } else if (error.code === 'storage/object-not-found') {
+            description = "L'image à téléverser n'a pas été trouvée.";
         }
         toast({
             variant: "destructive",
