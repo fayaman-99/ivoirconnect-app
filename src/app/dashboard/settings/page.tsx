@@ -15,9 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { Eye, Upload } from "lucide-react";
+import { auth, db, storage } from "@/lib/firebase";
+import { doc, setDoc, onSnapshot, updateDoc } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,11 +29,14 @@ type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
+    logo?: string;
 };
 
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -46,6 +50,9 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
+            if (data.logo) {
+                setLogoPreview(data.logo);
+            }
           } else {
              const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h' };
              setEstablishment(defaultData);
@@ -72,6 +79,14 @@ export default function DashboardSettingsPage() {
   }, [toast]);
   
 
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        setLogoFile(file);
+        setLogoPreview(URL.createObjectURL(file));
+    }
+  }
+
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (!currentUser || !establishment) return;
@@ -81,6 +96,14 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       
        try {
+        let logoUrl = establishment.logo || "";
+
+        if (logoFile) {
+             const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
+             await uploadBytes(logoRef, logoFile);
+             logoUrl = await getDownloadURL(logoRef);
+        }
+
         const establishmentName = formData.get("name") as string;
         const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
@@ -89,6 +112,7 @@ export default function DashboardSettingsPage() {
             slug: slug,
             description: formData.get("description") as string,
             openingHours: formData.get("hours") as string,
+            logo: logoUrl,
         };
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -184,6 +208,27 @@ export default function DashboardSettingsPage() {
                   </CardContent>
               </Card>
             )}
+
+            <div className="grid gap-3">
+                <Label htmlFor="logo">Logo de l'établissement</Label>
+                <div className="flex items-center gap-4">
+                    {logoPreview && (
+                        <img
+                            src={logoPreview}
+                            alt="Aperçu du logo"
+                            className="h-20 w-20 rounded-lg object-cover"
+                        />
+                    )}
+                    <Input
+                        id="logo"
+                        name="logo"
+                        type="file"
+                        className="w-full"
+                        accept="image/*"
+                        onChange={handleLogoChange}
+                    />
+                </div>
+            </div>
 
             <div className="grid gap-3">
                 <Label htmlFor="name">Nom de l'établissement</Label>

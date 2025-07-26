@@ -67,6 +67,7 @@ export default function MenuPage() {
                     description: establishmentData.description,
                     slug: establishmentData.slug,
                     openingHours: establishmentData.openingHours,
+                    logo: establishmentData.logo
                 };
                 
                 setEstablishment(fetchedEstablishment);
@@ -189,9 +190,13 @@ export default function MenuPage() {
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
                 <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
-                    <Link href="/" className="mb-2">
-                        <Logo className="h-10 w-auto" />
-                    </Link>
+                    {establishment.logo ? (
+                         <img src={establishment.logo} alt={`Logo de ${establishment.name}`} className="h-20 w-20 rounded-full object-cover mb-4" />
+                    ) : (
+                        <Link href="/" className="mb-2">
+                           <Logo className="h-10 w-auto" />
+                        </Link>
+                    )}
                     <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
                 </div>
