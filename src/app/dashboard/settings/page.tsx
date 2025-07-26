@@ -97,8 +97,7 @@ export default function DashboardSettingsPage() {
     }
   };
 
-  const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSaveChanges = async () => {
     if (!currentUser) return;
     
     setIsSaving(true);
@@ -179,104 +178,100 @@ export default function DashboardSettingsPage() {
   }
 
   return (
-    <form onSubmit={handleSaveChanges}>
-      <div className="space-y-6">
-        <Card>
-            <CardHeader>
-                <CardTitle>Logo de l'établissement</CardTitle>
-                <CardDescription>Téléversez le logo de votre marque. Recommandé : format carré (1:1).</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="logo-upload">Fichier du logo</Label>
-                        <Input id="logo-upload" type="file" accept="image/*" onChange={handleLogoFileChange} />
-                        <p className="text-xs text-muted-foreground">PNG, JPG, GIF jusqu'à 5MB.</p>
-                    </div>
-                    <div className="flex justify-center items-center bg-muted rounded-md h-40">
-                        {logoPreview ? (
-                            <Image src={logoPreview} alt="Aperçu du logo" width={120} height={120} className="object-contain rounded-md" />
-                        ) : (
-                            <div className="text-center text-muted-foreground">
-                                <Upload className="mx-auto h-8 w-8" />
-                                <p>Aperçu du logo</p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
-
-        <Card>
-            <CardHeader>
-                <CardTitle>Informations générales</CardTitle>
-                <CardDescription>
-                Mettez à jour les informations de votre page publique et gérez l'accès à votre menu.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-6">
-                {formData.slug && (
-                  <div className="bg-muted/40 p-4 rounded-md">
-                      <Label className="text-sm font-medium">Votre Page Menu / Bon de commande</Label>
-                      <p className="text-sm text-muted-foreground mb-2">
-                          Ceci est le lien unique que vous pouvez partager avec vos clients.
-                      </p>
-                      <div className="flex items-center gap-2">
-                          <Input
-                              id="menu-url"
-                              readOnly
-                              value={`${window.location.origin}/menu/${formData.slug}`}
-                              className="bg-background"
-                          />
-                          <Button variant="secondary" asChild>
-                          <Link href={`/menu/${formData.slug}`} target="_blank">
-                              <Eye className="mr-2 h-4 w-4" />
-                              Voir
-                          </Link>
-                          </Button>
-                      </div>
+    <div className="space-y-6">
+      <Card>
+          <CardHeader>
+              <CardTitle>Logo de l'établissement</CardTitle>
+              <CardDescription>Téléversez le logo de votre marque. Recommandé : format carré (1:1).</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                  <div className="flex flex-col gap-2">
+                      <Label htmlFor="logo-upload">Fichier du logo</Label>
+                      <Input id="logo-upload" type="file" accept="image/*" onChange={handleLogoFileChange} />
+                      <p className="text-xs text-muted-foreground">PNG, JPG, GIF jusqu'à 5MB.</p>
                   </div>
-                )}
+                  <div className="flex justify-center items-center bg-muted rounded-md h-40">
+                      {logoPreview ? (
+                          <Image src={logoPreview} alt="Aperçu du logo" width={120} height={120} className="object-contain rounded-md" />
+                      ) : (
+                          <div className="text-center text-muted-foreground">
+                              <Upload className="mx-auto h-8 w-8" />
+                              <p>Aperçu du logo</p>
+                          </div>
+                      )}
+                  </div>
+              </div>
+          </CardContent>
+      </Card>
 
-                <div className="grid gap-3">
-                    <Label htmlFor="name">Nom de l'établissement</Label>
-                    <Input
-                    id="name"
-                    name="name"
-                    type="text"
-                    className="w-full"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    />
+      <Card>
+          <CardHeader>
+              <CardTitle>Informations générales</CardTitle>
+              <CardDescription>
+              Mettez à jour les informations de votre page publique et gérez l'accès à votre menu.
+              </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6">
+              {formData.slug && (
+                <div className="bg-muted/40 p-4 rounded-md">
+                    <Label className="text-sm font-medium">Votre Page Menu / Bon de commande</Label>
+                    <p className="text-sm text-muted-foreground mb-2">
+                        Ceci est le lien unique que vous pouvez partager avec vos clients.
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <Input
+                            id="menu-url"
+                            readOnly
+                            value={`${window.location.origin}/menu/${formData.slug}`}
+                            className="bg-background"
+                        />
+                        <Button variant="secondary" asChild>
+                        <Link href={`/menu/${formData.slug}`} target="_blank">
+                            <Eye className="mr-2 h-4 w-4" />
+                            Voir
+                        </Link>
+                        </Button>
+                    </div>
                 </div>
-                <div className="grid gap-3">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                    id="description"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    className="min-h-32"
-                    />
-                </div>
-                <div className="grid gap-3">
-                    <Label htmlFor="openingHours">Horaires d'ouverture</Label>
-                    <Textarea
-                    id="openingHours"
-                    name="openingHours"
-                    value={formData.openingHours}
-                    onChange={handleInputChange}
-                    className="min-h-24"
-                    />
-                </div>
-            </CardContent>
-            <CardFooter className="border-t px-6 py-4">
-                <Button type="submit" disabled={isSaving}>{isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
-            </CardFooter>
-        </Card>
-      </div>
-    </form>
+              )}
+
+              <div className="grid gap-3">
+                  <Label htmlFor="name">Nom de l'établissement</Label>
+                  <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  className="w-full"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  />
+              </div>
+              <div className="grid gap-3">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                  id="description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  className="min-h-32"
+                  />
+              </div>
+              <div className="grid gap-3">
+                  <Label htmlFor="openingHours">Horaires d'ouverture</Label>
+                  <Textarea
+                  id="openingHours"
+                  name="openingHours"
+                  value={formData.openingHours}
+                  onChange={handleInputChange}
+                  className="min-h-24"
+                  />
+              </div>
+          </CardContent>
+          <CardFooter className="border-t px-6 py-4">
+              <Button onClick={handleSaveChanges} disabled={isSaving}>{isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
+          </CardFooter>
+      </Card>
+    </div>
   );
 }
-
-    
