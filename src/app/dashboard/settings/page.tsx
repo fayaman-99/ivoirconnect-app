@@ -16,10 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -35,8 +34,7 @@ type Establishment = {
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -50,11 +48,11 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
-            if (data.logo) {
-              setLogoPreview(data.logo);
-            }
+            setLogoUrl(data.logo || '');
           } else {
-             setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
+             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' };
+             setEstablishment(defaultData);
+             setLogoUrl(defaultData.logo);
           }
           setIsLoading(false);
         }, (error) => {
@@ -78,15 +76,6 @@ export default function DashboardSettingsPage() {
   }, [toast]);
   
 
-  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setLogoFile(file);
-      const previewUrl = URL.createObjectURL(file);
-      setLogoPreview(previewUrl);
-    }
-  };
-
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (!currentUser || !establishment) return;
@@ -96,13 +85,7 @@ export default function DashboardSettingsPage() {
       const formData = new FormData(form);
       
        try {
-        let logoUrl = establishment.logo || `https://placehold.co/80x80.png`;
-
-        if (logoFile) {
-            const logoRef = ref(storage, `establishments/${currentUser.uid}/logos/${logoFile.name}`);
-            await uploadBytes(logoRef, logoFile);
-            logoUrl = await getDownloadURL(logoRef);
-        }
+        const finalLogoUrl = logoUrl || `https://placehold.co/80x80.png`;
 
         const establishmentName = formData.get("name") as string;
         const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -112,7 +95,7 @@ export default function DashboardSettingsPage() {
             slug: slug,
             description: formData.get("description") as string,
             openingHours: formData.get("hours") as string,
-            logo: logoUrl,
+            logo: finalLogoUrl,
         };
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -231,13 +214,20 @@ export default function DashboardSettingsPage() {
                 />
             </div>
             <div className="grid gap-3">
-                <Label>Logo</Label>
-                 {logoPreview && (
+                <Label htmlFor="logo">URL du logo</Label>
+                <Input 
+                  id="logo" 
+                  name="logo" 
+                  type="text" 
+                  placeholder="https://example.com/logo.png" 
+                  value={logoUrl}
+                  onChange={(e) => setLogoUrl(e.target.value)}
+                />
+                 {logoUrl && (
                     <div className="mb-4">
-                        <img src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
+                        <img src={logoUrl} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
-                <Input id="logo" name="logo" type="file" onChange={handleLogoFileChange} accept="image/*" />
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
@@ -257,3 +247,5 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
+
+    

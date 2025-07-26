@@ -59,10 +59,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 
 type Product = {
@@ -82,8 +81,7 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
-  imageFile: File | null;
-  imagePreviewUrl: string | null;
+  image: string;
 };
 
 const initialFormState: ProductFormState = {
@@ -91,8 +89,7 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
-  imageFile: null,
-  imagePreviewUrl: null,
+  image: '',
 };
 
 export default function DashboardProductsPage() {
@@ -134,8 +131,7 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
-            imageFile: null,
-            imagePreviewUrl: editingProduct.image
+            image: editingProduct.image
           });
         } else {
           setProductForm({
@@ -149,14 +145,6 @@ export default function DashboardProductsPage() {
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setProductForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const previewUrl = URL.createObjectURL(file);
-      setProductForm(prev => ({ ...prev, imageFile: file, imagePreviewUrl: previewUrl }));
-    }
   };
 
   const handleFormSelectChange = (value: string) => {
@@ -207,14 +195,7 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
-        
-        if (productForm.imageFile) {
-             const imageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}-${productForm.imageFile.name}`);
-             await uploadBytes(imageRef, productForm.imageFile);
-             imageUrl = await getDownloadURL(imageRef);
-        }
-        
+        const imageUrl = productForm.image || "https://placehold.co/120x120.png";
         const imageHint = productForm.name.split(' ').slice(0,2).join(' ') || "food";
         
         if (editingProduct && editingProduct.id) {
@@ -448,15 +429,14 @@ export default function DashboardProductsPage() {
                                 </div>
                             </div>
                              <div className="grid gap-2">
-                                <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" name="picture" type="file" onChange={handleImageFileChange} accept="image/*" />
+                                <Label htmlFor="image">URL de l'image</Label>
+                                <Input id="image" name="image" type="text" placeholder="https://example.com/image.png" value={productForm.image} onChange={handleFormInputChange} />
                             </div>
-                             {productForm.imagePreviewUrl && (
+                             {productForm.image && (
                                 <div className="grid gap-2">
                                     <Label>Aperçu de l'image</Label>
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img 
-                                      src={productForm.imagePreviewUrl} 
+                                      src={productForm.image} 
                                       alt="Aperçu de l'image" 
                                       width={64} height={64} 
                                       className="rounded-md object-cover" 
@@ -593,3 +573,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
