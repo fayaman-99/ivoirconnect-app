@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, FormEvent, ChangeEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, Upload } from "lucide-react";
+import { Eye } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
 import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -24,17 +24,25 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
 
-type Establishment = {
+type EstablishmentData = {
     name: string;
     description: string;
     slug: string;
     openingHours: string;
-    logo?: string;
+    logo: string;
+};
+
+const initialFormData: EstablishmentData = {
+    name: '',
+    description: '',
+    slug: '',
+    openingHours: '',
+    logo: '',
 };
 
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [establishment, setEstablishment] = useState<Establishment | null>(null);
+  const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,14 +56,14 @@ export default function DashboardSettingsPage() {
         const establishmentRef = doc(db, "establishments", user.uid);
         const unsubscribeSnapshot = onSnapshot(establishmentRef, (docSnap) => {
           if (docSnap.exists()) {
-            const data = docSnap.data() as Establishment;
-            setEstablishment(data);
+            const data = docSnap.data() as EstablishmentData;
+            setFormData(data);
             if (data.logo) {
                 setLogoPreview(data.logo);
             }
           } else {
-             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h' };
-             setEstablishment(defaultData);
+             const defaultData = { name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' };
+             setFormData(defaultData);
           }
           setIsLoading(false);
         }, (error) => {
@@ -70,7 +78,7 @@ export default function DashboardSettingsPage() {
         return () => unsubscribeSnapshot();
       } else {
         setCurrentUser(null);
-        setEstablishment(null);
+        setFormData(initialFormData);
         setIsLoading(false);
       }
     });
@@ -78,8 +86,12 @@ export default function DashboardSettingsPage() {
     return () => unsubscribeAuth();
   }, [toast]);
   
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const { name, value } = e.target;
+      setFormData(prev => ({ ...prev, [name]: value }));
+  };
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
         const file = e.target.files[0];
         setLogoFile(file);
@@ -94,15 +106,13 @@ export default function DashboardSettingsPage() {
       setIsSaving(true);
       
        try {
-        const form = e.currentTarget;
-        const formData = new FormData(form);
         const establishmentRef = doc(db, "establishments", currentUser.uid);
 
         // Fetch the current data to ensure we have the latest version
         const docSnap = await getDoc(establishmentRef);
         const currentData = docSnap.exists() ? docSnap.data() : {};
         
-        let logoUrl = currentData.logo || "";
+        let logoUrl = formData.logo || "";
 
         if (logoFile) {
              const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
@@ -110,15 +120,14 @@ export default function DashboardSettingsPage() {
              logoUrl = await getDownloadURL(logoRef);
         }
 
-        const establishmentName = formData.get("name") as string;
-        const slug = currentData.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        const slug = currentData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
         const updatedData = {
             ...currentData,
-            name: establishmentName,
+            name: formData.name,
             slug: slug,
-            description: formData.get("description") as string,
-            openingHours: formData.get("hours") as string,
+            description: formData.description,
+            openingHours: formData.openingHours,
             logo: logoUrl,
         };
 
@@ -165,7 +174,7 @@ export default function DashboardSettingsPage() {
       )
   }
 
-  if (!currentUser || !establishment) {
+  if (!currentUser || !formData) {
       return (
           <Card>
               <CardHeader>
@@ -188,7 +197,7 @@ export default function DashboardSettingsPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6">
-            {establishment.slug && (
+            {formData.slug && (
               <Card className="bg-muted/40">
                   <CardHeader>
                       <CardTitle className="text-lg">Votre Page Menu / Bon de commande</CardTitle>
@@ -201,11 +210,11 @@ export default function DashboardSettingsPage() {
                           <Input
                               id="menu-url"
                               readOnly
-                              value={`${window.location.origin}/menu/${establishment.slug}`}
+                              value={`${window.location.origin}/menu/${formData.slug}`}
                               className="bg-background"
                           />
                           <Button variant="secondary" asChild>
-                          <Link href={`/menu/${establishment.slug}`} target="_blank">
+                          <Link href={`/menu/${formData.slug}`} target="_blank">
                               <Eye className="mr-2 h-4 w-4" />
                               Voir la page
                           </Link>
@@ -216,7 +225,7 @@ export default function DashboardSettingsPage() {
             )}
 
             <div className="grid gap-3">
-                <Label htmlFor="logo">Logo de l'établissement</Label>
+                <Label htmlFor="logo-upload">Logo de l'établissement</Label>
                 <div className="flex items-center gap-4">
                     {logoPreview && (
                         <img
@@ -226,8 +235,8 @@ export default function DashboardSettingsPage() {
                         />
                     )}
                     <Input
-                        id="logo"
-                        name="logo"
+                        id="logo-upload"
+                        name="logo-upload"
                         type="file"
                         className="w-full"
                         accept="image/*"
@@ -243,8 +252,8 @@ export default function DashboardSettingsPage() {
                 name="name"
                 type="text"
                 className="w-full"
-                defaultValue={establishment.name}
-                key={establishment.name}
+                value={formData.name}
+                onChange={handleInputChange}
                 />
             </div>
             <div className="grid gap-3">
@@ -252,18 +261,18 @@ export default function DashboardSettingsPage() {
                 <Textarea
                 id="description"
                 name="description"
-                defaultValue={establishment.description}
-                key={establishment.description}
+                value={formData.description}
+                onChange={handleInputChange}
                 className="min-h-32"
                 />
             </div>
             <div className="grid gap-3">
-                <Label htmlFor="hours">Horaires d'ouverture</Label>
+                <Label htmlFor="openingHours">Horaires d'ouverture</Label>
                 <Textarea
-                id="hours"
-                name="hours"
-                defaultValue={establishment.openingHours}
-                key={establishment.openingHours}
+                id="openingHours"
+                name="openingHours"
+                value={formData.openingHours}
+                onChange={handleInputChange}
                 className="min-h-24"
                 />
             </div>
