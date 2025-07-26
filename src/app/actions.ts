@@ -27,7 +27,7 @@ export async function uploadFile(formData: FormData) {
 
     // Get the default bucket from the initialized app
     const storage = getStorage();
-    const bucket = storage.bucket(); 
+    const bucket = storage.bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET); 
     
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileRef = bucket.file(path);
