@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -29,7 +29,7 @@ type EstablishmentData = {
     description: string;
     slug: string;
     openingHours: string;
-    logoUrl?: string;
+    logoUrl: string;
 };
 
 const initialFormData: EstablishmentData = {
@@ -58,11 +58,9 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as EstablishmentData;
             setFormData(data);
-            if(data.logoUrl) {
-                setLogoPreview(data.logoUrl)
-            }
+            setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
+             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -106,16 +104,17 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let logoUrl = formData.logoUrl;
+      let finalLogoUrl = formData.logoUrl;
+      
       if (logoFile) {
         const storageRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
         const snapshot = await uploadBytes(storageRef, logoFile);
-        logoUrl = await getDownloadURL(snapshot.ref);
+        finalLogoUrl = await getDownloadURL(snapshot.ref);
       }
       
       const dataToSave = { 
         ...formData,
-        logoUrl: logoUrl,
+        logoUrl: finalLogoUrl,
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
       };
 

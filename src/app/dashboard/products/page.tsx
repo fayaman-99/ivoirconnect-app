@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Upload } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,7 +82,6 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
-  imageUrl?: string;
 };
 
 const initialFormState: ProductFormState = {
@@ -90,7 +89,6 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
-  imageUrl: '',
 };
 
 export default function DashboardProductsPage() {
@@ -134,7 +132,6 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
-            imageUrl: editingProduct.imageUrl || '',
           });
           setImagePreview(editingProduct.imageUrl || null);
         } else {
@@ -210,7 +207,8 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        let imageUrl = productForm.imageUrl || '';
+        let imageUrl = editingProduct?.imageUrl || '';
+        
         if (imageFile) {
             const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${imageFile.name}`);
             const snapshot = await uploadBytes(storageRef, imageFile);
@@ -222,7 +220,7 @@ export default function DashboardProductsPage() {
           imageUrl: imageUrl,
         };
         
-        if (editingProduct && editingProduct.id) {
+        if (editingProduct) {
             const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
             await updateDoc(productRef, productData);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
@@ -407,9 +405,9 @@ export default function DashboardProductsPage() {
                     <DialogContent className="sm:max-w-lg">
                       <form onSubmit={handleProductFormSubmit}>
                         <DialogHeader>
-                            <DialogTitle>{editingProduct?.id ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
+                            <DialogTitle>{editingProduct ? 'Modifier le produit' : 'Ajouter un nouveau produit'}</DialogTitle>
                             <DialogDescription>
-                                Remplissez les informations ci-dessous pour {editingProduct?.id ? 'modifier' : 'ajouter'} un produit à votre menu.
+                                Remplissez les informations ci-dessous pour {editingProduct ? 'modifier' : 'ajouter'} un produit à votre menu.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 py-4">
@@ -495,7 +493,7 @@ export default function DashboardProductsPage() {
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
                           <TableCell>
-                             <div className="w-12 h-12 relative rounded-md overflow-hidden">
+                             <div className="w-12 h-12 relative rounded-md overflow-hidden bg-muted">
                                 {product.imageUrl ? (
                                     <Image
                                         src={product.imageUrl}
@@ -505,7 +503,7 @@ export default function DashboardProductsPage() {
                                         className="object-cover"
                                     />
                                 ) : (
-                                    <div className="w-full h-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
+                                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
                                         N/A
                                     </div>
                                 )}
