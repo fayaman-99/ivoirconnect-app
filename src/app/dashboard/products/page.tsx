@@ -64,7 +64,6 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { uploadFile } from "@/app/actions";
 
 type Product = {
     id: string;
@@ -212,27 +211,13 @@ export default function DashboardProductsPage() {
     let imageHint = editingProduct?.hint || "food";
 
     if (productForm.imageFile) {
-        try {
-          const fileData = new FormData();
-          fileData.append('file', productForm.imageFile);
-          fileData.append('path', `establishments/${currentUser.uid}/products/${Date.now()}_${productForm.imageFile.name}`);
-          const result = await uploadFile(fileData);
-          if (result.success && result.url) {
-            imageUrl = result.url;
-            setProductForm(prev => ({...prev, imagePreviewUrl: result.url}));
-          } else {
-            throw new Error(result.error || "Upload failed");
-          }
-        } catch (error: any) {
-            console.error("Error uploading product image:", error);
-            toast({
-                variant: "destructive",
-                title: "Erreur de chargement d'image",
-                description: error.message || "Impossible de téléverser l'image."
-            });
-            setIsSubmitting(false);
-            return;
-        }
+        toast({
+            variant: "destructive",
+            title: "Fonctionnalité non disponible",
+            description: "Le chargement d'image est temporairement désactivé."
+        });
+        setIsSubmitting(false);
+        return;
     }
     
     const newProductData = {
@@ -465,7 +450,7 @@ export default function DashboardProductsPage() {
                     alt={product.name}
                     className="aspect-square rounded-md object-cover"
                     height="64"
-                    src={product.image || "/placeholder.svg"}
+                    src={product.image || "https://placehold.co/64x64.png"}
                     width="64"
                     data-ai-hint={product.hint}
                   />
@@ -519,3 +504,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    

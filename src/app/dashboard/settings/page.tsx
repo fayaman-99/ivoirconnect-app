@@ -22,7 +22,6 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { uploadFile } from "@/app/actions";
 
 type Establishment = {
     name: string;
@@ -86,26 +85,13 @@ export default function DashboardSettingsPage() {
       const file = fileInput.files?.[0];
 
       if (file) {
-        try {
-            const fileData = new FormData();
-            fileData.append("file", file);
-            fileData.append("path", `establishments/${currentUser.uid}/logo/${file.name}`);
-            const result = await uploadFile(fileData);
-            if(result.success && result.url) {
-                logoUrl = result.url;
-            } else {
-                 throw new Error(result.error || "Upload failed");
-            }
-        } catch (error: any) {
-            console.error("Error uploading logo:", error);
-            toast({
-                variant: "destructive",
-                title: "Erreur de chargement du logo",
-                description: error.message || "Impossible de téléverser le logo."
-            });
-            setIsUploading(false);
-            return;
-        }
+        toast({
+            variant: "destructive",
+            title: "Fonctionnalité non disponible",
+            description: "Le chargement d'image est temporairement désactivé."
+        });
+        setIsUploading(false);
+        return;
       }
       
       const establishmentName = formData.get("name") as string;
@@ -269,3 +255,5 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
+
+    
