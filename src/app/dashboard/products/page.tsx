@@ -204,7 +204,7 @@ export default function DashboardProductsPage() {
                 description: productForm.description,
                 price: productForm.price,
                 category: productForm.category,
-                image: productForm.image || editingProduct.image || "https://placehold.co/120x120.png",
+                image: productForm.image || editingProduct.image, // Conserver l'ancienne image si la nouvelle est vide
                 hint: imageHint,
             };
             await updateDoc(productRef, updatedProductData);
