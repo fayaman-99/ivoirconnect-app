@@ -208,7 +208,7 @@ export default function DashboardProductsPage() {
     }
     setIsSubmitting(true);
 
-    let imageUrl = editingProduct?.image || "";
+    let imageUrl = editingProduct?.image || productForm.imagePreviewUrl || "";
     let imageHint = editingProduct?.hint || "food";
 
     if (productForm.imageFile) {
@@ -219,6 +219,7 @@ export default function DashboardProductsPage() {
           const result = await uploadFile(fileData);
           if (result.success && result.url) {
             imageUrl = result.url;
+            setProductForm(prev => ({...prev, imagePreviewUrl: result.url}));
           } else {
             throw new Error(result.error || "Upload failed");
           }
@@ -518,3 +519,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
