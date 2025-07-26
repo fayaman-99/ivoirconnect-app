@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -91,7 +91,6 @@ export default function DashboardSettingsPage() {
     if (e.target.files && e.target.files[0]) {
         const file = e.target.files[0];
         setLogoFile(file);
-        // Create a preview URL and update formData to reflect it instantly
         const previewUrl = URL.createObjectURL(file);
         setFormData(prev => ({...prev, logo: previewUrl}));
     }
@@ -104,31 +103,24 @@ export default function DashboardSettingsPage() {
       setIsSaving(true);
       
       try {
-        let logoUrl = formData.logo; // Keep current logo by default
-        
-        // If a new file was selected, upload it
+        const establishmentRef = doc(db, "establishments", currentUser.uid);
+        let dataToSave = { ...formData };
+
         if (logoFile) {
              const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
              await uploadBytes(logoRef, logoFile);
-             logoUrl = await getDownloadURL(logoRef);
+             const logoUrl = await getDownloadURL(logoRef);
+             dataToSave.logo = logoUrl;
         }
 
-        const slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-
-        const establishmentRef = doc(db, "establishments", currentUser.uid);
-        
-        const dataToSave = {
-            name: formData.name,
-            description: formData.description,
-            openingHours: formData.openingHours,
-            slug: slug,
-            logo: logoUrl, // Use the new or existing URL
-        };
+        if (!dataToSave.slug) {
+          dataToSave.slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        }
 
         await setDoc(establishmentRef, dataToSave, { merge: true });
         
-        setFormData(dataToSave); // Update state with saved data
-        setLogoFile(null); // Reset the file input
+        setFormData(dataToSave); 
+        setLogoFile(null);
         
         toast({
             title: "Modifications enregistrées",
@@ -139,7 +131,7 @@ export default function DashboardSettingsPage() {
           toast({
               variant: "destructive",
               title: "Erreur",
-              description: error.message || "Impossible d'enregistrer les modifications."
+              description: error.message || "Impossible d'enregistrer les modifications. Vérifiez les règles de sécurité de Firebase Storage."
           });
       } finally {
         setIsSaving(false);
