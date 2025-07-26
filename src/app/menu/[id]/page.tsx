@@ -32,10 +32,10 @@ export default function MenuPage({ params }: { params: { id: string } }) {
     const [isSheetOpen, setIsSheetOpen] = useState(false);
 
     useEffect(() => {
-        const getEstablishmentData = async (slug: string) => {
+        const getEstablishmentData = async () => {
             try {
                 const establishmentsRef = collection(db, "establishments");
-                const q = query(establishmentsRef, where("slug", "==", slug));
+                const q = query(establishmentsRef, where("slug", "==", params.id));
                 const querySnapshot = await getDocs(q);
 
                 if (querySnapshot.empty) {
@@ -72,7 +72,9 @@ export default function MenuPage({ params }: { params: { id: string } }) {
             }
         };
 
-        getEstablishmentData(params.id);
+        if (params.id) {
+          getEstablishmentData();
+        }
     }, [params.id]);
 
 
@@ -116,7 +118,7 @@ export default function MenuPage({ params }: { params: { id: string } }) {
             })),
             total: totalPrice,
             status: "En attente",
-            type: orderType as "Sur place" | "Livraison",
+            type: orderType === "sur-place" ? "Sur place" : "Livraison",
             paymentMethod: paymentMethod,
             createdAt: serverTimestamp(),
         };
