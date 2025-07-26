@@ -30,15 +30,20 @@ export default function MenuPage({ params }: { params: { id: string } }) {
     const [paymentMethod, setPaymentMethod] = useState("espece");
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
+    
+    const { id: slug } = params;
 
     useEffect(() => {
         const getEstablishmentData = async () => {
+            if (!slug) return;
+            setLoading(true);
             try {
                 const establishmentsRef = collection(db, "establishments");
-                const q = query(establishmentsRef, where("slug", "==", params.id));
+                const q = query(establishmentsRef, where("slug", "==", slug));
                 const querySnapshot = await getDocs(q);
 
                 if (querySnapshot.empty) {
+                    setEstablishment(null);
                     setLoading(false);
                     return;
                 }
@@ -67,15 +72,15 @@ export default function MenuPage({ params }: { params: { id: string } }) {
 
             } catch (error) {
                 console.error("Error fetching establishment data:", error);
+                 setEstablishment(null);
             } finally {
                 setLoading(false);
             }
         };
-
-        if (params.id) {
-          getEstablishmentData();
-        }
-    }, [params.id]);
+        
+        getEstablishmentData();
+        
+    }, [slug]);
 
 
     const addToCart = (product: Product) => {
