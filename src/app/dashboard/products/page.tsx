@@ -197,16 +197,16 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
-        return;
+      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
+      return;
     }
-     if (!productForm.category) {
-        toast({
-            variant: "destructive",
-            title: "Catégorie requise",
-            description: "Veuillez sélectionner une catégorie pour le produit."
-        });
-        return;
+    if (!productForm.category) {
+      toast({
+        variant: "destructive",
+        title: "Catégorie requise",
+        description: "Veuillez sélectionner une catégorie pour le produit."
+      });
+      return;
     }
 
     setIsSubmitting(true);
@@ -223,7 +223,8 @@ export default function DashboardProductsPage() {
 
       const productData = {
         ...productForm,
-        imageUrl: imageUrl,
+        price: parseFloat(productForm.price) || 0,
+        imageUrl,
       };
 
       if (editingProduct) {
@@ -248,16 +249,19 @@ export default function DashboardProductsPage() {
 
     } catch (e: any) {
         console.error("Error saving product:", e);
+        let description = "Impossible d'enregistrer le produit.";
+        if (e.code === 'storage/unauthorized') {
+            description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage.";
+        }
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: "Impossible d'enregistrer le produit. Vérifiez vos règles de sécurité Firebase et la console."
+            description: description
         });
     } finally {
         setIsSubmitting(false);
     }
   };
-
 
   const handleEditClick = (product: Product) => {
     setEditingProduct(product);
@@ -434,7 +438,7 @@ export default function DashboardProductsPage() {
                                       />
                                   </div>
                                 )}
-                              <Input id="image" type="file" onChange={handleImageFileChange} className="mt-2" />
+                              <Input id="image" type="file" accept="image/*" onChange={handleImageFileChange} className="mt-2" />
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Nom</Label>
@@ -451,7 +455,7 @@ export default function DashboardProductsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="category">Catégorie</Label>
-                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange}>
+                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange} required>
                                       <SelectTrigger id="category">
                                         <SelectValue placeholder="Sélectionner une catégorie" />
                                       </SelectTrigger>
@@ -598,3 +602,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    

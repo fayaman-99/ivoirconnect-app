@@ -130,10 +130,14 @@ export default function DashboardSettingsPage() {
       });
     } catch (error: any) {
         console.error("Error updating document:", error)
+        let description = "Impossible d'enregistrer les modifications.";
+        if (error.code === 'storage/unauthorized') {
+            description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage.";
+        }
         toast({
             variant: "destructive",
             title: "Erreur d'enregistrement",
-            description: "Impossible d'enregistrer les modifications. Vérifiez vos règles de sécurité Firebase Storage et la console pour plus de détails."
+            description: description
         });
     } finally {
       setIsSaving(false);
@@ -276,3 +280,5 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
+
+    
