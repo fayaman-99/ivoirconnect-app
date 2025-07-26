@@ -35,7 +35,6 @@ export default function Home() {
                   </p>
                 </div>
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="https://placehold.co/600x400.png"
                 width="600"

@@ -234,7 +234,6 @@ export default function DashboardSettingsPage() {
                 <Label>Logo</Label>
                  {logoPreview && (
                     <div className="mb-4">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}

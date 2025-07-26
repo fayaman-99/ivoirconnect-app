@@ -505,7 +505,6 @@ export default function DashboardProductsPage() {
                     {productsInCategory.map((product, index) => (
                         <TableRow key={product.id}>
                           <TableCell className="hidden sm:table-cell">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               alt={product.name}
                               className="aspect-square rounded-md object-cover"
@@ -594,5 +593,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
