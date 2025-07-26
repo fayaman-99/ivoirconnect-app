@@ -101,52 +101,48 @@ export default function DashboardSettingsPage() {
   }
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      if (!currentUser) return;
-      
-      setIsSaving(true);
-      
-      try {
-        let logoUrl = formData.logo;
+    e.preventDefault();
+    if (!currentUser) return;
+    
+    setIsSaving(true);
+    
+    try {
+      let logoUrl = formData.logo;
 
-        if (logoFile) {
-             const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
-             await uploadBytes(logoRef, logoFile);
-             logoUrl = await getDownloadURL(logoRef);
-        }
-
-        const dataToSave: EstablishmentData = { 
-          name: formData.name,
-          description: formData.description,
-          openingHours: formData.openingHours,
-          slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
-          logo: logoUrl,
-        };
-
-        const establishmentRef = doc(db, "establishments", currentUser.uid);
-        await setDoc(establishmentRef, dataToSave, { merge: true });
-        
-        // Update local state after successful save
-        setFormData(dataToSave); 
-        setLogoFile(null); // Reset the file input
-        if (logoUrl) {
-            // No need to setLogoPreview here as it will be handled by onSnapshot or re-render with formData
-        }
-        
-        toast({
-            title: "Modifications enregistrées",
-            description: "Les informations de votre établissement ont été mises à jour."
-        });
-      } catch (error: any) {
-          console.error("Error updating document:", error)
-          toast({
-              variant: "destructive",
-              title: "Erreur d'enregistrement",
-              description: error.message || "Impossible d'enregistrer les modifications. Vérifiez les règles de sécurité de Firebase Storage."
-          });
-      } finally {
-        setIsSaving(false);
+      if (logoFile) {
+           const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
+           await uploadBytes(logoRef, logoFile);
+           logoUrl = await getDownloadURL(logoRef);
       }
+
+      const dataToSave = { 
+        name: formData.name,
+        description: formData.description,
+        openingHours: formData.openingHours,
+        slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
+        logo: logoUrl,
+      };
+
+      const establishmentRef = doc(db, "establishments", currentUser.uid);
+      await setDoc(establishmentRef, dataToSave, { merge: true });
+      
+      setFormData(dataToSave); 
+      setLogoFile(null); 
+      
+      toast({
+          title: "Modifications enregistrées",
+          description: "Les informations de votre établissement ont été mises à jour."
+      });
+    } catch (error: any) {
+        console.error("Error updating document:", error)
+        toast({
+            variant: "destructive",
+            title: "Erreur d'enregistrement",
+            description: error.message || "Impossible d'enregistrer les modifications. Vérifiez les règles de sécurité de Firebase Storage."
+        });
+    } finally {
+      setIsSaving(false);
+    }
   };
   
   if (isLoading) {
