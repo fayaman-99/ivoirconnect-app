@@ -98,11 +98,16 @@ export default function DashboardSettingsPage() {
             return;
         }
       }
+      
+      const establishmentName = formData.get("name") as string;
+      const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+
 
       // We create a new object to avoid issues with state updates
       const updatedData = {
-          ...establishment, // Keep existing data like slug
-          name: formData.get("name") as string,
+          ...establishment, // Keep existing data
+          name: establishmentName,
+          slug: slug, // Set the slug
           description: formData.get("description") as string,
           openingHours: formData.get("hours") as string,
           logo: logoUrl,
@@ -179,7 +184,7 @@ export default function DashboardSettingsPage() {
             {establishment.slug && (
               <Card className="bg-muted/40">
                   <CardHeader>
-                      <CardTitle className="text-lg">Votre Page Menu</CardTitle>
+                      <CardTitle className="text-lg">Votre Page Menu / Bon de commande</CardTitle>
                       <CardDescription>
                           Ceci est le lien unique que vous pouvez partager avec vos clients.
                       </CardDescription>
