@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -44,7 +44,6 @@ export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -58,9 +57,6 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as EstablishmentData;
             setFormData(data);
-            if (data.logo) {
-                setLogoPreview(data.logo);
-            }
           } else {
              const defaultData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logo: '' };
              setFormData(defaultData);
@@ -95,19 +91,22 @@ export default function DashboardSettingsPage() {
     if (e.target.files && e.target.files[0]) {
         const file = e.target.files[0];
         setLogoFile(file);
-        setLogoPreview(URL.createObjectURL(file));
+        // Create a preview URL and update formData to reflect it instantly
+        const previewUrl = URL.createObjectURL(file);
+        setFormData(prev => ({...prev, logo: previewUrl}));
     }
   }
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (!currentUser) return;
-
+      
       setIsSaving(true);
       
       try {
-        let logoUrl = formData.logo || "";
-
+        let logoUrl = formData.logo; // Keep current logo by default
+        
+        // If a new file was selected, upload it
         if (logoFile) {
              const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
              await uploadBytes(logoRef, logoFile);
@@ -117,15 +116,19 @@ export default function DashboardSettingsPage() {
         const slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
+        
         const dataToSave = {
             name: formData.name,
             description: formData.description,
             openingHours: formData.openingHours,
             slug: slug,
-            logo: logoUrl,
+            logo: logoUrl, // Use the new or existing URL
         };
 
         await setDoc(establishmentRef, dataToSave, { merge: true });
+        
+        setFormData(dataToSave); // Update state with saved data
+        setLogoFile(null); // Reset the file input
         
         toast({
             title: "Modifications enregistrées",
@@ -221,11 +224,12 @@ export default function DashboardSettingsPage() {
             <div className="grid gap-3">
                 <Label htmlFor="logo-upload">Logo de l'établissement</Label>
                 <div className="flex items-center gap-4">
-                    {logoPreview && (
+                    {formData.logo && (
                         <img
-                            src={logoPreview}
+                            src={formData.logo}
                             alt="Aperçu du logo"
                             className="h-20 w-20 rounded-lg object-cover"
+                            key={formData.logo} // Add key to force re-render on change
                         />
                     )}
                     <Input
