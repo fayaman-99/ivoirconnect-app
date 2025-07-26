@@ -103,17 +103,17 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let finalLogoUrl = formData.logoUrl;
+      let logoUrl = formData.logoUrl;
       
       if (logoFile) {
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${logoFile.name}`);
         const snapshot = await uploadBytes(storageRef, logoFile);
-        finalLogoUrl = await getDownloadURL(snapshot.ref);
+        logoUrl = await getDownloadURL(snapshot.ref);
       }
       
       const dataToSave: EstablishmentData = { 
         ...formData,
-        logoUrl: finalLogoUrl || '',
+        logoUrl: logoUrl || '',
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
       };
 

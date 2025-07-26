@@ -222,7 +222,7 @@ export default function DashboardProductsPage() {
 
       const productData = {
         ...productForm,
-        imageUrl: imageUrl,
+        imageUrl: imageUrl || '',
       };
 
       if (editingProduct) {
