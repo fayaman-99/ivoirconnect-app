@@ -77,6 +77,23 @@ type Product = {
     hint: string;
 };
 
+// Form state type
+type ProductFormState = {
+  name: string;
+  description: string;
+  price: string;
+  category: string;
+  imageFile: File | null;
+};
+
+const initialFormState: ProductFormState = {
+  name: '',
+  description: '',
+  price: '',
+  category: '',
+  imageFile: null
+};
+
 export default function DashboardProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [localCategories, setLocalCategories] = useState<string[]>([]);
@@ -84,6 +101,7 @@ export default function DashboardProductsPage() {
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productForm, setProductForm] = useState<ProductFormState>(initialFormState);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { toast } = useToast();
 
@@ -106,7 +124,42 @@ export default function DashboardProductsPage() {
     });
     return () => unsubscribe();
   }, []);
+
+   useEffect(() => {
+    if (editingProduct) {
+      setProductForm({
+        name: editingProduct.name,
+        description: editingProduct.description,
+        price: editingProduct.price,
+        category: editingProduct.category,
+        imageFile: null,
+      });
+    } else {
+      // If we are creating a new product but have a new local category, pre-select it
+      if(localCategories.length > 0) {
+        setProductForm({...initialFormState, category: localCategories[localCategories.length - 1]});
+      } else {
+        setProductForm(initialFormState);
+      }
+    }
+  }, [editingProduct, isProductDialogOpen, localCategories]);
   
+  const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setProductForm(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleFormSelectChange = (value: string) => {
+    setProductForm(prev => ({ ...prev, category: value }));
+  };
+  
+  const handleFormFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setProductForm(prev => ({ ...prev, imageFile: e.target.files![0] }));
+    }
+  };
+
+
   const fetchProducts = async (userId: string) => {
     try {
       const productsCollection = collection(db, "establishments", userId, "products");
@@ -128,36 +181,32 @@ export default function DashboardProductsPage() {
     if (newCategory && !categories.includes(newCategory)) {
         setLocalCategories(prev => [...prev, newCategory]);
         toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible dans la liste.` });
-        setEditingProduct({
-            id: '', name: '', price: '', category: newCategory, description: '', image: '', hint: ''
-        });
-        setIsProductDialogOpen(true);
+        setProductForm(prev => ({ ...prev, category: newCategory }));
     }
     setNewCategory("");
     setIsAddCategoryOpen(false);
+    setIsProductDialogOpen(true);
   };
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) return;
 
-    const formData = new FormData(e.currentTarget);
-    const imageFile = formData.get("picture") as File;
     let imageUrl = editingProduct?.image || "https://placehold.co/64x64.png";
     let imageHint = editingProduct?.hint || "food";
 
-    if (imageFile && imageFile.size > 0) {
+    if (productForm.imageFile) {
         const storage = getStorage();
-        const storageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}_${imageFile.name}`);
-        await uploadBytes(storageRef, imageFile);
+        const storageRef = ref(storage, `establishments/${currentUser.uid}/products/${Date.now()}_${productForm.imageFile.name}`);
+        await uploadBytes(storageRef, productForm.imageFile);
         imageUrl = await getDownloadURL(storageRef);
     }
-
+    
     const newProductData = {
-      name: formData.get("name") as string,
-      description: formData.get("description") as string,
-      price: formData.get("price") as string,
-      category: formData.get("category") as string,
+      name: productForm.name,
+      description: productForm.description,
+      price: productForm.price,
+      category: productForm.category,
       image: imageUrl,
       hint: imageHint,
     };
@@ -173,7 +222,6 @@ export default function DashboardProductsPage() {
         }
         
         await fetchProducts(currentUser.uid);
-        setLocalCategories([]); // Reset local categories after successful add/edit
         resetProductDialog();
     } catch (e) {
         console.error("Error saving product:", e);
@@ -209,6 +257,7 @@ export default function DashboardProductsPage() {
   
   const resetProductDialog = () => {
     setEditingProduct(null);
+    setProductForm(initialFormState);
     setIsProductDialogOpen(false);
   }
 
@@ -305,20 +354,20 @@ export default function DashboardProductsPage() {
                         <div className="grid gap-4 py-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Nom</Label>
-                                <Input id="name" name="name" placeholder="Nom du produit" defaultValue={editingProduct?.name} required />
+                                <Input id="name" name="name" placeholder="Nom du produit" value={productForm.name} onChange={handleFormInputChange} required />
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="description">Description</Label>
-                                <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" defaultValue={editingProduct?.description}/>
+                                <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" value={productForm.description} onChange={handleFormInputChange}/>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="price">Prix (FCFA)</Label>
-                                    <Input id="price" name="price" type="number" placeholder="5000" defaultValue={editingProduct?.price} required />
+                                    <Input id="price" name="price" type="number" placeholder="5000" value={productForm.price} onChange={handleFormInputChange} required />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="category">Catégorie</Label>
-                                    <Select name="category" defaultValue={editingProduct?.category} required>
+                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange} required>
                                       <SelectTrigger id="category">
                                         <SelectValue placeholder="Sélectionner" />
                                       </SelectTrigger>
@@ -332,12 +381,17 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" name="picture" type="file" accept="image/*" />
+                                <Input id="picture" name="picture" type="file" accept="image/*" onChange={handleFormFileChange} />
                             </div>
-                             {editingProduct?.image && (
+                             {(editingProduct?.image || productForm.imageFile) && (
                                 <div className="grid gap-2">
                                     <Label>Image actuelle</Label>
-                                    <Image src={editingProduct.image} alt="Image actuelle" width={64} height={64} className="rounded-md" />
+                                    <Image 
+                                      src={productForm.imageFile ? URL.createObjectURL(productForm.imageFile) : (editingProduct?.image || 'https://placehold.co/64x64.png')} 
+                                      alt="Aperçu de l'image" 
+                                      width={64} height={64} 
+                                      className="rounded-md" 
+                                    />
                                 </div>
                             )}
                         </div>
@@ -430,3 +484,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
