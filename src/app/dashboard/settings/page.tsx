@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, updateDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -89,14 +89,20 @@ export default function DashboardSettingsPage() {
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!currentUser || !establishment) return;
+      if (!currentUser) return;
 
       setIsSaving(true);
-      const form = e.currentTarget;
-      const formData = new FormData(form);
       
        try {
-        let logoUrl = establishment.logo || "";
+        const form = e.currentTarget;
+        const formData = new FormData(form);
+        const establishmentRef = doc(db, "establishments", currentUser.uid);
+
+        // Fetch the current data to ensure we have the latest version
+        const docSnap = await getDoc(establishmentRef);
+        const currentData = docSnap.exists() ? docSnap.data() : {};
+        
+        let logoUrl = currentData.logo || "";
 
         if (logoFile) {
              const logoRef = ref(storage, `logos/${currentUser.uid}/${logoFile.name}`);
@@ -105,9 +111,10 @@ export default function DashboardSettingsPage() {
         }
 
         const establishmentName = formData.get("name") as string;
-        const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        const slug = currentData.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
         const updatedData = {
+            ...currentData,
             name: establishmentName,
             slug: slug,
             description: formData.get("description") as string,
@@ -115,7 +122,6 @@ export default function DashboardSettingsPage() {
             logo: logoUrl,
         };
 
-        const establishmentRef = doc(db, "establishments", currentUser.uid);
         await setDoc(establishmentRef, updatedData, { merge: true });
         
         toast({
