@@ -22,7 +22,6 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { uploadFile } from "@/app/actions";
 
 
 type Establishment = {
@@ -36,10 +35,8 @@ type Establishment = {
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [establishment, setEstablishment] = useState<Establishment | null>(null);
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -51,7 +48,6 @@ export default function DashboardSettingsPage() {
           if (docSnap.exists()) {
             const data = docSnap.data() as Establishment;
             setEstablishment(data);
-            setLogoPreview(data.logo || null);
           } else {
              setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
           }
@@ -76,35 +72,16 @@ export default function DashboardSettingsPage() {
     return () => unsubscribeAuth();
   }, [toast]);
   
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (e.target.files && e.target.files[0]) {
-          const file = e.target.files[0];
-          setLogoFile(file);
-          setLogoPreview(URL.createObjectURL(file));
-      }
-  }
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (!currentUser || !establishment) return;
 
-      setIsUploading(true);
+      setIsSaving(true);
       const form = e.currentTarget;
       const formData = new FormData(form);
-      let logoUrl = establishment?.logo || "";
       
        try {
-        if (logoFile) {
-          const fileData = new FormData();
-          fileData.append('file', logoFile);
-          const result = await uploadFile(fileData);
-          if (result.url) {
-            logoUrl = result.url;
-          } else {
-            throw new Error(result.error || "Upload failed");
-          }
-        }
-        
         const establishmentName = formData.get("name") as string;
         const slug = establishment.slug || establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
@@ -114,12 +91,12 @@ export default function DashboardSettingsPage() {
             slug: slug,
             description: formData.get("description") as string,
             openingHours: formData.get("hours") as string,
-            logo: logoUrl,
+            logo: establishment.logo || `https://placehold.co/80x80.png`,
         };
 
         const establishmentRef = doc(db, "establishments", currentUser.uid);
         await setDoc(establishmentRef, updatedData, { merge: true });
-        setLogoFile(null); 
+        
         toast({
             title: "Modifications enregistrées",
             description: "Les informations de votre établissement ont été mises à jour."
@@ -132,7 +109,7 @@ export default function DashboardSettingsPage() {
               description: error.message || "Impossible d'enregistrer les modifications."
           });
       } finally {
-        setIsUploading(false);
+        setIsSaving(false);
       }
   };
   
@@ -233,13 +210,14 @@ export default function DashboardSettingsPage() {
                 />
             </div>
             <div className="grid gap-3">
-                <Label htmlFor="logo">Logo</Label>
-                 {logoPreview && (
+                <Label>Logo</Label>
+                 {establishment.logo && (
                     <div className="mb-4">
-                        <Image src={logoPreview} alt="Aperçu du logo" width={80} height={80} className="rounded-md object-cover" />
+                        <Image src={establishment.logo} alt="Logo de l'établissement" width={80} height={80} className="rounded-md object-cover" />
                     </div>
                  )}
-                <Input id="logo" name="logo" type="file" onChange={handleFileChange} accept="image/*" />
+                <Input id="logo" name="logo" type="file" disabled />
+                 <p className="text-sm text-muted-foreground">La fonctionnalité de téléversement d'image est temporairement désactivée.</p>
             </div>
             <div className="grid gap-3">
                 <Label htmlFor="hours">Horaires d'ouverture</Label>
@@ -253,7 +231,7 @@ export default function DashboardSettingsPage() {
             </div>
         </CardContent>
         <CardFooter className="border-t px-6 py-4">
-            <Button type="submit" disabled={isUploading}>{isUploading ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
+            <Button type="submit" disabled={isSaving}>{isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
         </CardFooter>
     </Card>
     </form>

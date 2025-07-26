@@ -64,8 +64,6 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { uploadFile } from "@/app/actions";
-
 
 type Product = {
     id: string;
@@ -83,7 +81,6 @@ type ProductFormState = {
   description: string;
   price: string;
   category: string;
-  imageFile: File | null;
   imagePreviewUrl: string | null;
 };
 
@@ -92,7 +89,6 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
-  imageFile: null,
   imagePreviewUrl: null,
 };
 
@@ -135,7 +131,6 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: editingProduct.price,
             category: editingProduct.category,
-            imageFile: null,
             imagePreviewUrl: editingProduct.image
           });
         } else {
@@ -154,17 +149,6 @@ export default function DashboardProductsPage() {
 
   const handleFormSelectChange = (value: string) => {
     setProductForm(prev => ({ ...prev, category: value }));
-  };
-  
-  const handleFormFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setProductForm(prev => ({ 
-        ...prev, 
-        imageFile: file,
-        imagePreviewUrl: URL.createObjectURL(file)
-      }));
-    }
   };
 
   const fetchProducts = async (userId: string) => {
@@ -208,22 +192,10 @@ export default function DashboardProductsPage() {
         return;
     }
     setIsSubmitting(true);
-
-    let imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
-    let imageHint = "food";
     
     try {
-        if (productForm.imageFile) {
-            const formData = new FormData();
-            formData.append("file", productForm.imageFile);
-            const result = await uploadFile(formData);
-
-            if (result.url) {
-                imageUrl = result.url;
-            } else {
-                 throw new Error(result.error || "Upload failed");
-            }
-        }
+        const imageUrl = editingProduct?.image || "https://placehold.co/120x120.png";
+        const imageHint = "food";
         
         const newProductData = {
           name: productForm.name,
@@ -405,7 +377,8 @@ export default function DashboardProductsPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="picture">Image</Label>
-                                <Input id="picture" name="picture" type="file" accept="image/*" onChange={handleFormFileChange} />
+                                <Input id="picture" name="picture" type="file" disabled />
+                                <p className="text-sm text-muted-foreground">La fonctionnalité de téléversement d'image est temporairement désactivée.</p>
                             </div>
                              {productForm.imagePreviewUrl && (
                                 <div className="grid gap-2">
