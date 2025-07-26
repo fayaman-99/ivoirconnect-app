@@ -1,30 +1,18 @@
+
 "use server";
 
-import { initializeApp, getApps, cert } from "firebase-admin/app";
+import { initializeApp, getApps, App } from "firebase-admin/app";
 import { getStorage } from "firebase-admin/storage";
 import { storageBucket } from "@/lib/firebase";
 
-// Initialize Firebase Admin SDK if not already initialized
+let app: App;
 if (!getApps().length) {
-    try {
-        if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-            const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-            initializeApp({
-                credential: cert(serviceAccount),
-                storageBucket: storageBucket,
-            });
-        } else {
-             // This will initialize the SDK with Application Default Credentials
-             // which is the standard for environments like Cloud Run
-            initializeApp({
-                storageBucket: storageBucket,
-            });
-        }
-    } catch (error: any) {
-        console.error("Firebase Admin initialization error:", error.message);
-    }
+    app = initializeApp({
+      storageBucket: storageBucket,
+    });
+} else {
+    app = getApps()[0];
 }
-
 
 export async function uploadFile(formData: FormData) {
   try {
@@ -33,7 +21,8 @@ export async function uploadFile(formData: FormData) {
       return { error: "No file provided." };
     }
 
-    const bucket = getStorage().bucket();
+    // Explicitly provide the bucket name
+    const bucket = getStorage(app).bucket(storageBucket);
     const fileName = `${Date.now()}-${file.name}`;
     const fileBuffer = Buffer.from(await file.arrayBuffer());
 
@@ -42,6 +31,7 @@ export async function uploadFile(formData: FormData) {
       metadata: {
         contentType: file.type,
       },
+      public: true, // Make the file public
     });
 
     await new Promise((resolve, reject) => {
@@ -55,7 +45,8 @@ export async function uploadFile(formData: FormData) {
       blobStream.end(fileBuffer);
     });
 
-    const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(fileName)}?alt=media`;
+    // Use the modern way to get the public URL
+    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
     
     return { url: publicUrl, hint: "custom image" };
 
