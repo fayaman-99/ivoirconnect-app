@@ -44,18 +44,15 @@ export default function DashboardSettingsPage() {
       if (user) {
         setCurrentUser(user);
         const establishmentRef = doc(db, "establishments", user.uid);
-        const unsubscribeSnapshot = onSnapshot(establishmentRef, (doc) => {
-          if (doc.exists()) {
-            const data = doc.data() as Establishment;
+        const unsubscribeSnapshot = onSnapshot(establishmentRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data() as Establishment;
             setEstablishment(data);
           } else {
-             // Let's create a default structure if it doesn't exist, but we won't save it yet.
-             // The save operation will handle creation.
-             getDoc(doc(db, "establishments", user.uid)).then(docSnap => {
-                if (!docSnap.exists()) {
-                    setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
-                }
-             })
+             // Document doesn't exist, maybe it's a new user.
+             // We'll set a default state for the form.
+             // The save function will create the document.
+             setEstablishment({ name: 'Mon Établissement', description: 'Le meilleur de la cuisine ivoirienne.', slug: '', openingHours: 'Lundi - Samedi: 9h - 22h', logo: '' });
           }
           setIsLoading(false);
         }, (error) => {
@@ -80,7 +77,7 @@ export default function DashboardSettingsPage() {
 
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!currentUser) return;
+      if (!currentUser || !establishment) return;
 
       const formData = new FormData(e.currentTarget);
       let logoUrl = establishment?.logo || "";
@@ -102,7 +99,9 @@ export default function DashboardSettingsPage() {
         }
       }
 
+      // We create a new object to avoid issues with state updates
       const updatedData = {
+          ...establishment, // Keep existing data like slug
           name: formData.get("name") as string,
           description: formData.get("description") as string,
           openingHours: formData.get("hours") as string,
@@ -212,6 +211,7 @@ export default function DashboardSettingsPage() {
                 type="text"
                 className="w-full"
                 defaultValue={establishment.name}
+                key={establishment.name}
                 />
             </div>
             <div className="grid gap-3">
@@ -220,6 +220,7 @@ export default function DashboardSettingsPage() {
                 id="description"
                 name="description"
                 defaultValue={establishment.description}
+                key={establishment.description}
                 className="min-h-32"
                 />
             </div>
@@ -244,6 +245,7 @@ export default function DashboardSettingsPage() {
                 id="hours"
                 name="hours"
                 defaultValue={establishment.openingHours}
+                key={establishment.openingHours}
                 className="min-h-24"
                 />
             </div>
