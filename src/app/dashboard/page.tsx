@@ -40,11 +40,27 @@ import {
   DropdownMenuSubContent,
   DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Store, Truck, CheckCircle, Clock, XCircle } from "lucide-react";
+import { MoreHorizontal, Store, Truck, CheckCircle, Clock, XCircle, ShoppingCart } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
 
 type OrderStatus = "En attente" | "Livré" | "Annulé";
+
+type OrderItem = {
+    productId: string;
+    name: string;
+    quantity: number;
+    price: number;
+};
 
 type Order = { 
   id: string; 
@@ -53,12 +69,17 @@ type Order = {
   status: OrderStatus;
   type: "Sur place" | "Livraison"; 
   total: number;
+  items: OrderItem[];
+  phone?: string;
+  address?: string;
+  paymentMethod?: string;
 };
 
 export default function DashboardOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
@@ -157,7 +178,7 @@ export default function DashboardOrdersPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem disabled>Voir les détails</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedOrder(order)}>Voir les détails</DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Changer le statut</DropdownMenuSubTrigger>
                   <DropdownMenuPortal>
@@ -199,49 +220,105 @@ export default function DashboardOrdersPage() {
   );
 
   return (
-    <Tabs defaultValue="all">
-      <div className="flex items-center">
-        <TabsList>
-          <TabsTrigger value="all">Tout</TabsTrigger>
-          <TabsTrigger value="pending">En attente</TabsTrigger>
-          <TabsTrigger value="delivered">Livré</TabsTrigger>
-          <TabsTrigger value="cancelled" className="hidden sm:flex">Annulé</TabsTrigger>
-        </TabsList>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Commandes</CardTitle>
-          <CardDescription>
-            Gérez les commandes de votre établissement.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TabsContent value="all">
-            <Table>
-              {tableHeader}
-              {renderOrders(orders)}
-            </Table>
-          </TabsContent>
-          <TabsContent value="pending">
-             <Table>
-              {tableHeader}
-              {renderOrders(orders.filter(o => o.status === 'En attente'))}
-            </Table>
-          </TabsContent>
-          <TabsContent value="delivered">
-             <Table>
-              {tableHeader}
-              {renderOrders(orders.filter(o => o.status === 'Livré'))}
-            </Table>
-          </TabsContent>
-          <TabsContent value="cancelled">
-             <Table>
-              {tableHeader}
-              {renderOrders(orders.filter(o => o.status === 'Annulé'))}
-            </Table>
-          </TabsContent>
-        </CardContent>
-      </Card>
-    </Tabs>
+    <>
+      <Tabs defaultValue="all">
+        <div className="flex items-center">
+          <TabsList>
+            <TabsTrigger value="all">Tout</TabsTrigger>
+            <TabsTrigger value="pending">En attente</TabsTrigger>
+            <TabsTrigger value="delivered">Livré</TabsTrigger>
+            <TabsTrigger value="cancelled" className="hidden sm:flex">Annulé</TabsTrigger>
+          </TabsList>
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Commandes</CardTitle>
+            <CardDescription>
+              Gérez les commandes de votre établissement.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TabsContent value="all">
+              <Table>
+                {tableHeader}
+                {renderOrders(orders)}
+              </Table>
+            </TabsContent>
+            <TabsContent value="pending">
+              <Table>
+                {tableHeader}
+                {renderOrders(orders.filter(o => o.status === 'En attente'))}
+              </Table>
+            </TabsContent>
+            <TabsContent value="delivered">
+              <Table>
+                {tableHeader}
+                {renderOrders(orders.filter(o => o.status === 'Livré'))}
+              </Table>
+            </TabsContent>
+            <TabsContent value="cancelled">
+              <Table>
+                {tableHeader}
+                {renderOrders(orders.filter(o => o.status === 'Annulé'))}
+              </Table>
+            </TabsContent>
+          </CardContent>
+        </Card>
+      </Tabs>
+      
+      {selectedOrder && (
+        <Dialog open={!!selectedOrder} onOpenChange={(isOpen) => !isOpen && setSelectedOrder(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Détails de la commande</DialogTitle>
+              <DialogDescription>
+                Commande #{selectedOrder.id.substring(0, 6)}...
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-semibold text-sm mb-2">Informations client</h3>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p><span className="font-medium text-foreground">Client :</span> {selectedOrder.customer}</p>
+                  {selectedOrder.type === 'Livraison' && (
+                    <>
+                      <p><span className="font-medium text-foreground">Téléphone :</span> {selectedOrder.phone || 'Non fourni'}</p>
+                      <p><span className="font-medium text-foreground">Adresse :</span> {selectedOrder.address || 'Non fournie'}</p>
+                    </>
+                  )}
+                  <p><span className="font-medium text-foreground">Paiement :</span> {selectedOrder.paymentMethod || 'Non spécifié'}</p>
+                </div>
+              </div>
+              <Separator />
+              <div>
+                <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4" />
+                  Panier
+                </h3>
+                <div className="space-y-2">
+                  {selectedOrder.items.map((item) => (
+                    <div key={item.productId} className="flex justify-between items-center text-sm">
+                      <div>
+                        <p className="font-medium">{item.name}</p>
+                        <p className="text-muted-foreground">Quantité : {item.quantity}</p>
+                      </div>
+                      <p className="text-muted-foreground">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-bold text-lg">
+                <span>Total</span>
+                <span>{selectedOrder.total.toLocaleString('fr-FR')} FCFA</span>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => setSelectedOrder(null)}>Fermer</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }
