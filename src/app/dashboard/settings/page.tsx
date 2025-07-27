@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -40,6 +40,8 @@ const initialFormData: EstablishmentData = {
     logoUrl: '',
 };
 
+type SavingStep = "idle" | "uploading" | "updating" | "success" | "error";
+
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
@@ -47,6 +49,8 @@ export default function DashboardSettingsPage() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [savingStep, setSavingStep] = useState<SavingStep>("idle");
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -60,7 +64,6 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
-             // This case should ideally not happen if signup is correct
              const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
@@ -105,28 +108,29 @@ export default function DashboardSettingsPage() {
     }
     
     setIsSaving(true);
-    
+    setSavingStep("idle");
+
+    let dataToSave: EstablishmentData = { ...formData };
+
     try {
-      let logoUrlToSave = formData.logoUrl || '';
-      
       if (logoFile) {
+        setSavingStep("uploading");
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
         const snapshot = await uploadBytes(storageRef, logoFile);
-        logoUrlToSave = await getDownloadURL(snapshot.ref);
+        const logoUrlToSave = await getDownloadURL(snapshot.ref);
+        dataToSave.logoUrl = logoUrlToSave;
       }
       
-      const dataToSave: EstablishmentData = { 
-        ...formData,
-        logoUrl: logoUrlToSave,
-        slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
-      };
+      dataToSave.slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
+      setSavingStep("updating");
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       await setDoc(establishmentRef, dataToSave, { merge: true });
       
       setFormData(dataToSave); 
       setLogoFile(null);
+      setSavingStep("success");
       
       toast({
           title: "Modifications enregistrées",
@@ -134,21 +138,20 @@ export default function DashboardSettingsPage() {
       });
 
     } catch (error: any) {
-      console.error("Error updating document:", error);
+      console.error("Error during save process:", error);
+      setSavingStep("error");
+      
       let description = "Une erreur inconnue est survenue.";
-
-      if (error.code === 'storage/unauthorized') {
-          description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage.";
-      } else if (error.code === 'storage/object-not-found') {
-          description = "L'image à téléverser n'a pas été trouvée.";
-      } else if (error.code) {
-           description = `Erreur: ${error.code}`;
+      if (error.code) {
+        description = `Erreur (${error.code}): ${error.message}`;
+      } else if (error.message) {
+        description = error.message;
       }
       
       toast({
           variant: "destructive",
           title: "Échec de l'enregistrement",
-          description: description
+          description: description,
       });
 
     } finally {
@@ -156,6 +159,15 @@ export default function DashboardSettingsPage() {
     }
   };
   
+  const getButtonText = () => {
+    if (!isSaving) return 'Enregistrer les modifications';
+    switch (savingStep) {
+        case 'uploading': return 'Téléversement du logo...';
+        case 'updating': return 'Mise à jour...';
+        default: return 'Enregistrement...';
+    }
+  }
+
   if (isLoading) {
       return (
           <Card>
@@ -287,7 +299,7 @@ export default function DashboardSettingsPage() {
           </CardContent>
           <CardFooter className="border-t px-6 py-4">
               <Button onClick={handleSaveChanges} disabled={isSaving}>
-                {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+                {getButtonText()}
               </Button>
           </CardFooter>
       </Card>
