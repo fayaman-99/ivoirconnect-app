@@ -214,7 +214,6 @@ export default function DashboardProductsPage() {
     try {
       let imageUrl = editingProduct?.imageUrl || '';
 
-      // 1. Upload image if a new one is selected
       if (imageFile) {
         const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
@@ -222,34 +221,31 @@ export default function DashboardProductsPage() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
-      // 2. Prepare product data
-      const productData = {
-        name: productForm.name,
-        description: productForm.description,
-        price: parseFloat(productForm.price) || 0,
-        category: productForm.category,
-        imageUrl,
-      };
-
-      // 3. Save to Firestore
       if (editingProduct) {
         const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-        await updateDoc(productRef, productData);
+        await updateDoc(productRef, {
+            name: productForm.name,
+            description: productForm.description,
+            price: parseFloat(productForm.price) || 0,
+            category: productForm.category,
+            imageUrl,
+        });
         toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
       } else {
         const productsCollection = collection(db, "establishments", currentUser.uid, "products");
-        const q = query(productsCollection, where("category", "==", productForm.category));
-        const productsSnapshot = await getDocs(q);
-        const newPosition = productsSnapshot.docs.length;
+        const newPosition = products.filter(p => p.category === productForm.category).length;
 
         await addDoc(productsCollection, {
-          ...productData,
+          name: productForm.name,
+          description: productForm.description,
+          price: parseFloat(productForm.price) || 0,
+          category: productForm.category,
+          imageUrl,
           position: newPosition,
         });
         toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
       }
       
-      // 4. Refresh data and close dialog
       await fetchProducts(currentUser.uid);
       resetProductDialog();
 
@@ -265,7 +261,6 @@ export default function DashboardProductsPage() {
             description: description
         });
     } finally {
-        // 5. ALWAYS re-enable the button
         setIsSubmitting(false);
     }
   };
