@@ -46,12 +46,17 @@ export default function DashboardMessagesPage() {
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
             setChatSessions(sessions);
             setLoading(false);
-        }, (error) => {
+        }, (error: any) => {
             console.error("Error fetching chat sessions:", error);
+            let description = "Une erreur est survenue lors du chargement des conversations.";
+            if (error.code === 'failed-precondition' && error.message.includes('index')) {
+                description = "La requête nécessite un index Firestore. Veuillez consulter la console du navigateur, suivre le lien fourni pour créer l'index, puis actualiser la page.";
+            }
             toast({
-                title: "Erreur de chargement des conversations",
-                description: "Vérifiez que vous avez créé l'index Firestore nécessaire.",
-                variant: "destructive"
+                title: "Erreur de chargement",
+                description: description,
+                variant: "destructive",
+                duration: 15000
             });
             setLoading(false);
         });
