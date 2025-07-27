@@ -40,8 +40,6 @@ const initialFormData: EstablishmentData = {
     logoUrl: '',
 };
 
-type SavingStep = "idle" | "uploading" | "updating" | "success" | "error";
-
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
@@ -49,7 +47,6 @@ export default function DashboardSettingsPage() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [savingStep, setSavingStep] = useState<SavingStep>("idle");
 
   const { toast } = useToast();
 
@@ -108,31 +105,32 @@ export default function DashboardSettingsPage() {
     }
     
     setIsSaving(true);
-    setSavingStep("idle");
 
     try {
-      let dataToSave: EstablishmentData = { ...formData };
+      let logoUrlToSave = formData.logoUrl;
 
+      // 1. Upload image if a new one is selected
       if (logoFile) {
-        setSavingStep("uploading");
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
         const snapshot = await uploadBytes(storageRef, logoFile);
-        const logoUrlToSave = await getDownloadURL(snapshot.ref);
-        dataToSave.logoUrl = logoUrlToSave;
+        logoUrlToSave = await getDownloadURL(snapshot.ref);
       }
       
-      if (formData.name) {
-        dataToSave.slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-      }
+      // 2. Prepare data to save in Firestore
+      const slug = formData.slug || (formData.name ? formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
+      const dataToSave = {
+        ...formData,
+        logoUrl: logoUrlToSave,
+        slug: slug,
+      };
 
-      setSavingStep("updating");
+      // 3. Save data to Firestore
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       await setDoc(establishmentRef, dataToSave, { merge: true });
       
       setFormData(dataToSave); 
       setLogoFile(null);
-      setSavingStep("success");
       
       toast({
           title: "Modifications enregistrées",
@@ -141,13 +139,9 @@ export default function DashboardSettingsPage() {
 
     } catch (error: any) {
       console.error("Error during save process:", error);
-      setSavingStep("error");
-      
       let description = "Une erreur inconnue est survenue.";
       if (error.code) {
-        description = `Erreur (${error.code}): ${error.message}`;
-      } else if (error.message) {
-        description = error.message;
+        description = `Erreur de téléversement (${error.code}). Vérifiez vos règles de sécurité Firebase Storage.`;
       }
       
       toast({
@@ -158,18 +152,8 @@ export default function DashboardSettingsPage() {
 
     } finally {
       setIsSaving(false);
-      setSavingStep("idle");
     }
   };
-  
-  const getButtonText = () => {
-    if (!isSaving) return 'Enregistrer les modifications';
-    switch (savingStep) {
-        case 'uploading': return 'Téléversement du logo...';
-        case 'updating': return 'Mise à jour...';
-        default: return 'Enregistrement...';
-    }
-  }
 
   if (isLoading) {
       return (
@@ -302,12 +286,11 @@ export default function DashboardSettingsPage() {
           </CardContent>
           <CardFooter className="border-t px-6 py-4">
               <Button onClick={handleSaveChanges} disabled={isSaving}>
-                {getButtonText()}
+                {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
               </Button>
           </CardFooter>
       </Card>
     </div>
   );
 }
-
     

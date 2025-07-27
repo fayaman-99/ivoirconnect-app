@@ -214,6 +214,7 @@ export default function DashboardProductsPage() {
     try {
       let imageUrl = editingProduct?.imageUrl || '';
 
+      // 1. Upload image if a new one is selected
       if (imageFile) {
         const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
@@ -221,12 +222,14 @@ export default function DashboardProductsPage() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
+      // 2. Prepare product data
       const productData = {
         ...productForm,
         price: parseFloat(productForm.price) || 0,
         imageUrl,
       };
 
+      // 3. Save to Firestore
       if (editingProduct) {
         const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
         await updateDoc(productRef, productData);
@@ -251,9 +254,7 @@ export default function DashboardProductsPage() {
         console.error("Error saving product:", e);
         let description = "Impossible d'enregistrer le produit.";
         if (e.code === 'storage/unauthorized') {
-            description = "Erreur de permissions. Assurez-vous que les règles de sécurité de Firebase Storage sont correctes.";
-        } else if (e.code === 'storage/object-not-found') {
-            description = "L'image à téléverser n'a pas été trouvée.";
+            description = "Erreur de permissions. Vérifiez vos règles de sécurité Firebase Storage.";
         }
         toast({
             variant: "destructive",
