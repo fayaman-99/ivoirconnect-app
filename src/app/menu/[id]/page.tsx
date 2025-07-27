@@ -18,7 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Establishment, Product, Category, CartItem, Order } from "./types";
-import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 export default function MenuPage() {
