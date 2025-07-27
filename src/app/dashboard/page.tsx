@@ -156,8 +156,8 @@ export default function DashboardOrdersPage() {
             <TableRow key={index}>
               <TableCell><Skeleton className="h-5 w-24" /></TableCell>
               <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
-              <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-48" /></TableCell>
-              <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+              <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+              <TableCell className="text-right hidden sm:table-cell"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
               <TableCell><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
             </TableRow>
           ))
@@ -165,7 +165,6 @@ export default function DashboardOrdersPage() {
         <TableRow key={order.id} className="align-top">
           <TableCell>
             <div className="font-medium">{order.customer}</div>
-            <div className="text-sm text-muted-foreground md:hidden">{order.total.toLocaleString('fr-FR')} FCFA</div>
             <div className="text-xs text-muted-foreground mt-1">{formatDate(order.createdAt)}</div>
           </TableCell>
           <TableCell className="hidden sm:table-cell">
@@ -197,8 +196,8 @@ export default function DashboardOrdersPage() {
                 </DropdownMenuContent>
             </DropdownMenu>
           </TableCell>
-          <TableCell className="hidden md:table-cell">{renderOrderItems(order.items)}</TableCell>
-          <TableCell className="text-right hidden md:table-cell">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
+          <TableCell>{renderOrderItems(order.items)}</TableCell>
+          <TableCell className="text-right hidden sm:table-cell">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
           <TableCell>
               <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -221,11 +220,11 @@ export default function DashboardOrdersPage() {
   const tableHeader = (
     <TableHeader>
       <TableRow>
-        <TableHead className="w-[200px]">Client & Date</TableHead>
-        <TableHead className="hidden sm:table-cell">Status</TableHead>
-        <TableHead className="hidden md:table-cell">Détails de la commande</TableHead>
-        <TableHead className="text-right hidden md:table-cell">Montant</TableHead>
-        <TableHead><span className="sr-only">Actions</span></TableHead>
+        <TableHead className="w-[150px]">Client & Date</TableHead>
+        <TableHead className="hidden sm:table-cell w-[120px]">Status</TableHead>
+        <TableHead>Détails de la commande</TableHead>
+        <TableHead className="text-right hidden sm:table-cell w-[120px]">Montant</TableHead>
+        <TableHead className="w-[50px]"><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>
   );
