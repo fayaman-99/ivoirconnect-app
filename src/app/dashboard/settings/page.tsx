@@ -93,7 +93,7 @@ export default function DashboardSettingsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setLogoFile(file);
-      setImagePreview(URL.createObjectURL(file));
+      setLogoPreview(URL.createObjectURL(file));
     }
   };
 
