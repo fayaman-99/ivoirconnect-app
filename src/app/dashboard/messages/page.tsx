@@ -52,10 +52,10 @@ export default function DashboardMessagesPage() {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                setError("La base de données nécessite un index pour afficher les conversations. Veuillez suivre le lien dans la console du navigateur pour le créer, puis actualisez la page.");
+                setError(`La base de données nécessite un index. Si vous venez de le créer, veuillez patienter quelques minutes. Sinon, veuillez suivre le lien dans la console du navigateur (F12) pour créer l'index manquant, puis actualisez la page.`);
                 toast({
-                    title: "Action requise : Création d'un index Firestore",
-                    description: "Veuillez consulter la console du navigateur (F12), suivre le lien fourni par Firebase pour créer l'index manquant, puis actualiser cette page.",
+                    title: "Action requise (ou un peu de patience)",
+                    description: "La base de données nécessite un index. Si vous venez de le créer, attendez quelques minutes. Sinon, consultez la console du navigateur (F12) pour obtenir le lien de création.",
                     variant: "destructive",
                     duration: 20000
                 });
@@ -126,7 +126,7 @@ export default function DashboardMessagesPage() {
                                         onClick={() => setSelectedSession(session)}
                                         className={cn(
                                             "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3",
-                                            selectedSession?.id === session.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"
+                                            selectedSession?.id === session.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
                                         )}
                                     >
                                         <div className="p-2 bg-muted rounded-full">
