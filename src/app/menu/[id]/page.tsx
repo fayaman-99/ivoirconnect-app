@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Establishment, Product, Category, CartItem, Order } from "./types";
 import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function MenuPage() {
     const [establishment, setEstablishment] = useState<Establishment | null>(null);
@@ -63,12 +64,14 @@ export default function MenuPage() {
                 const establishmentRef = doc(db, "establishments", establishmentId);
                 const docSnap = await getDoc(establishmentRef);
                 let fetchedCategories: Category[] = [];
-                if (docSnap.exists() && docSnap.data().categories) {
-                    fetchedCategories = docSnap.data().categories
+                 if (docSnap.exists() && docSnap.data().categories) {
+                    const sortedCategories = docSnap.data().categories
                         .sort((a: any, b: any) => a.position - b.position)
                         .map((c: any) => c.name);
+                    setCategories(sortedCategories);
                 } else {
-                    fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
+                    const uniqueCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
+                    setCategories(uniqueCategories);
                 }
 
 
@@ -83,7 +86,6 @@ export default function MenuPage() {
                 
                 setEstablishment(fetchedEstablishment);
                 setProducts(fetchedProducts);
-                setCategories(fetchedCategories);
 
             } catch (error) {
                 console.error("Error fetching establishment data:", error);
@@ -129,14 +131,12 @@ export default function MenuPage() {
         if (!establishment) return;
 
         const formData = new FormData(e.currentTarget);
-        const customerName = formData.get("client-name") as string || "Client";
-        const customerPhone = formData.get("phone-number") as string || "";
-        const customerAddress = formData.get("address") as string || "";
+        const customerName = formData.get("client-name") as string;
+        const customerPhone = formData.get("phone-number") as string;
+        const customerAddress = formData.get("address") as string;
         
-        const customerInfo = `${customerName}${customerPhone ? ' - ' + customerPhone : ''}`;
+        const customerInfo = customerName || "Client";
         
-        const type = customerAddress.toLowerCase().includes('table') ? "Sur place" : "Livraison";
-
         const orderData: Partial<Order> = {
             establishmentId: establishment.id,
             items: cart.map(item => ({ 
@@ -147,7 +147,6 @@ export default function MenuPage() {
             })),
             total: totalPrice,
             status: "En attente",
-            type: type,
             paymentMethod: paymentMethod,
             createdAt: serverTimestamp(),
             customer: customerInfo,
@@ -166,6 +165,7 @@ export default function MenuPage() {
 
             setCart([]);
             setIsSheetOpen(false);
+            e.currentTarget.reset();
         } catch (error) {
             console.error("Error writing document: ", error);
             toast({
@@ -182,8 +182,22 @@ export default function MenuPage() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
-                <p>Chargement du menu...</p>
+             <div className="min-h-screen bg-background">
+                <header className="bg-card shadow-sm sticky top-0 z-40">
+                    <div className="container mx-auto px-4 py-4 flex flex-col items-center text-center">
+                        <Skeleton className="w-20 h-20 rounded-full mb-4" />
+                        <Skeleton className="h-9 w-48 mb-2" />
+                        <Skeleton className="h-4 w-64" />
+                    </div>
+                </header>
+                <main className="container mx-auto p-4 pb-24">
+                    <Skeleton className="h-8 w-32 mb-4" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <Skeleton className="h-72 w-full" />
+                        <Skeleton className="h-72 w-full" />
+                        <Skeleton className="h-72 w-full" />
+                    </div>
+                </main>
             </div>
         )
     }
@@ -206,12 +220,12 @@ export default function MenuPage() {
                     {establishment.logoUrl ? (
                          <Image src={establishment.logoUrl} alt={`Logo de ${establishment.name}`} width={80} height={80} className="rounded-full object-cover mb-4" />
                     ): (
-                        <div className="mb-2">
+                        <div className="mb-2 p-4 rounded-full bg-muted">
                            <Logo className="h-10 w-auto" />
                         </div>
                     )}
-                    <h1 className="text-3xl font-bold text-primary">{establishment.name}</h1>
-                    <p className="text-muted-foreground mt-1 max-w-2xl">{establishment.description}</p>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-primary">{establishment.name}</h1>
+                    <p className="text-muted-foreground mt-1 max-w-2xl text-sm sm:text-base">{establishment.description}</p>
                 </div>
             </header>
 
@@ -224,7 +238,7 @@ export default function MenuPage() {
                                 {products.filter(p => p.category === category).map(product => (
                                     <Card key={product.id} className="overflow-hidden flex flex-col">
                                         {product.imageUrl && (
-                                            <div className="relative w-full h-48">
+                                            <div className="relative w-full aspect-[4/3]">
                                                 <Image 
                                                     src={product.imageUrl} 
                                                     alt={product.name} 
@@ -265,17 +279,17 @@ export default function MenuPage() {
                             <div className="container mx-auto flex justify-between items-center">
                                 <div className="flex items-center gap-2">
                                   <ShoppingCart />
-                                  <span>{totalItems} article{totalItems > 1 ? 's' : ''} dans le panier</span>
+                                  <span>{totalItems} article{totalItems > 1 ? 's' : ''}</span>
                                 </div>
                                 <div className="font-bold">{totalPrice.toLocaleString('fr-FR')} FCFA</div>
                             </div>
                         </footer>
                     </SheetTrigger>
-                    <SheetContent className="flex flex-col sm:max-w-lg w-full">
+                    <SheetContent className="flex flex-col w-full sm:max-w-lg">
                         <SheetHeader>
                             <SheetTitle>Valider ma commande</SheetTitle>
                         </SheetHeader>
-                        <div className="flex-grow overflow-y-auto pr-4 -mr-4">
+                        <div className="flex-grow overflow-y-auto pr-6 -mr-6">
                             <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-6 my-4">
                                 <div className="space-y-4">
                                     {cart.map(item => (
@@ -286,7 +300,7 @@ export default function MenuPage() {
                                             </div>
                                             <div className="flex items-center gap-2 flex-shrink-0">
                                                 <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => removeFromCart(item.product.id)}><Minus className="h-4 w-4" /></Button>
-                                                <span className="w-5 text-center">{item.quantity}</span>
+                                                <span className="w-5 text-center font-medium">{item.quantity}</span>
                                                 <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => addToCart(item.product)}><Plus className="h-4 w-4" /></Button>
                                             </div>
                                         </div>
@@ -296,36 +310,39 @@ export default function MenuPage() {
                                 <Separator />
                                 
                                 <div className="space-y-4">
+                                    <h3 className="text-base font-semibold">Vos informations</h3>
                                     <div>
-                                        <Label htmlFor="client-name">Votre Nom (Optionnel)</Label>
+                                        <Label htmlFor="client-name">Nom (Optionnel)</Label>
                                         <Input id="client-name" name="client-name" type="text" placeholder="John Doe" className="mt-1" />
                                     </div>
                                     <div>
-                                        <Label htmlFor="phone-number">Votre Téléphone (Optionnel)</Label>
+                                        <Label htmlFor="phone-number">Téléphone (Optionnel)</Label>
                                         <Input id="phone-number" name="phone-number" type="tel" placeholder="0701020304" className="mt-1" />
                                     </div>
                                     <div>
                                         <Label htmlFor="address">Adresse / N° de table (Optionnel)</Label>
-                                        <Textarea id="address" name="address" placeholder="Ex: Table 5 ou votre adresse complète" className="mt-1" />
+                                        <Textarea id="address" name="address" placeholder="Ex: Table 5 ou votre adresse de livraison" className="mt-1" />
                                     </div>
                                 </div>
 
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod" className="space-y-2">
-                                  <Label className="text-base font-semibold">Mode de paiement</Label>
-                                  <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="espece" id="espece" />
-                                    <Label htmlFor="espece">Espèce</Label>
-                                  </div>
-                                  <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="mobile" id="mobile" />
-                                    <Label htmlFor="mobile">Mobile Money</Label>
-                                  </div>
-                                </RadioGroup>
+                                <div>
+                                    <h3 className="text-base font-semibold">Mode de paiement</h3>
+                                    <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod" className="mt-2 space-y-2">
+                                      <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="espece" id="espece" />
+                                        <Label htmlFor="espece">Espèce</Label>
+                                      </div>
+                                      <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="mobile" id="mobile" />
+                                        <Label htmlFor="mobile">Mobile Money</Label>
+                                      </div>
+                                    </RadioGroup>
+                                </div>
                             </form>
                         </div>
-                        <SheetFooter className="mt-auto pt-4 border-t">
+                        <SheetFooter className="mt-auto pt-4 border-t bg-background">
                             <div className="w-full space-y-2">
                                 <div className="flex justify-between font-bold text-lg">
                                     <span>Total</span>

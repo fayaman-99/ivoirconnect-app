@@ -402,20 +402,20 @@ export default function DashboardProductsPage() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <CardTitle>Produits</CardTitle>
                 <CardDescription>
                 Gérez les produits et les catégories de votre établissement.
                 </CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 self-start sm:self-center">
                 <Dialog open={isAddCategoryOpen} onOpenChange={setIsAddCategoryOpen}>
                     <DialogTrigger asChild>
                         <Button size="sm" variant="outline" className="gap-1">
                             <Tag className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                            Ajouter une catégorie
+                            Catégorie
                             </span>
                         </Button>
                     </DialogTrigger>
@@ -459,7 +459,7 @@ export default function DashboardProductsPage() {
                          <Button size="sm" className="gap-1" onClick={() => handleOpenProductDialog(null)}>
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                            Ajouter un produit
+                            Produit
                             </span>
                         </Button>
                     </DialogTrigger>
@@ -567,99 +567,104 @@ export default function DashboardProductsPage() {
                         </AlertDialogContent>
                     </AlertDialog>
                 </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[80px]">Image</TableHead>
-                      <TableHead>Nom</TableHead>
-                      <TableHead className="text-right">Prix</TableHead>
-                       <TableHead>Ordre</TableHead>
-                      <TableHead>
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {productsInCategory.map((product, index) => (
-                        <TableRow key={product.id}>
-                          <TableCell>
-                             <div className="w-12 h-12 relative rounded-md overflow-hidden bg-muted">
-                                {product.imageUrl ? (
-                                    <Image
-                                        src={product.imageUrl}
-                                        alt={product.name}
-                                        fill
-                                        sizes="48px"
-                                        className="object-cover"
-                                    />
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
-                                        N/A
-                                    </div>
-                                )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-medium">{product.name}</TableCell>
-                          <TableCell className="text-right">{product.price.toLocaleString('fr-FR')} FCFA</TableCell>
-                           <TableCell>
-                             <div className="flex items-center gap-1">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleMoveProduct(product, 'up')}
-                                    disabled={index === 0}
-                                    className="h-7 w-7"
-                                >
-                                    <ArrowUp className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleMoveProduct(product, 'down')}
-                                    disabled={index === productsInCategory.length - 1}
-                                    className="h-7 w-7"
-                                >
-                                    <ArrowDown className="h-4 w-4" />
-                                </Button>
-                             </div>
-                           </TableCell>
-                          <TableCell>
-                            <div className="flex justify-end">
-                                <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button aria-haspopup="true" size="icon" variant="ghost">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                    <span className="sr-only">Toggle menu</span>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                    <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
-                                    <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                        <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce produit ?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            Cette action est irréversible. Le produit sera définitivement supprimé.
-                                        </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                        <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                    </AlertDialog>
-                                </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                          </TableCell>
+                <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[80px] hidden sm:table-cell">Image</TableHead>
+                          <TableHead>Nom</TableHead>
+                          <TableHead className="hidden md:table-cell text-right">Prix</TableHead>
+                           <TableHead className="hidden sm:table-cell">Ordre</TableHead>
+                          <TableHead>
+                            <span className="sr-only">Actions</span>
+                          </TableHead>
                         </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {productsInCategory.map((product, index) => (
+                            <TableRow key={product.id}>
+                              <TableCell className="hidden sm:table-cell">
+                                 <div className="w-12 h-12 relative rounded-md overflow-hidden bg-muted">
+                                    {product.imageUrl ? (
+                                        <Image
+                                            src={product.imageUrl}
+                                            alt={product.name}
+                                            fill
+                                            sizes="48px"
+                                            className="object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                                            N/A
+                                        </div>
+                                    )}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="font-medium">{product.name}</div>
+                                <div className="text-sm text-muted-foreground md:hidden">{product.price.toLocaleString('fr-FR')} FCFA</div>
+                              </TableCell>
+                              <TableCell className="hidden md:table-cell text-right">{product.price.toLocaleString('fr-FR')} FCFA</TableCell>
+                               <TableCell className="hidden sm:table-cell">
+                                 <div className="flex items-center gap-1">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleMoveProduct(product, 'up')}
+                                        disabled={index === 0}
+                                        className="h-7 w-7"
+                                    >
+                                        <ArrowUp className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleMoveProduct(product, 'down')}
+                                        disabled={index === productsInCategory.length - 1}
+                                        className="h-7 w-7"
+                                    >
+                                        <ArrowDown className="h-4 w-4" />
+                                    </Button>
+                                 </div>
+                               </TableCell>
+                              <TableCell>
+                                <div className="flex justify-end">
+                                    <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                        <span className="sr-only">Toggle menu</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                        <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
+                                        <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                            <AlertDialogTitle>Êtes-vous sûr de vouloir supprimer ce produit ?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Cette action est irréversible. Le produit sera définitivement supprimé.
+                                            </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                        </AlertDialog>
+                                    </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                      </TableBody>
+                    </Table>
+                </div>
               </div>
             )})}
           </div>
