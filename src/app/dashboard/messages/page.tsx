@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon } from "lucide-react";
 import { onNewMessage, sendMessage } from '@/app/menu/[id]/chat-service';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +23,7 @@ export default function DashboardMessagesPage() {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -39,6 +40,7 @@ export default function DashboardMessagesPage() {
         if (!currentUser) return;
 
         setLoading(true);
+        setError(null);
         const chatsRef = collection(db, "chats");
         const q = query(chatsRef, where("establishmentId", "==", currentUser.uid), orderBy("createdAt", "desc"));
         
@@ -46,18 +48,20 @@ export default function DashboardMessagesPage() {
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
             setChatSessions(sessions);
             setLoading(false);
-        }, (error: any) => {
-            console.error("Error fetching chat sessions:", error);
+        }, (err: any) => {
+            console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
-            if (error.code === 'failed-precondition' && error.message.includes('index')) {
-                description = "La requête nécessite un index Firestore. Veuillez consulter la console du navigateur, suivre le lien fourni pour créer l'index, puis actualiser la page.";
+            if (err.code === 'failed-precondition' && err.message.includes('index')) {
+                setError("La base de données nécessite un index pour afficher les conversations. Veuillez suivre le lien dans la console du navigateur pour le créer, puis actualisez la page.");
+                toast({
+                    title: "Action requise : Création d'un index Firestore",
+                    description: "Veuillez consulter la console du navigateur (F12), suivre le lien fourni par Firebase pour créer l'index manquant, puis actualiser cette page.",
+                    variant: "destructive",
+                    duration: 20000
+                });
+            } else {
+                 setError(description);
             }
-            toast({
-                title: "Erreur de chargement",
-                description: description,
-                variant: "destructive",
-                duration: 15000
-            });
             setLoading(false);
         });
 
@@ -85,7 +89,7 @@ export default function DashboardMessagesPage() {
     };
 
     const ChatListSkeleton = () => (
-        <div className="space-y-2">
+        <div className="p-4 space-y-2">
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
@@ -100,30 +104,42 @@ export default function DashboardMessagesPage() {
                 </CardHeader>
                 <CardContent className="p-0 flex-grow">
                     <ScrollArea className="h-full">
-                        <div className="p-4 space-y-2">
-                            {loading && <ChatListSkeleton />}
-                            {!loading && chatSessions.length === 0 && (
-                                <p className="text-muted-foreground text-center p-8">Aucune conversation.</p>
-                            )}
-                            {chatSessions.map(session => (
-                                <button 
-                                    key={session.id}
-                                    onClick={() => setSelectedSession(session)}
-                                    className={cn(
-                                        "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3",
-                                        selectedSession?.id === session.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"
-                                    )}
-                                >
-                                    <div className="p-2 bg-muted rounded-full">
-                                        <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                    </div>
-                                    <div className="flex-grow truncate">
-                                        <p className="font-semibold">Client {session.customerId.substring(0, 5)}...</p>
-                                        <p className="text-sm text-muted-foreground truncate">{session.lastMessage}</p>
-                                    </div>
-                                </button>
-                            ))}
-                        </div>
+                        {loading && <ChatListSkeleton />}
+                        {!loading && error && (
+                             <div className="text-center p-8 text-destructive">
+                                <p className="font-semibold">Erreur</p>
+                                <p className="text-sm">{error}</p>
+                            </div>
+                        )}
+                        {!loading && !error && chatSessions.length === 0 && (
+                            <div className="text-muted-foreground text-center p-8">
+                                 <MessageSquareIcon className="mx-auto h-12 w-12 text-gray-300" />
+                                <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune conversation</h3>
+                                <p className="mt-1 text-sm text-gray-500">Les nouvelles conversations de vos clients apparaîtront ici.</p>
+                            </div>
+                        )}
+                        {!loading && !error && (
+                            <div className="p-4 space-y-2">
+                                {chatSessions.map(session => (
+                                    <button 
+                                        key={session.id}
+                                        onClick={() => setSelectedSession(session)}
+                                        className={cn(
+                                            "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3",
+                                            selectedSession?.id === session.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"
+                                        )}
+                                    >
+                                        <div className="p-2 bg-muted rounded-full">
+                                            <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                        </div>
+                                        <div className="flex-grow truncate">
+                                            <p className="font-semibold">Client {session.customerId.substring(0, 5)}...</p>
+                                            <p className="text-sm text-muted-foreground truncate">{session.lastMessage}</p>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </ScrollArea>
                 </CardContent>
             </Card>
@@ -160,7 +176,11 @@ export default function DashboardMessagesPage() {
                     </>
                 ) : (
                     <div className="flex items-center justify-center h-full">
-                        <p className="text-muted-foreground">Sélectionnez une conversation pour voir les messages.</p>
+                         <div className="text-center">
+                            <MessageSquareIcon className="mx-auto h-12 w-12 text-gray-300" />
+                            <h3 className="mt-2 text-sm font-medium text-gray-900">Sélectionnez une conversation</h3>
+                            <p className="mt-1 text-sm text-gray-500">Choisissez une conversation dans la liste pour voir les messages.</p>
+                        </div>
                     </div>
                 )}
             </Card>
