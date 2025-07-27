@@ -10,7 +10,8 @@ import {
     onSnapshot,
     doc,
     updateDoc,
-    limit
+    limit,
+    Timestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { v4 as uuidv4 } from 'uuid';
@@ -23,6 +24,9 @@ const CUSTOMER_ID_KEY = 'anonymous_customer_id';
  * Gets or creates an anonymous customer ID and stores it in localStorage.
  */
 export const getAnonymousCustomerId = (): string => {
+    if (typeof window === 'undefined') {
+        return ''; // Return empty string or handle server-side case
+    }
     let customerId = localStorage.getItem(CUSTOMER_ID_KEY);
     if (!customerId) {
         customerId = uuidv4();
@@ -59,7 +63,8 @@ export const getChatSession = async (establishmentId: string, customerId: string
             lastMessage: ""
         };
         const docRef = await addDoc(chatCollection, newSessionData);
-        return { id: docRef.id, ...newSessionData } as ChatSession;
+        // We don't have the server timestamp locally, so we'll cast it with a local one for type safety
+        return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
     }
 };
 
@@ -77,10 +82,11 @@ export const sendMessage = async (sessionId: string, senderId: string, text: str
         timestamp: serverTimestamp()
     });
     
-    // Update last message on the session
+    // Update last message and timestamp on the session
     const sessionRef = doc(db, "chats", sessionId);
     await updateDoc(sessionRef, {
-        lastMessage: text
+        lastMessage: text,
+        createdAt: serverTimestamp() // Update timestamp to bring conversation to top
     });
 };
 
@@ -97,5 +103,7 @@ export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage
     return onSnapshot(q, (snapshot) => {
         const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatMessage));
         callback(messages);
+    }, (error) => {
+        console.error("Error listening to messages:", error);
     });
 };

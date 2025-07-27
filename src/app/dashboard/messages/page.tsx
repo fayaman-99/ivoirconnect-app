@@ -46,6 +46,11 @@ export default function DashboardMessagesPage() {
             setLoading(false);
         }, (error) => {
             console.error("Error fetching chat sessions:", error);
+            toast({
+                title: "Erreur de chargement des conversations",
+                description: "Vérifiez que vous avez créé l'index Firestore nécessaire.",
+                variant: "destructive"
+            });
             setLoading(false);
         });
 
