@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent, ChangeEvent } from "react";
+import { useState, useEffect, ChangeEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -93,7 +93,7 @@ export default function DashboardSettingsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setLogoFile(file);
-      setLogoPreview(URL.createObjectURL(file));
+      setImagePreview(URL.createObjectURL(file));
     }
   };
 
@@ -131,10 +131,12 @@ export default function DashboardSettingsPage() {
     } catch (error: any) {
         console.error("Error updating document:", error)
         let description = "Impossible d'enregistrer les modifications.";
-        if (error.code === 'storage/unauthorized') {
+        if (error.code === 'storage/unauthorized' || error.code === 'storage/permission-denied') {
             description = "Erreur de permissions. Assurez-vous que les règles de sécurité de Firebase Storage sont correctes.";
         } else if (error.code === 'storage/object-not-found') {
             description = "L'image à téléverser n'a pas été trouvée.";
+        } else if (error.message.includes('Max retry time')) {
+            description = "Le téléversement a échoué après plusieurs tentatives. Vérifiez vos règles de sécurité Firebase Storage et votre connexion internet.";
         }
         toast({
             variant: "destructive",
@@ -276,7 +278,9 @@ export default function DashboardSettingsPage() {
               </div>
           </CardContent>
           <CardFooter className="border-t px-6 py-4">
-              <Button onClick={handleSaveChanges} disabled={isSaving}>{isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}</Button>
+              <Button onClick={handleSaveChanges} disabled={isSaving}>
+                {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+              </Button>
           </CardFooter>
       </Card>
     </div>
