@@ -214,6 +214,7 @@ export default function DashboardProductsPage() {
     try {
       let imageUrl = editingProduct?.imageUrl || '';
 
+      // 1. Upload image if a new one is selected
       if (imageFile) {
         const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
@@ -221,6 +222,7 @@ export default function DashboardProductsPage() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
+      // 2. Prepare product data
       const productData = {
         name: productForm.name,
         description: productForm.description,
@@ -229,6 +231,7 @@ export default function DashboardProductsPage() {
         imageUrl,
       };
 
+      // 3. Save to Firestore
       if (editingProduct) {
         const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
         await updateDoc(productRef, productData);
@@ -246,6 +249,7 @@ export default function DashboardProductsPage() {
         toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
       }
       
+      // 4. Refresh data and close dialog
       await fetchProducts(currentUser.uid);
       resetProductDialog();
 
@@ -261,6 +265,7 @@ export default function DashboardProductsPage() {
             description: description
         });
     } finally {
+        // 5. ALWAYS re-enable the button
         setIsSubmitting(false);
     }
   };
