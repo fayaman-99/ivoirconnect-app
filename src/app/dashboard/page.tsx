@@ -147,20 +147,39 @@ export default function DashboardOrdersPage() {
         <TableRow key={order.id}>
           <TableCell>
             <div className="font-medium">{order.customer}</div>
-            <div className="text-sm text-muted-foreground">{order.id.substring(0,6)}...</div>
+            <div className="text-sm text-muted-foreground md:hidden">{order.total.toLocaleString('fr-FR')} FCFA</div>
           </TableCell>
           <TableCell className="hidden sm:table-cell">
-            <Badge variant={
-              order.status === "Livré" ? "default" :
-              order.status === "En attente" ? "secondary" :
-              "destructive"}
-              className={order.status === "Livré" ? "bg-primary/80" : ""}
-            >
-              {order.status}
-            </Badge>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Badge variant={
+                      order.status === "Livré" ? "default" :
+                      order.status === "En attente" ? "secondary" :
+                      "destructive"}
+                      className={`cursor-pointer ${order.status === "Livré" ? "bg-primary/80" : ""}`}
+                    >
+                      {order.status}
+                    </Badge>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>Changer le statut</DropdownMenuLabel>
+                     <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'En attente')}>
+                        <Clock className="mr-2 h-4 w-4" />
+                        En attente
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Livré')}>
+                        <CheckCircle className="mr-2 h-4 w-4" />
+                        Livré
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Annulé')} className="text-destructive">
+                        <XCircle className="mr-2 h-4 w-4" />
+                        Annulé
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
           </TableCell>
           <TableCell className="hidden md:table-cell">{formatDate(order.createdAt)}</TableCell>
-          <TableCell className="text-right">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
+          <TableCell className="text-right hidden md:table-cell">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
           <TableCell>
               <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -172,25 +191,6 @@ export default function DashboardOrdersPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => setSelectedOrder(order)}>Voir les détails</DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>Changer le statut</DropdownMenuSubTrigger>
-                  <DropdownMenuPortal>
-                      <DropdownMenuSubContent>
-                          <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'En attente')}>
-                              <Clock className="mr-2 h-4 w-4" />
-                              En attente
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Livré')}>
-                              <CheckCircle className="mr-2 h-4 w-4" />
-                              Livré
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusChange(order.id, 'Annulé')} className="text-destructive">
-                              <XCircle className="mr-2 h-4 w-4" />
-                              Annulé
-                          </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                  </DropdownMenuPortal>
-                </DropdownMenuSub>
               </DropdownMenuContent>
             </DropdownMenu>
           </TableCell>
@@ -202,10 +202,10 @@ export default function DashboardOrdersPage() {
   const tableHeader = (
     <TableHeader>
       <TableRow>
-        <TableHead>Client / Commande</TableHead>
+        <TableHead>Client</TableHead>
         <TableHead className="hidden sm:table-cell">Status</TableHead>
         <TableHead className="hidden md:table-cell">Date</TableHead>
-        <TableHead className="text-right">Montant</TableHead>
+        <TableHead className="text-right hidden md:table-cell">Montant</TableHead>
         <TableHead><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>
