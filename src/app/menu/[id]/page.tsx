@@ -28,7 +28,6 @@ export default function MenuPage() {
     const [loading, setLoading] = useState(true);
 
     const [cart, setCart] = useState<CartItem[]>([]);
-    const [orderType, setOrderType] = useState("sur-place");
     const [paymentMethod, setPaymentMethod] = useState("espece");
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -130,6 +129,11 @@ export default function MenuPage() {
         if (!establishment) return;
 
         const formData = new FormData(e.currentTarget);
+        const customerName = formData.get("client-name") as string || "Client";
+        const customerPhone = formData.get("phone-number") as string || "";
+        const customerAddress = formData.get("address") as string || "";
+        
+        const customerInfo = `${customerName}${customerPhone ? ' - ' + customerPhone : ''}`;
 
         const orderData: Partial<Order> = {
             establishmentId: establishment.id,
@@ -141,18 +145,13 @@ export default function MenuPage() {
             })),
             total: totalPrice,
             status: "En attente",
-            type: orderType === "sur-place" ? "Sur place" : "Livraison",
+            type: customerAddress.toLowerCase().includes('table') ? "Sur place" : "Livraison",
             paymentMethod: paymentMethod,
             createdAt: serverTimestamp(),
+            customer: customerInfo,
+            phone: customerPhone,
+            address: customerAddress,
         };
-
-        if (orderType === "sur-place") {
-            orderData.customer = `Table ${formData.get("table-number") as string}`;
-        } else {
-            orderData.customer = formData.get("client-name") as string;
-            orderData.phone = formData.get("phone-number") as string;
-            orderData.address = formData.get("delivery-address") as string;
-        }
 
         try {
             const ordersRef = collection(db, "establishments", establishment.id, "orders");
@@ -293,31 +292,22 @@ export default function MenuPage() {
                                 </div>
                             
                                 <Separator />
-                                <div className="space-y-6">
-                                <RadioGroup defaultValue="sur-place" onValueChange={setOrderType} name="orderType" className="space-y-2">
-                                  <Label className="text-base font-semibold">Type de commande</Label>
-                                  <div className="flex flex-col sm:flex-row gap-4">
-                                      <div className="flex-1 p-4 border rounded-md has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                                        <RadioGroupItem value="sur-place" id="sur-place" className="peer sr-only"/>
-                                        <Label htmlFor="sur-place" className="flex flex-col gap-2 cursor-pointer">
-                                          <span className="font-bold">Sur Place</span>
-                                          <Input type="text" name="table-number" placeholder="Numéro de table" className="mt-2" disabled={orderType !== 'sur-place'} required={orderType === 'sur-place'}/>
-                                        </Label>
-                                      </div>
-                                       <div className="flex-1 p-4 border rounded-md has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                                        <RadioGroupItem value="a-livrer" id="a-livrer" className="peer sr-only"/>
-                                        <Label htmlFor="a-livrer" className="flex flex-col gap-2 cursor-pointer">
-                                            <span className="font-bold">À Livrer</span>
-                                             <div className="space-y-2 mt-2">
-                                                <Input type="text" name="client-name" placeholder="Votre nom" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
-                                                <Input type="tel" name="phone-number" placeholder="Téléphone" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
-                                                <Textarea name="delivery-address" placeholder="Adresse de livraison" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
-                                            </div>
-                                        </Label>
-                                      </div>
-                                  </div>
-                                </RadioGroup>
                                 
+                                <div className="space-y-4">
+                                    <div>
+                                        <Label htmlFor="client-name">Votre Nom (Optionnel)</Label>
+                                        <Input id="client-name" name="client-name" type="text" placeholder="John Doe" className="mt-1" />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="phone-number">Votre Téléphone (Optionnel)</Label>
+                                        <Input id="phone-number" name="phone-number" type="tel" placeholder="0701020304" className="mt-1" />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="address">Adresse / N° de table (Optionnel)</Label>
+                                        <Textarea id="address" name="address" placeholder="Ex: Table 5 ou votre adresse complète" className="mt-1" />
+                                    </div>
+                                </div>
+
                                 <Separator />
 
                                 <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod" className="space-y-2">
@@ -331,7 +321,6 @@ export default function MenuPage() {
                                     <Label htmlFor="mobile">Mobile Money</Label>
                                   </div>
                                 </RadioGroup>
-                            </div>
                             </form>
                         </div>
                         <SheetFooter className="mt-auto pt-4 border-t">
@@ -351,3 +340,4 @@ export default function MenuPage() {
 }
 
     
+
