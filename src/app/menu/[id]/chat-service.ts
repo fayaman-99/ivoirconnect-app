@@ -1,0 +1,101 @@
+
+import { 
+    collection, 
+    query, 
+    where, 
+    getDocs, 
+    addDoc, 
+    serverTimestamp,
+    orderBy,
+    onSnapshot,
+    doc,
+    updateDoc,
+    limit
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { v4 as uuidv4 } from 'uuid';
+import type { ChatSession, ChatMessage } from './types';
+
+
+const CUSTOMER_ID_KEY = 'anonymous_customer_id';
+
+/**
+ * Gets or creates an anonymous customer ID and stores it in localStorage.
+ */
+export const getAnonymousCustomerId = (): string => {
+    let customerId = localStorage.getItem(CUSTOMER_ID_KEY);
+    if (!customerId) {
+        customerId = uuidv4();
+        localStorage.setItem(CUSTOMER_ID_KEY, customerId);
+    }
+    return customerId;
+};
+
+/**
+ * Finds an existing chat session or creates a new one.
+ * @param establishmentId The ID of the establishment.
+ * @param customerId The anonymous ID of the customer.
+ * @returns The chat session object.
+ */
+export const getChatSession = async (establishmentId: string, customerId: string): Promise<ChatSession> => {
+    const chatCollection = collection(db, "chats");
+    const q = query(
+        chatCollection, 
+        where("establishmentId", "==", establishmentId), 
+        where("customerId", "==", customerId),
+        limit(1)
+    );
+
+    const snapshot = await getDocs(q);
+
+    if (!snapshot.empty) {
+        const doc = snapshot.docs[0];
+        return { id: doc.id, ...doc.data() } as ChatSession;
+    } else {
+        const newSessionData = {
+            establishmentId,
+            customerId,
+            createdAt: serverTimestamp(),
+            lastMessage: ""
+        };
+        const docRef = await addDoc(chatCollection, newSessionData);
+        return { id: docRef.id, ...newSessionData } as ChatSession;
+    }
+};
+
+/**
+ * Sends a new message in a chat session.
+ * @param sessionId The ID of the chat session.
+ * @param senderId The ID of the message sender.
+ * @param text The content of the message.
+ */
+export const sendMessage = async (sessionId: string, senderId: string, text: string) => {
+    const messagesCollection = collection(db, "chats", sessionId, "messages");
+    await addDoc(messagesCollection, {
+        senderId,
+        text,
+        timestamp: serverTimestamp()
+    });
+    
+    // Update last message on the session
+    const sessionRef = doc(db, "chats", sessionId);
+    await updateDoc(sessionRef, {
+        lastMessage: text
+    });
+};
+
+/**
+ * Listens for new messages in real-time.
+ * @param sessionId The ID of the chat session.
+ * @param callback The function to call with the new list of messages.
+ * @returns An unsubscribe function.
+ */
+export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage[]) => void) => {
+    const messagesCollection = collection(db, "chats", sessionId, "messages");
+    const q = query(messagesCollection, orderBy("timestamp", "asc"));
+
+    return onSnapshot(q, (snapshot) => {
+        const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatMessage));
+        callback(messages);
+    });
+};

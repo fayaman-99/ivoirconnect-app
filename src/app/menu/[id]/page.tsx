@@ -12,15 +12,18 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Minus, Plus, ShoppingCart } from "lucide-react";
+import { Minus, Plus, ShoppingCart, MessageSquare, Send } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import type { Establishment, Product, Category, CartItem, Order } from "./types";
+import type { Establishment, Product, Category, CartItem, Order, ChatSession, ChatMessage } from "./types";
 import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getAnonymousCustomerId, getChatSession, onNewMessage, sendMessage } from './chat-service';
+import 'uuid';
+
 
 export default function MenuPage() {
     const [establishment, setEstablishment] = useState<Establishment | null>(null);
@@ -33,12 +36,31 @@ export default function MenuPage() {
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     
+    // Chat state
+    const [isChatOpen, setIsChatOpen] = useState(false);
+    const [chatSession, setChatSession] = useState<ChatSession | null>(null);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [newMessage, setNewMessage] = useState("");
+    const [customerId, setCustomerId] = useState<string | null>(null);
+
     const params = useParams();
     const slug = params.id as string;
 
     useEffect(() => {
+        const anonymousId = getAnonymousCustomerId();
+        setCustomerId(anonymousId);
+    }, []);
+
+    useEffect(() => {
+        if (!slug) return;
+        
+        const initChat = async (establishmentId: string) => {
+            if (!customerId) return;
+            const session = await getChatSession(establishmentId, customerId);
+            setChatSession(session);
+        };
+
         const getEstablishmentData = async () => {
-            if (!slug) return;
             setLoading(true);
             try {
                 const establishmentsRef = collection(db, "establishments");
@@ -60,20 +82,17 @@ export default function MenuPage() {
                 const productsSnapshot = await getDocs(productsQuery);
                 const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
-                
                 const establishmentRef = doc(db, "establishments", establishmentId);
                 const docSnap = await getDoc(establishmentRef);
-                let fetchedCategories: Category[] = [];
-                 if (docSnap.exists() && docSnap.data().categories) {
+                if (docSnap.exists() && docSnap.data().categories) {
                     const sortedCategories = docSnap.data().categories
-                        .sort((a: any, b: any) => a.position - b.position)
-                        .map((c: any) => c.name);
+                        .sort((a: any, b: any) => a.position - b.position);
                     setCategories(sortedCategories);
                 } else {
-                    const uniqueCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
-                    setCategories(uniqueCategories);
+                     const uniqueCategories = [...new Set(fetchedProducts.map(p => p.category))];
+                     const categoryPositions = uniqueCategories.map((name, index) => ({ name, position: index }));
+                     setCategories(categoryPositions);
                 }
-
 
                 const fetchedEstablishment: Establishment = {
                     id: establishmentId,
@@ -86,6 +105,7 @@ export default function MenuPage() {
                 
                 setEstablishment(fetchedEstablishment);
                 setProducts(fetchedProducts);
+                await initChat(establishmentId);
 
             } catch (error) {
                 console.error("Error fetching establishment data:", error);
@@ -99,7 +119,16 @@ export default function MenuPage() {
           getEstablishmentData();
         }
         
-    }, [slug]);
+    }, [slug, customerId]);
+
+    // Listen for new messages
+    useEffect(() => {
+        if (!chatSession?.id) return;
+        const unsubscribe = onNewMessage(chatSession.id, (newMessages) => {
+            setMessages(newMessages);
+        });
+        return () => unsubscribe();
+    }, [chatSession]);
 
 
     const addToCart = (product: Product) => {
@@ -135,7 +164,7 @@ export default function MenuPage() {
         const customerPhone = formData.get("phone-number") as string;
         const customerAddress = formData.get("address") as string;
         
-        const customerInfo = customerName || "Client";
+        const customerInfo = customerName || `Client ${customerId?.substring(0, 5)}`;
         
         const orderData: Partial<Order> = {
             establishmentId: establishment.id,
@@ -174,6 +203,13 @@ export default function MenuPage() {
                 variant: "destructive",
             });
         }
+    };
+    
+    const handleSendMessage = async (e: FormEvent) => {
+        e.preventDefault();
+        if (!newMessage.trim() || !chatSession || !customerId) return;
+        await sendMessage(chatSession.id, customerId, newMessage);
+        setNewMessage("");
     };
 
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -229,16 +265,16 @@ export default function MenuPage() {
                 </div>
             </header>
 
-            <main className="container mx-auto p-4 pb-24">
+            <main className="container mx-auto p-4 pb-32">
                 {categories.length > 0 ? (
                     categories.map(category => (
-                        <div key={category} className="mb-8">
-                            <h2 className="text-2xl font-bold text-primary mb-4">{category}</h2>
+                        <div key={category.name} className="mb-8">
+                            <h2 className="text-2xl font-bold text-primary mb-4">{category.name}</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {products.filter(p => p.category === category).map(product => (
+                                {products.filter(p => p.category === category.name).map(product => (
                                     <Card key={product.id} className="overflow-hidden flex flex-col">
                                         {product.imageUrl && (
-                                            <div className="relative w-full aspect-[4/3]">
+                                            <div className="relative w-full aspect-video">
                                                 <Image 
                                                     src={product.imageUrl} 
                                                     alt={product.name} 
@@ -272,6 +308,42 @@ export default function MenuPage() {
                 )}
             </main>
             
+            <div className="fixed bottom-24 right-4 z-50">
+                <Sheet open={isChatOpen} onOpenChange={setIsChatOpen}>
+                    <SheetTrigger asChild>
+                        <Button variant="default" size="icon" className="rounded-full h-14 w-14 shadow-lg">
+                           <MessageSquare className="h-7 w-7" />
+                        </Button>
+                    </SheetTrigger>
+                    <SheetContent className="flex flex-col w-full sm:max-w-lg">
+                        <SheetHeader>
+                            <SheetTitle>Discuter avec {establishment.name}</SheetTitle>
+                        </SheetHeader>
+                        <div className="flex-grow overflow-y-auto pr-6 -mr-6 space-y-4 my-4">
+                            {messages.map((msg) => (
+                                <div key={msg.id} className={`flex ${msg.senderId === customerId ? "justify-end" : "justify-start"}`}>
+                                    <div className={`p-3 rounded-lg max-w-xs ${msg.senderId === customerId ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+                                        <p>{msg.text}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <SheetFooter className="mt-auto pt-4 border-t bg-background">
+                            <form onSubmit={handleSendMessage} className="flex gap-2 w-full">
+                                <Input 
+                                    value={newMessage}
+                                    onChange={(e) => setNewMessage(e.target.value)}
+                                    placeholder="Posez votre question..."
+                                />
+                                <Button type="submit" size="icon">
+                                    <Send className="h-4 w-4" />
+                                </Button>
+                            </form>
+                        </SheetFooter>
+                    </SheetContent>
+                </Sheet>
+            </div>
+            
             {totalItems > 0 && (
                 <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                     <SheetTrigger asChild>
@@ -293,7 +365,7 @@ export default function MenuPage() {
                             <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-6 my-4">
                                 <div className="space-y-4">
                                     {cart.map(item => (
-                                        <div key={item.product.id} className="flex items-start justify-between gap-4">
+                                         <div key={item.product.id} className="flex items-start justify-between gap-4">
                                             <div className="flex-grow">
                                                 <p className="font-medium leading-tight">{item.product.name}</p>
                                                 <p className="text-sm text-muted-foreground">{item.product.price.toLocaleString('fr-FR')} FCFA</p>

@@ -1,6 +1,6 @@
 
 
-import { FieldValue } from "firebase/firestore";
+import { FieldValue, Timestamp } from "firebase/firestore";
 
 export type Product = {
     id: string;
@@ -12,7 +12,11 @@ export type Product = {
     imageUrl?: string;
 };
 
-export type Category = string;
+export type Category = {
+    name: string;
+    position: number;
+};
+
 
 export type Establishment = {
     id: string;
@@ -42,7 +46,21 @@ export type Order = {
     }[];
     total: number;
     status: "En attente" | "Livré" | "Annulé";
-    type: "Sur place" | "Livraison";
     paymentMethod: string;
     createdAt: FieldValue;
 }
+
+export type ChatSession = {
+    id: string;
+    establishmentId: string;
+    customerId: string;
+    lastMessage?: string;
+    createdAt: Timestamp;
+};
+
+export type ChatMessage = {
+    id: string;
+    text: string;
+    senderId: string; // customerId or establishment owner's UID
+    timestamp: Timestamp;
+};
