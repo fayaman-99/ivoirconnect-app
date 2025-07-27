@@ -25,7 +25,7 @@ export async function uploadFile(file: File, path: string): Promise<string> {
     return downloadURL;
   } catch (error: any) {
     console.error("Error uploading file:", error);
-    // Provide a more specific error message to the caller
-    throw new Error(`Failed to upload file. Firebase Storage error: ${error.code}`);
+    // Propagate the original Firebase Storage error message
+    throw new Error(error.message || `Failed to upload file. Firebase Storage error: ${error.code}`);
   }
 }

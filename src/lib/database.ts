@@ -1,8 +1,8 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
-import type { Category } from "@/app/dashboard/products/types";
+import type { Category, Product as ProductType } from "@/app/dashboard/products/types";
 
 // Define a more specific type for product data for clarity
 export type ProductData = {
@@ -45,9 +45,10 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
         try {
             const uploadPath = `products/${userId}/`;
             imageUrl = await uploadFile(imageFile, uploadPath);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Image upload failed:", error);
-            throw new Error("Le téléversement de l'image a échoué. Veuillez réessayer.");
+            // Re-throw the specific error from uploadFile
+            throw new Error(error.message || "Le téléversement de l'image a échoué. Veuillez réessayer.");
         }
     }
     
@@ -90,9 +91,9 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Es
          try {
             const uploadPath = `logos/${userId}/`;
             dataToSave.logoUrl = await uploadFile(logoFile, uploadPath);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Logo upload failed:", error);
-            throw new Error("Le téléversement du logo a échoué. Veuillez réessayer.");
+            throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
         }
     }
       
@@ -139,6 +140,9 @@ export async function deleteCategory(userId: string, categoryName: string) {
         // 2. Delete all products in that category
         const productsRef = collection(db, "establishments", userId, "products");
         const q = query(productsRef, where("category", "==", categoryName));
+        
+        // This get() must not be a transaction.get() because we are inside a transaction.
+        // We get the documents first, then delete them inside the transaction.
         const productsToDeleteSnapshot = await getDocs(q);
         
         productsToDeleteSnapshot.forEach((productDoc) => {
