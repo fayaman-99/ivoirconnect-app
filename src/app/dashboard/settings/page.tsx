@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +60,8 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
+             // This case might happen if signup process failed to create the doc.
+             // We create a default one to avoid errors.
              const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
@@ -98,23 +100,28 @@ export default function DashboardSettingsPage() {
   };
 
   const handleSaveChanges = async () => {
-    if (!currentUser) return;
+    if (!currentUser) {
+        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non trouvé." });
+        return;
+    }
     
     setIsSaving(true);
     
     try {
-      let logoUrl = formData.logoUrl;
+      let logoUrlToSave = formData.logoUrl;
       
       if (logoFile) {
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
+        
+        // This is the upload step that might fail
         const snapshot = await uploadBytes(storageRef, logoFile);
-        logoUrl = await getDownloadURL(snapshot.ref);
+        logoUrlToSave = await getDownloadURL(snapshot.ref);
       }
       
       const dataToSave: EstablishmentData = { 
         ...formData,
-        logoUrl: logoUrl,
+        logoUrl: logoUrlToSave,
         slug: formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
       };
 
@@ -128,22 +135,25 @@ export default function DashboardSettingsPage() {
           title: "Modifications enregistrées",
           description: "Les informations de votre établissement ont été mises à jour."
       });
+
     } catch (error: any) {
-        console.error("Error updating document:", error)
-        let description = "Impossible d'enregistrer les modifications.";
-        if (error.code === 'storage/unauthorized' || error.code === 'storage/permission-denied') {
-            description = "Erreur de permissions. Assurez-vous que les règles de sécurité de Firebase Storage sont correctes.";
-        } else if (error.code === 'storage/object-not-found') {
-            description = "L'image à téléverser n'a pas été trouvée.";
-        } else if (error.message.includes('Max retry time')) {
-            description = "Le téléversement a échoué. Vérifiez vos règles de sécurité Firebase Storage et votre connexion internet.";
+        console.error("Error updating document:", error);
+        let description = "Une erreur inconnue est survenue.";
+
+        if (error.code === 'storage/unauthorized') {
+            description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage dans votre console Firebase.";
+        } else if (error.code) {
+             description = `Erreur: ${error.code}`;
         }
+        
         toast({
             variant: "destructive",
-            title: "Erreur d'enregistrement",
+            title: "Échec de l'enregistrement",
             description: description
         });
+
     } finally {
+      // This block will ALWAYS run, whether the try succeeded or failed.
       setIsSaving(false);
     }
   };
@@ -286,3 +296,5 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
+
+    
