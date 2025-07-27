@@ -35,10 +35,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -123,8 +119,30 @@ export default function DashboardOrdersPage() {
   const formatDate = (date: any) => {
     if (!date) return 'Date inconnue';
     if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
-    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
+
+  const renderOrderItems = (items: OrderItem[]) => {
+    const displayLimit = 2;
+    const itemsToShow = items.slice(0, displayLimit);
+    const remainingCount = items.length - displayLimit;
+
+    return (
+        <div>
+            {itemsToShow.map(item => (
+                <div key={item.productId} className="text-xs">
+                    <span className="font-semibold">{item.quantity}x</span> {item.name}
+                </div>
+            ))}
+            {remainingCount > 0 && (
+                <div className="text-xs text-muted-foreground mt-1">
+                    et {remainingCount} autre{remainingCount > 1 ? 's' : ''} article{remainingCount > 1 ? 's' : ''}...
+                </div>
+            )}
+        </div>
+    );
+};
+
 
   const renderOrders = (filteredOrders: Order[]) => (
      <TableBody>
@@ -138,16 +156,17 @@ export default function DashboardOrdersPage() {
             <TableRow key={index}>
               <TableCell><Skeleton className="h-5 w-24" /></TableCell>
               <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
-              <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-20" /></TableCell>
+              <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-48" /></TableCell>
               <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
               <TableCell><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
             </TableRow>
           ))
       ) : filteredOrders.map((order) => (
-        <TableRow key={order.id}>
+        <TableRow key={order.id} className="align-top">
           <TableCell>
             <div className="font-medium">{order.customer}</div>
             <div className="text-sm text-muted-foreground md:hidden">{order.total.toLocaleString('fr-FR')} FCFA</div>
+            <div className="text-xs text-muted-foreground mt-1">{formatDate(order.createdAt)}</div>
           </TableCell>
           <TableCell className="hidden sm:table-cell">
             <DropdownMenu>
@@ -178,7 +197,7 @@ export default function DashboardOrdersPage() {
                 </DropdownMenuContent>
             </DropdownMenu>
           </TableCell>
-          <TableCell className="hidden md:table-cell">{formatDate(order.createdAt)}</TableCell>
+          <TableCell className="hidden md:table-cell">{renderOrderItems(order.items)}</TableCell>
           <TableCell className="text-right hidden md:table-cell">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
           <TableCell>
               <DropdownMenu>
@@ -202,9 +221,9 @@ export default function DashboardOrdersPage() {
   const tableHeader = (
     <TableHeader>
       <TableRow>
-        <TableHead>Client</TableHead>
+        <TableHead className="w-[200px]">Client & Date</TableHead>
         <TableHead className="hidden sm:table-cell">Status</TableHead>
-        <TableHead className="hidden md:table-cell">Date</TableHead>
+        <TableHead className="hidden md:table-cell">Détails de la commande</TableHead>
         <TableHead className="text-right hidden md:table-cell">Montant</TableHead>
         <TableHead><span className="sr-only">Actions</span></TableHead>
       </TableRow>
@@ -264,7 +283,7 @@ export default function DashboardOrdersPage() {
             <DialogHeader>
               <DialogTitle>Détails de la commande</DialogTitle>
               <DialogDescription>
-                Commande #{selectedOrder.id.substring(0, 6)}...
+                Commande #{selectedOrder.id.substring(0, 6)}... &bull; {formatDate(selectedOrder.createdAt)}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
