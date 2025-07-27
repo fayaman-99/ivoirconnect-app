@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, ChangeEvent } from "react";
+import { useState, useEffect, ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,8 @@ export default function DashboardSettingsPage() {
     }
   };
 
-  const handleSaveChanges = async () => {
+  const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (!currentUser) {
       toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non trouvé." });
       return;
@@ -166,7 +167,7 @@ export default function DashboardSettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <form onSubmit={handleSaveChanges} className="space-y-6">
       <Card>
           <CardHeader>
               <CardTitle>Logo de l'établissement</CardTitle>
@@ -233,6 +234,7 @@ export default function DashboardSettingsPage() {
                   className="w-full"
                   value={formData.name}
                   onChange={handleInputChange}
+                  required
                   />
               </div>
               <div className="grid gap-3">
@@ -257,11 +259,11 @@ export default function DashboardSettingsPage() {
               </div>
           </CardContent>
           <CardFooter className="border-t px-6 py-4">
-              <Button onClick={handleSaveChanges} disabled={isSaving}>
+              <Button type="submit" disabled={isSaving}>
                 {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
               </Button>
           </CardFooter>
       </Card>
-    </div>
+    </form>
   );
 }

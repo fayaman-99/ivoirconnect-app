@@ -1,10 +1,10 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 
 // Define a more specific type for product data for clarity
-type ProductData = {
+export type ProductData = {
     id?: string;
     name: string;
     description: string;
@@ -14,7 +14,7 @@ type ProductData = {
     imageUrl?: string;
 };
 
-type EstablishmentData = {
+export type EstablishmentData = {
     name: string;
     description: string;
     slug: string;

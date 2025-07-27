@@ -62,7 +62,7 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
+import { collection, doc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { saveProduct } from "@/lib/database";
 import type { Product } from "./types";
@@ -199,13 +199,16 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
+      // Calculate position based on local data, not a new query
+      const position = editingProduct?.position ?? products.filter(p => p.category === productForm.category).length;
+
       const productData = {
         name: productForm.name,
         description: productForm.description,
         price: parseFloat(productForm.price) || 0,
         category: productForm.category,
         imageUrl: editingProduct?.imageUrl,
-        position: editingProduct?.position ?? products.filter(p => p.category === productForm.category).length
+        position: position
       };
 
       await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);

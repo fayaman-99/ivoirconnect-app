@@ -15,6 +15,7 @@ export async function uploadFile(file: File, path: string): Promise<string> {
     throw new Error("No file provided for upload.");
   }
 
+  // Create a safe file name to avoid issues with special characters
   const safeFileName = file.name.replace(/[^a-zA-Z0-9.]/g, '_');
   const storageRef = ref(storage, `${path}${Date.now()}_${safeFileName}`);
 
@@ -22,9 +23,9 @@ export async function uploadFile(file: File, path: string): Promise<string> {
     const snapshot = await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(snapshot.ref);
     return downloadURL;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error uploading file:", error);
-    // You can customize error handling here, e.g., throw a more specific error.
-    throw new Error(`Failed to upload file. Code: ${(error as any).code}`);
+    // Provide a more specific error message to the caller
+    throw new Error(`Failed to upload file. Firebase Storage error: ${error.code}`);
   }
 }
