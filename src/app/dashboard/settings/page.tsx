@@ -110,9 +110,9 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     setSavingStep("idle");
 
-    let dataToSave: EstablishmentData = { ...formData };
-
     try {
+      let dataToSave: EstablishmentData = { ...formData };
+
       if (logoFile) {
         setSavingStep("uploading");
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
@@ -122,7 +122,9 @@ export default function DashboardSettingsPage() {
         dataToSave.logoUrl = logoUrlToSave;
       }
       
-      dataToSave.slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      if (formData.name) {
+        dataToSave.slug = formData.slug || formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      }
 
       setSavingStep("updating");
       const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -156,6 +158,7 @@ export default function DashboardSettingsPage() {
 
     } finally {
       setIsSaving(false);
+      setSavingStep("idle");
     }
   };
   
