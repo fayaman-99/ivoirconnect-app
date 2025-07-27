@@ -60,8 +60,6 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
-             // This case might happen if signup process failed to create the doc.
-             // We create a default one to avoid errors.
              const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
@@ -101,8 +99,8 @@ export default function DashboardSettingsPage() {
 
   const handleSaveChanges = async () => {
     if (!currentUser) {
-        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non trouvé." });
-        return;
+      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non trouvé." });
+      return;
     }
     
     setIsSaving(true);
@@ -113,8 +111,6 @@ export default function DashboardSettingsPage() {
       if (logoFile) {
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
-        
-        // This is the upload step that might fail
         const snapshot = await uploadBytes(storageRef, logoFile);
         logoUrlToSave = await getDownloadURL(snapshot.ref);
       }
@@ -137,23 +133,24 @@ export default function DashboardSettingsPage() {
       });
 
     } catch (error: any) {
-        console.error("Error updating document:", error);
-        let description = "Une erreur inconnue est survenue.";
+      console.error("Error updating document:", error);
+      let description = "Une erreur inconnue est survenue.";
 
-        if (error.code === 'storage/unauthorized') {
-            description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage dans votre console Firebase.";
-        } else if (error.code) {
-             description = `Erreur: ${error.code}`;
-        }
-        
-        toast({
-            variant: "destructive",
-            title: "Échec de l'enregistrement",
-            description: description
-        });
+      if (error.code === 'storage/unauthorized') {
+          description = "Erreur de permissions. Veuillez vérifier les règles de sécurité de Firebase Storage.";
+      } else if (error.code === 'storage/object-not-found') {
+          description = "L'image à téléverser n'a pas été trouvée.";
+      } else if (error.code) {
+           description = `Erreur: ${error.code}`;
+      }
+      
+      toast({
+          variant: "destructive",
+          title: "Échec de l'enregistrement",
+          description: description
+      });
 
     } finally {
-      // This block will ALWAYS run, whether the try succeeded or failed.
       setIsSaving(false);
     }
   };
@@ -296,5 +293,3 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
-
-    
