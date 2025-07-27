@@ -60,11 +60,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy, where } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { uploadFile } from "@/lib/firebaseUpload";
 
 type Product = {
     id: string;
@@ -215,10 +215,8 @@ export default function DashboardProductsPage() {
       let imageUrl = editingProduct?.imageUrl || '';
 
       if (imageFile) {
-        const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
-        const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
-        const snapshot = await uploadBytes(storageRef, imageFile);
-        imageUrl = await getDownloadURL(snapshot.ref);
+        const uploadPath = `products/${currentUser.uid}/`;
+        imageUrl = await uploadFile(imageFile, uploadPath);
       }
 
       const productData = {
@@ -249,16 +247,10 @@ export default function DashboardProductsPage() {
 
     } catch (e: any) {
         console.error("Error saving product:", e);
-        let description = "Impossible d'enregistrer le produit.";
-        if (e.code === 'storage/unauthorized') {
-            description = "Erreur de permissions. Vérifiez vos règles de sécurité Firebase Storage.";
-        } else if (e.code) {
-          description = `Une erreur est survenue: ${e.code}`
-        }
         toast({
             variant: "destructive",
             title: "Erreur de sauvegarde",
-            description: description
+            description: e.message || "Impossible d'enregistrer le produit."
         });
     } finally {
         setIsSubmitting(false);
@@ -603,5 +595,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    

@@ -17,12 +17,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
-import { auth, db, storage } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { uploadFile } from "@/lib/firebaseUpload";
 
 type EstablishmentData = {
     name: string;
@@ -110,10 +110,8 @@ export default function DashboardSettingsPage() {
       let logoUrlToSave = formData.logoUrl;
 
       if (logoFile) {
-        const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
-        const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
-        const snapshot = await uploadBytes(storageRef, logoFile);
-        logoUrlToSave = await getDownloadURL(snapshot.ref);
+        const uploadPath = `logos/${currentUser.uid}/`;
+        logoUrlToSave = await uploadFile(logoFile, uploadPath);
       }
       
       const slug = formData.slug || (formData.name ? formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
@@ -137,15 +135,10 @@ export default function DashboardSettingsPage() {
 
     } catch (error: any) {
       console.error("Error during save process:", error);
-      let description = "Une erreur inconnue est survenue.";
-      if (error.code === 'storage/unauthorized') {
-        description = `Erreur de téléversement (${error.code}). Vérifiez vos règles de sécurité Firebase Storage.`;
-      }
-      
       toast({
           variant: "destructive",
           title: "Échec de l'enregistrement",
-          description: description,
+          description: error.message || "Une erreur inconnue est survenue.",
       });
 
     } finally {
