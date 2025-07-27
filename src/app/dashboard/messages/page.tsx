@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, orderBy, doc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, orderBy } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { onNewMessage, sendMessage } from '@/app/menu/[id]/chat-service';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 export default function DashboardMessagesPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -22,6 +23,7 @@ export default function DashboardMessagesPage() {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
     const [loading, setLoading] = useState(true);
+    const { toast } = useToast();
 
     useEffect(() => {
         const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
@@ -55,7 +57,7 @@ export default function DashboardMessagesPage() {
         });
 
         return () => unsubscribeSessions();
-    }, [currentUser]);
+    }, [currentUser, toast]);
 
     useEffect(() => {
         if (!selectedSession?.id) {

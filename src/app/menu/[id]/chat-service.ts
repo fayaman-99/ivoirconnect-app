@@ -1,4 +1,6 @@
 
+"use client";
+
 import { 
     collection, 
     query, 
@@ -25,7 +27,8 @@ const CUSTOMER_ID_KEY = 'anonymous_customer_id';
  */
 export const getAnonymousCustomerId = (): string => {
     if (typeof window === 'undefined') {
-        return ''; // Return empty string or handle server-side case
+        // Return a placeholder or handle server-side case appropriately
+        return `server-id-${Math.random()}`; 
     }
     let customerId = localStorage.getItem(CUSTOMER_ID_KEY);
     if (!customerId) {
@@ -60,10 +63,9 @@ export const getChatSession = async (establishmentId: string, customerId: string
             establishmentId,
             customerId,
             createdAt: serverTimestamp(),
-            lastMessage: ""
+            lastMessage: "Nouvelle conversation"
         };
         const docRef = await addDoc(chatCollection, newSessionData);
-        // We don't have the server timestamp locally, so we'll cast it with a local one for type safety
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
     }
 };
