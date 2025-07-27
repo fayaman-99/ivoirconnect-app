@@ -64,10 +64,10 @@ export default function MenuPage() {
                 const docSnap = await getDoc(establishmentRef);
                 let fetchedCategories: Category[] = [];
                 if (docSnap.exists() && docSnap.data().categories) {
-                    // Sort categories based on their position
-                    fetchedCategories = docSnap.data().categories.sort((a: any, b: any) => a.position - b.position).map((c: any) => c.name);
+                    fetchedCategories = docSnap.data().categories
+                        .sort((a: any, b: any) => a.position - b.position)
+                        .map((c: any) => c.name);
                 } else {
-                    // Fallback for older structure
                     fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
                 }
 
@@ -134,6 +134,8 @@ export default function MenuPage() {
         const customerAddress = formData.get("address") as string || "";
         
         const customerInfo = `${customerName}${customerPhone ? ' - ' + customerPhone : ''}`;
+        
+        const type = customerAddress.toLowerCase().includes('table') ? "Sur place" : "Livraison";
 
         const orderData: Partial<Order> = {
             establishmentId: establishment.id,
@@ -145,7 +147,7 @@ export default function MenuPage() {
             })),
             total: totalPrice,
             status: "En attente",
-            type: customerAddress.toLowerCase().includes('table') ? "Sur place" : "Livraison",
+            type: type,
             paymentMethod: paymentMethod,
             createdAt: serverTimestamp(),
             customer: customerInfo,
@@ -338,6 +340,3 @@ export default function MenuPage() {
         </div>
     );
 }
-
-    
-
