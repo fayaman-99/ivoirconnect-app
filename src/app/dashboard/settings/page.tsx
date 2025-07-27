@@ -60,6 +60,7 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
+             // This case should ideally not happen if signup is correct
              const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
@@ -106,7 +107,7 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     
     try {
-      let logoUrlToSave = formData.logoUrl;
+      let logoUrlToSave = formData.logoUrl || '';
       
       if (logoFile) {
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
