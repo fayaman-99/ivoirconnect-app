@@ -1,11 +1,12 @@
 
+
 import { FieldValue } from "firebase/firestore";
 
 export type Product = {
     id: string;
     name: string;
     description: string;
-    price: string;
+    price: number;
     category: string;
     position: number;
     imageUrl?: string;

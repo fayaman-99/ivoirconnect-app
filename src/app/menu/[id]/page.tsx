@@ -18,7 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Establishment, Product, Category, CartItem, Order } from "./types";
-import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 export default function MenuPage() {
@@ -60,7 +60,18 @@ export default function MenuPage() {
                 const productsSnapshot = await getDocs(productsQuery);
                 const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
-                const fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
+                
+                const establishmentRef = doc(db, "establishments", establishmentId);
+                const docSnap = await getDoc(establishmentRef);
+                let fetchedCategories: Category[] = [];
+                if (docSnap.exists() && docSnap.data().categories) {
+                    // Sort categories based on their position
+                    fetchedCategories = docSnap.data().categories.sort((a: any, b: any) => a.position - b.position).map((c: any) => c.name);
+                } else {
+                    // Fallback for older structure
+                    fetchedCategories = [...new Set(fetchedProducts.map(p => p.category))].sort();
+                }
+
 
                 const fetchedEstablishment: Establishment = {
                     id: establishmentId,
@@ -126,7 +137,7 @@ export default function MenuPage() {
                 productId: item.product.id,
                 name: item.product.name,
                 quantity: item.quantity,
-                price: parseFloat(item.product.price)
+                price: item.product.price
             })),
             total: totalPrice,
             status: "En attente",
@@ -165,7 +176,7 @@ export default function MenuPage() {
     };
 
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-    const totalPrice = cart.reduce((sum, item) => sum + parseFloat(item.product.price) * item.quantity, 0);
+    const totalPrice = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
 
     if (loading) {
@@ -204,40 +215,46 @@ export default function MenuPage() {
             </header>
 
             <main className="container mx-auto p-4 pb-24">
-                {categories.map(category => (
-                    <div key={category} className="mb-8">
-                        <h2 className="text-2xl font-bold text-primary mb-4">{category}</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {products.filter(p => p.category === category).map(product => (
-                                <Card key={product.id} className="overflow-hidden flex flex-col">
-                                    {product.imageUrl && (
-                                        <div className="relative w-full h-48">
-                                            <Image 
-                                                src={product.imageUrl} 
-                                                alt={product.name} 
-                                                fill
-                                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                                                className="object-cover" 
-                                            />
+                {categories.length > 0 ? (
+                    categories.map(category => (
+                        <div key={category} className="mb-8">
+                            <h2 className="text-2xl font-bold text-primary mb-4">{category}</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {products.filter(p => p.category === category).map(product => (
+                                    <Card key={product.id} className="overflow-hidden flex flex-col">
+                                        {product.imageUrl && (
+                                            <div className="relative w-full h-48">
+                                                <Image 
+                                                    src={product.imageUrl} 
+                                                    alt={product.name} 
+                                                    fill
+                                                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                                    className="object-cover" 
+                                                />
+                                            </div>
+                                        )}
+                                        <div className="p-4 flex-grow flex flex-col">
+                                            <div className="flex-grow">
+                                                <h3 className="font-bold text-lg">{product.name}</h3>
+                                                <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
+                                            </div>
+                                            <div className="flex justify-between items-center mt-4">
+                                                <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
+                                                <Button onClick={() => addToCart(product)} size="sm">
+                                                    <Plus className="mr-2 h-4 w-4" /> Ajouter
+                                                </Button>
+                                            </div>
                                         </div>
-                                    )}
-                                    <div className="p-4 flex-grow flex flex-col">
-                                        <div className="flex-grow">
-                                            <h3 className="font-bold text-lg">{product.name}</h3>
-                                            <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
-                                        </div>
-                                        <div className="flex justify-between items-center mt-4">
-                                            <p className="font-semibold text-lg">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</p>
-                                            <Button onClick={() => addToCart(product)} size="sm">
-                                                <Plus className="mr-2 h-4 w-4" /> Ajouter
-                                            </Button>
-                                        </div>
-                                    </div>
-                                </Card>
-                            ))}
+                                    </Card>
+                                ))}
+                            </div>
                         </div>
+                    ))
+                ) : (
+                    <div className="text-center text-muted-foreground py-12">
+                        <p>Aucun produit n'a été ajouté pour le moment.</p>
                     </div>
-                ))}
+                )}
             </main>
             
             {totalItems > 0 && (
@@ -253,66 +270,58 @@ export default function MenuPage() {
                             </div>
                         </footer>
                     </SheetTrigger>
-                    <SheetContent className="flex flex-col">
+                    <SheetContent className="flex flex-col sm:max-w-lg w-full">
                         <SheetHeader>
                             <SheetTitle>Valider ma commande</SheetTitle>
                         </SheetHeader>
                         <div className="flex-grow overflow-y-auto pr-4 -mr-4">
-                            <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-4 my-4">
-                                {cart.map(item => (
-                                    <div key={item.product.id} className="flex items-center justify-between">
-                                        <div>
-                                            <p className="font-medium">{item.product.name}</p>
-                                            <p className="text-sm text-muted-foreground">{(parseFloat(item.product.price) * item.quantity).toLocaleString('fr-FR')} FCFA</p>
+                            <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-6 my-4">
+                                <div className="space-y-4">
+                                    {cart.map(item => (
+                                        <div key={item.product.id} className="flex items-start justify-between gap-4">
+                                            <div className="flex-grow">
+                                                <p className="font-medium leading-tight">{item.product.name}</p>
+                                                <p className="text-sm text-muted-foreground">{item.product.price.toLocaleString('fr-FR')} FCFA</p>
+                                            </div>
+                                            <div className="flex items-center gap-2 flex-shrink-0">
+                                                <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => removeFromCart(item.product.id)}><Minus className="h-4 w-4" /></Button>
+                                                <span className="w-5 text-center">{item.quantity}</span>
+                                                <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => addToCart(item.product)}><Plus className="h-4 w-4" /></Button>
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => removeFromCart(item.product.id)}><Minus className="h-4 w-4" /></Button>
-                                            <span>{item.quantity}</span>
-                                            <Button variant="outline" size="icon" className="h-8 w-8" type="button" onClick={() => addToCart(item.product)}><Plus className="h-4 w-4" /></Button>
-                                        </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             
                                 <Separator />
-                                <div className="space-y-4">
-                                <RadioGroup defaultValue="sur-place" onValueChange={setOrderType} name="orderType">
-                                  <Label>Type de commande</Label>
-                                  <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="sur-place" id="sur-place" />
-                                    <Label htmlFor="sur-place">Sur Place</Label>
-                                  </div>
-                                  <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="a-livrer" id="a-livrer" />
-                                    <Label htmlFor="a-livrer">À Livrer</Label>
+                                <div className="space-y-6">
+                                <RadioGroup defaultValue="sur-place" onValueChange={setOrderType} name="orderType" className="space-y-2">
+                                  <Label className="text-base font-semibold">Type de commande</Label>
+                                  <div className="flex flex-col sm:flex-row gap-4">
+                                      <div className="flex-1 p-4 border rounded-md has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                                        <RadioGroupItem value="sur-place" id="sur-place" className="peer sr-only"/>
+                                        <Label htmlFor="sur-place" className="flex flex-col gap-2 cursor-pointer">
+                                          <span className="font-bold">Sur Place</span>
+                                          <Input type="text" name="table-number" placeholder="Numéro de table" className="mt-2" disabled={orderType !== 'sur-place'} required={orderType === 'sur-place'}/>
+                                        </Label>
+                                      </div>
+                                       <div className="flex-1 p-4 border rounded-md has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                                        <RadioGroupItem value="a-livrer" id="a-livrer" className="peer sr-only"/>
+                                        <Label htmlFor="a-livrer" className="flex flex-col gap-2 cursor-pointer">
+                                            <span className="font-bold">À Livrer</span>
+                                             <div className="space-y-2 mt-2">
+                                                <Input type="text" name="client-name" placeholder="Votre nom" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
+                                                <Input type="tel" name="phone-number" placeholder="Téléphone" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
+                                                <Textarea name="delivery-address" placeholder="Adresse de livraison" disabled={orderType !== 'a-livrer'} required={orderType === 'a-livrer'}/>
+                                            </div>
+                                        </Label>
+                                      </div>
                                   </div>
                                 </RadioGroup>
                                 
-                                {orderType === 'sur-place' ? (
-                                     <div className="grid w-full max-w-sm items-center gap-1.5">
-                                        <Label htmlFor="table-number">Numéro de table</Label>
-                                        <Input type="text" id="table-number" name="table-number" placeholder="Ex: 5B" />
-                                    </div>
-                                ) : (
-                                    <div className="space-y-2">
-                                         <div className="grid w-full max-w-sm items-center gap-1.5">
-                                            <Label htmlFor="client-name">Nom du client</Label>
-                                            <Input type="text" id="client-name" name="client-name" placeholder="Ex: Kouassi Jean" required />
-                                        </div>
-                                        <div className="grid w-full max-w-sm items-center gap-1.5">
-                                            <Label htmlFor="phone-number">Numéro de téléphone</Label>
-                                            <Input type="tel" id="phone-number" name="phone-number" placeholder="Ex: 0707070707" required />
-                                        </div>
-                                        <div className="grid w-full max-w-sm items-center gap-1.5">
-                                            <Label htmlFor="delivery-address">Adresse de livraison</Label>
-                                            <Textarea id="delivery-address" name="delivery-address" placeholder="Ex: Cocody Angré 7ème tranche" required />
-                                        </div>
-                                    </div>
-                                )}
-
                                 <Separator />
 
-                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod">
-                                  <Label>Mode de paiement</Label>
+                                <RadioGroup defaultValue="espece" onValueChange={setPaymentMethod} name="paymentMethod" className="space-y-2">
+                                  <Label className="text-base font-semibold">Mode de paiement</Label>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="espece" id="espece" />
                                     <Label htmlFor="espece">Espèce</Label>
@@ -325,7 +334,7 @@ export default function MenuPage() {
                             </div>
                             </form>
                         </div>
-                        <SheetFooter className="mt-auto">
+                        <SheetFooter className="mt-auto pt-4 border-t">
                             <div className="w-full space-y-2">
                                 <div className="flex justify-between font-bold text-lg">
                                     <span>Total</span>
