@@ -18,11 +18,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { uploadFile } from "@/lib/firebaseUpload";
+import { saveEstablishmentSettings } from "@/lib/database";
 
 type EstablishmentData = {
     name: string;
@@ -107,27 +107,8 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
 
     try {
-      let logoUrlToSave = formData.logoUrl;
-
-      if (logoFile) {
-        const uploadPath = `logos/${currentUser.uid}/`;
-        logoUrlToSave = await uploadFile(logoFile, uploadPath);
-      }
-      
-      const slug = formData.slug || (formData.name ? formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
-      
-      const dataToSave = {
-        ...formData,
-        logoUrl: logoUrlToSave,
-        slug: slug,
-      };
-
-      const establishmentRef = doc(db, "establishments", currentUser.uid);
-      await setDoc(establishmentRef, dataToSave, { merge: true });
-      
-      setFormData(dataToSave); 
-      setLogoFile(null);
-      
+      await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
+      setLogoFile(null); // Reset file input after successful upload
       toast({
           title: "Modifications enregistrées",
           description: "Les informations de votre établissement ont été mises à jour."

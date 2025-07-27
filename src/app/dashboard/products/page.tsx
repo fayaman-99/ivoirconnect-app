@@ -64,17 +64,8 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, addDoc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { uploadFile } from "@/lib/firebaseUpload";
-
-type Product = {
-    id: string;
-    name: string;
-    price: string;
-    category: string;
-    description: string;
-    position: number;
-    imageUrl?: string;
-};
+import { saveProduct } from "@/lib/database";
+import type { Product } from "./types";
 
 // Form state type
 type ProductFormState = {
@@ -130,7 +121,7 @@ export default function DashboardProductsPage() {
           setProductForm({
             name: editingProduct.name,
             description: editingProduct.description,
-            price: editingProduct.price,
+            price: String(editingProduct.price),
             category: editingProduct.category,
           });
           setImagePreview(editingProduct.imageUrl || null);
@@ -197,50 +188,32 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté. Veuillez vous reconnecter." });
+      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
       return;
     }
     if (!productForm.category) {
-      toast({
-        variant: "destructive",
-        title: "Catégorie requise",
-        description: "Veuillez sélectionner une catégorie pour le produit."
-      });
+      toast({ variant: "destructive", title: "Catégorie requise", description: "Veuillez sélectionner une catégorie." });
       return;
     }
 
     setIsSubmitting(true);
     
     try {
-      let imageUrl = editingProduct?.imageUrl || '';
-
-      if (imageFile) {
-        const uploadPath = `products/${currentUser.uid}/`;
-        imageUrl = await uploadFile(imageFile, uploadPath);
-      }
-
       const productData = {
         name: productForm.name,
         description: productForm.description,
         price: parseFloat(productForm.price) || 0,
         category: productForm.category,
-        imageUrl,
+        imageUrl: editingProduct?.imageUrl,
+        position: editingProduct?.position ?? products.filter(p => p.category === productForm.category).length
       };
 
-      if (editingProduct) {
-        const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-        await updateDoc(productRef, productData);
-        toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
-      } else {
-        const productsCollection = collection(db, "establishments", currentUser.uid, "products");
-        const newPosition = products.filter(p => p.category === productForm.category).length;
-
-        await addDoc(productsCollection, {
-          ...productData,
-          position: newPosition,
-        });
-        toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
-      }
+      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
+      
+      toast({ 
+        title: editingProduct ? "Produit modifié" : "Produit ajouté", 
+        description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
+      });
       
       await fetchProducts(currentUser.uid);
       resetProductDialog();
@@ -517,7 +490,7 @@ export default function DashboardProductsPage() {
                             </div>
                           </TableCell>
                           <TableCell className="font-medium">{product.name}</TableCell>
-                          <TableCell className="text-right">{parseInt(product.price).toLocaleString('fr-FR')} FCFA</TableCell>
+                          <TableCell className="text-right">{product.price.toLocaleString('fr-FR')} FCFA</TableCell>
                            <TableCell>
                              <div className="flex items-center gap-1">
                                 <Button
