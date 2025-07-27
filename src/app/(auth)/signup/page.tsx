@@ -43,6 +43,7 @@ export default function SignupPage() {
         description: "",
         openingHours: "",
         logoUrl: "",
+        categories: [], // Initialize categories array
       });
 
       // Redirect to dashboard

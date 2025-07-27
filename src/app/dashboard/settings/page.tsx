@@ -23,6 +23,8 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { saveEstablishmentSettings } from "@/lib/database";
+import type { Category } from "../products/types";
+
 
 type EstablishmentData = {
     name: string;
@@ -30,6 +32,7 @@ type EstablishmentData = {
     slug: string;
     openingHours: string;
     logoUrl: string;
+    categories: Category[];
 };
 
 const initialFormData: EstablishmentData = {
@@ -38,6 +41,7 @@ const initialFormData: EstablishmentData = {
     slug: '',
     openingHours: '',
     logoUrl: '',
+    categories: [],
 };
 
 export default function DashboardSettingsPage() {
@@ -58,10 +62,13 @@ export default function DashboardSettingsPage() {
         const unsubscribeSnapshot = onSnapshot(establishmentRef, (docSnap) => {
           if (docSnap.exists()) {
             const data = docSnap.data() as EstablishmentData;
-            setFormData(data);
+            setFormData({
+                categories: [], // default empty array
+                ...data,
+            });
             setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
+             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: '', categories: []};
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -106,7 +113,6 @@ export default function DashboardSettingsPage() {
     }
     
     setIsSaving(true);
-
     try {
       await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
       setLogoFile(null); // Reset file input after successful upload
@@ -114,7 +120,6 @@ export default function DashboardSettingsPage() {
           title: "Modifications enregistrées",
           description: "Les informations de votre établissement ont été mises à jour."
       });
-
     } catch (error: any) {
       console.error("Error during save process:", error);
       toast({
@@ -122,7 +127,6 @@ export default function DashboardSettingsPage() {
           title: "Échec de l'enregistrement",
           description: error.message || "Une erreur inconnue est survenue.",
       });
-
     } finally {
       setIsSaving(false);
     }

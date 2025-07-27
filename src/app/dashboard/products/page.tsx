@@ -4,7 +4,6 @@
 import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -62,10 +61,10 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy } from "firebase/firestore";
+import { collection, doc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy, getDoc, runTransaction } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { saveProduct } from "@/lib/database";
-import type { Product } from "./types";
+import { saveProduct, deleteCategory as dbDeleteCategory } from "@/lib/database";
+import type { Product, Category } from "./types";
 
 // Form state type
 type ProductFormState = {
@@ -84,7 +83,7 @@ const initialFormState: ProductFormState = {
 
 export default function DashboardProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [localCategories, setLocalCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
@@ -96,20 +95,19 @@ export default function DashboardProductsPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const categories = useMemo(() => {
-    const allCategories = products.map(p => p.category);
-    const combined = [...new Set([...allCategories, ...localCategories])];
-    return combined.filter(c => c).sort();
-  }, [products, localCategories]);
+  const sortedCategories = useMemo(() => {
+    return [...categories].sort((a, b) => a.position - b.position);
+  }, [categories]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setCurrentUser(user);
-        await fetchProducts(user.uid);
+        await fetchAllData(user.uid);
       } else {
         setCurrentUser(null);
         setProducts([]);
+        setCategories([]);
       }
     });
     return () => unsubscribe();
@@ -128,14 +126,14 @@ export default function DashboardProductsPage() {
         } else {
           setProductForm({
             ...initialFormState,
-            category: categories.length > 0 ? categories[0] : ''
+            category: sortedCategories.length > 0 ? sortedCategories[0].name : ''
           });
           setImagePreview(null);
         }
     } else {
       resetProductDialog();
     }
-  }, [editingProduct, isProductDialogOpen, categories]);
+  }, [editingProduct, isProductDialogOpen, sortedCategories]);
   
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -154,6 +152,11 @@ export default function DashboardProductsPage() {
     setProductForm(prev => ({ ...prev, category: value }));
   };
 
+  const fetchAllData = async (userId: string) => {
+    await fetchProducts(userId);
+    await fetchCategories(userId);
+  }
+
   const fetchProducts = async (userId: string) => {
     try {
       const productsCollection = collection(db, "establishments", userId, "products");
@@ -170,16 +173,48 @@ export default function DashboardProductsPage() {
         })
     }
   };
+
+  const fetchCategories = async (userId: string) => {
+    try {
+        const establishmentRef = doc(db, "establishments", userId);
+        const docSnap = await getDoc(establishmentRef);
+        if (docSnap.exists() && docSnap.data().categories) {
+            setCategories(docSnap.data().categories);
+        } else {
+            setCategories([]);
+        }
+    } catch(e) {
+        console.error("Error fetching categories", e);
+        toast({
+            variant: "destructive",
+            title: "Erreur",
+            description: "Impossible de charger les catégories."
+        })
+    }
+  }
   
   const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (newCategory && !categories.includes(newCategory)) {
-        setLocalCategories(prev => [...prev, newCategory]);
-        toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible dans la liste.` });
-        setNewCategory("");
-        setIsAddCategoryOpen(false);
-        setProductForm(prev => ({ ...initialFormState, category: newCategory }));
-        setIsProductDialogOpen(true);
+    if (!currentUser) return;
+    if (newCategory && !categories.find(c => c.name === newCategory)) {
+        const newCat: Category = { name: newCategory, position: categories.length };
+        const updatedCategories = [...categories, newCat];
+        
+        try {
+            const establishmentRef = doc(db, "establishments", currentUser.uid);
+            await updateDoc(establishmentRef, { categories: updatedCategories });
+            setCategories(updatedCategories);
+            toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible.` });
+            
+            setNewCategory("");
+            setIsAddCategoryOpen(false);
+            
+            // Auto-select the new category in the product dialog if it opens right after
+            setProductForm(prev => ({ ...prev, category: newCategory }));
+        } catch (error) {
+            console.error("Error adding category:", error);
+            toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
+        }
     } else {
         setIsAddCategoryOpen(false);
     }
@@ -199,7 +234,6 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      // Calculate position based on local data, not a new query
       const position = editingProduct?.position ?? products.filter(p => p.category === productForm.category).length;
 
       const productData = {
@@ -252,6 +286,19 @@ export default function DashboardProductsPage() {
             title: "Erreur de suppression",
             description: "Impossible de supprimer le produit."
         });
+    }
+  };
+
+  const handleDeleteCategory = async (categoryName: string) => {
+    if (!currentUser) return;
+
+    try {
+      await dbDeleteCategory(currentUser.uid, categoryName);
+      toast({ title: "Catégorie supprimée", description: "La catégorie et ses produits ont été supprimés." });
+      await fetchAllData(currentUser.uid);
+    } catch (error: any) {
+        console.error("Error deleting category:", error);
+        toast({ variant: "destructive", title: "Erreur", description: error.message || "Impossible de supprimer la catégorie." });
     }
   };
   
@@ -307,6 +354,37 @@ export default function DashboardProductsPage() {
     }
   };
 
+  const handleMoveCategory = async (categoryToMove: Category, direction: 'up' | 'down') => {
+    if (!currentUser) return;
+
+    const currentIndex = sortedCategories.findIndex(c => c.name === categoryToMove.name);
+    if (currentIndex === -1) return;
+
+    let otherCategory: Category | undefined;
+    if (direction === 'up' && currentIndex > 0) {
+        otherCategory = sortedCategories[currentIndex - 1];
+    } else if (direction === 'down' && currentIndex < sortedCategories.length - 1) {
+        otherCategory = sortedCategories[currentIndex + 1];
+    }
+
+    if (otherCategory) {
+        const newCategories = [...sortedCategories];
+        const categoryToMoveUpdated = { ...categoryToMove, position: otherCategory.position };
+        const otherCategoryUpdated = { ...otherCategory, position: categoryToMove.position };
+        
+        newCategories[currentIndex] = otherCategoryUpdated;
+        newCategories[currentIndex + (direction === 'up' ? -1 : 1)] = categoryToMoveUpdated;
+        
+        try {
+            const establishmentRef = doc(db, "establishments", currentUser.uid);
+            await updateDoc(establishmentRef, { categories: newCategories });
+            setCategories(newCategories);
+        } catch (error) {
+            console.error("Error moving category:", error);
+            toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
+        }
+    }
+  };
 
   if (!currentUser) {
     return (
@@ -429,8 +507,8 @@ export default function DashboardProductsPage() {
                                         <SelectValue placeholder="Sélectionner une catégorie" />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        {categories.map(category => (
-                                          <SelectItem key={category} value={category}>{category}</SelectItem>
+                                        {sortedCategories.map(category => (
+                                          <SelectItem key={category.name} value={category.name}>{category.name}</SelectItem>
                                         ))}
                                       </SelectContent>
                                     </Select>
@@ -450,16 +528,45 @@ export default function DashboardProductsPage() {
         </div>
       </CardHeader>
       <CardContent>
-        {categories.length > 0 ? (
+        {sortedCategories.length > 0 ? (
           <div className="space-y-8">
-            {categories.map((category) => {
+            {sortedCategories.map((category, catIndex) => {
               const productsInCategory = products
-                .filter((product) => product.category === category)
+                .filter((product) => product.category === category.name)
                 .sort((a,b) => a.position - b.position);
 
               return (
-              <div key={category}>
-                <h3 className="text-lg font-semibold mb-4">{category}</h3>
+              <div key={category.name}>
+                <div className="flex items-center gap-4 mb-4">
+                    <h3 className="text-lg font-semibold">{category.name}</h3>
+                    <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategory(category, 'up')} disabled={catIndex === 0} className="h-7 w-7">
+                            <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategory(category, 'down')} disabled={catIndex === sortedCategories.length - 1} className="h-7 w-7">
+                            <ArrowDown className="h-4 w-4" />
+                        </Button>
+                    </div>
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                           <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive">
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Supprimer la catégorie "{category.name}" ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Cette action est irréversible. Tous les produits de cette catégorie seront également supprimés.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteCategory(category.name)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>

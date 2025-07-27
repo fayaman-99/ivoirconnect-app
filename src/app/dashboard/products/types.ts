@@ -8,3 +8,8 @@ export type Product = {
     position: number;
     imageUrl?: string;
 };
+
+export type Category = {
+    name: string;
+    position: number;
+};

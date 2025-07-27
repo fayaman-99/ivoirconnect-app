@@ -1,7 +1,8 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
+import type { Category } from "@/app/dashboard/products/types";
 
 // Define a more specific type for product data for clarity
 export type ProductData = {
@@ -20,6 +21,7 @@ export type EstablishmentData = {
     slug: string;
     openingHours: string;
     logoUrl: string;
+    categories: Category[];
 };
 
 
@@ -31,32 +33,42 @@ export type EstablishmentData = {
  * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
  */
-export async function saveProduct(userId: string, productData: ProductData, imageFile: File | null, productId?: string) {
+export async function saveProduct(userId: string, productData: Omit<ProductData, 'id'>, imageFile: File | null, productId?: string) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
-
+    
     let imageUrl = productData.imageUrl || '';
 
     // If a new image file is provided, upload it first.
     if (imageFile) {
-        const uploadPath = `products/${userId}/`;
-        imageUrl = await uploadFile(imageFile, uploadPath);
+        try {
+            const uploadPath = `products/${userId}/`;
+            imageUrl = await uploadFile(imageFile, uploadPath);
+        } catch (error) {
+            console.error("Image upload failed:", error);
+            throw new Error("Le téléversement de l'image a échoué. Veuillez réessayer.");
+        }
     }
     
-    const dataToSave = {
+    const dataToSave: Omit<ProductData, 'id'> = {
         ...productData,
         imageUrl: imageUrl, // Use the new or existing image URL
     };
 
-    if (productId) {
-        // Update an existing product
-        const productRef = doc(db, "establishments", userId, "products", productId);
-        await updateDoc(productRef, dataToSave);
-    } else {
-        // Add a new product
-        const productsCollection = collection(db, "establishments", userId, "products");
-        await addDoc(productsCollection, dataToSave);
+    try {
+        if (productId) {
+            // Update an existing product
+            const productRef = doc(db, "establishments", userId, "products", productId);
+            await updateDoc(productRef, dataToSave);
+        } else {
+            // Add a new product
+            const productsCollection = collection(db, "establishments", userId, "products");
+            await addDoc(productsCollection, dataToSave);
+        }
+    } catch (error) {
+        console.error("Firestore save failed:", error);
+        throw new Error("L'enregistrement des informations du produit a échoué.");
     }
 }
 
@@ -72,22 +84,65 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Es
         throw new Error("User ID is required to save settings.");
     }
     
-    let logoUrlToSave = settingsData.logoUrl;
-
+    const dataToSave = { ...settingsData };
+    
     if (logoFile) {
-        const uploadPath = `logos/${userId}/`;
-        logoUrlToSave = await uploadFile(logoFile, uploadPath);
+         try {
+            const uploadPath = `logos/${userId}/`;
+            dataToSave.logoUrl = await uploadFile(logoFile, uploadPath);
+        } catch (error) {
+            console.error("Logo upload failed:", error);
+            throw new Error("Le téléversement du logo a échoué. Veuillez réessayer.");
+        }
     }
       
     // Ensure slug is generated if not present
-    const slug = settingsData.slug || (settingsData.name ? settingsData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
+    const slug = dataToSave.slug || (dataToSave.name ? dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
+    dataToSave.slug = slug;
       
-    const dataToSave = {
-        ...settingsData,
-        logoUrl: logoUrlToSave,
-        slug: slug,
-    };
+    try {
+        const establishmentRef = doc(db, "establishments", userId);
+        await setDoc(establishmentRef, dataToSave, { merge: true });
+    } catch (error) {
+         console.error("Firestore settings save failed:", error);
+        throw new Error("L'enregistrement des paramètres a échoué.");
+    }
+}
 
-    const establishmentRef = doc(db, "establishments", userId);
-    await setDoc(establishmentRef, dataToSave, { merge: true });
+
+/**
+ * Deletes a category and all products within it.
+ * @param userId The ID of the user (establishment owner).
+ * @param categoryName The name of the category to delete.
+ */
+export async function deleteCategory(userId: string, categoryName: string) {
+    if (!userId || !categoryName) {
+        throw new Error("User ID and category name are required.");
+    }
+
+    await runTransaction(db, async (transaction) => {
+        const establishmentRef = doc(db, "establishments", userId);
+        const establishmentDoc = await transaction.get(establishmentRef);
+
+        if (!establishmentDoc.exists()) {
+            throw new Error("Establishment not found.");
+        }
+
+        // 1. Remove the category from the establishment's category array
+        const currentCategories: Category[] = establishmentDoc.data().categories || [];
+        const newCategories = currentCategories
+            .filter(c => c.name !== categoryName)
+            .map((c, index) => ({ ...c, position: index })); // Re-index positions
+
+        transaction.update(establishmentRef, { categories: newCategories });
+
+        // 2. Delete all products in that category
+        const productsRef = collection(db, "establishments", userId, "products");
+        const q = query(productsRef, where("category", "==", categoryName));
+        const productsToDeleteSnapshot = await getDocs(q);
+        
+        productsToDeleteSnapshot.forEach((productDoc) => {
+            transaction.delete(productDoc.ref);
+        });
+    });
 }
