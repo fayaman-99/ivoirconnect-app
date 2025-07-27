@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, Upload } from "lucide-react";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +60,7 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
+             // This case should be less likely now with the signup fix, but good as a fallback
              const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: ''};
              setFormData(defaultData);
           }
@@ -136,7 +137,7 @@ export default function DashboardSettingsPage() {
         } else if (error.code === 'storage/object-not-found') {
             description = "L'image à téléverser n'a pas été trouvée.";
         } else if (error.message.includes('Max retry time')) {
-            description = "Le téléversement a échoué après plusieurs tentatives. Vérifiez vos règles de sécurité Firebase Storage et votre connexion internet.";
+            description = "Le téléversement a échoué. Vérifiez vos règles de sécurité Firebase Storage et votre connexion internet.";
         }
         toast({
             variant: "destructive",

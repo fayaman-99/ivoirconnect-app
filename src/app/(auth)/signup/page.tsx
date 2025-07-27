@@ -34,11 +34,14 @@ export default function SignupPage() {
       // Create a slug from the establishment name
       const slug = establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-      // Store establishment info in Firestore
+      // Store establishment info in Firestore with all fields initialized
       await setDoc(doc(db, "establishments", user.uid), {
         name: establishmentName,
         owner: user.uid,
         slug: slug,
+        description: "",
+        openingHours: "",
+        logoUrl: "",
       });
 
       // Redirect to dashboard
