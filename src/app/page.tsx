@@ -1,9 +1,75 @@
 
+"use client";
+
 import Link from "next/link";
+import { useFormState, useFormStatus } from 'react-dom';
+import { useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ArrowRight, ShoppingBasket, Settings, ClipboardList } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
+import { createRegistrationRequest, type State } from './actions';
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" className="w-full" disabled={pending}>
+      {pending ? 'Envoi en cours...' : 'Envoyer ma demande'}
+    </Button>
+  );
+}
+
+function RegistrationForm() {
+  const initialState: State = { message: null, errors: {}, success: false };
+  const [state, dispatch] = useFormState(createRegistrationRequest, initialState);
+  const formRef = useRef<HTMLFormElement>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (state.message) {
+      if (state.success) {
+        toast({
+          title: "Succès !",
+          description: state.message,
+        });
+        formRef.current?.reset();
+      } else {
+        toast({
+          title: "Erreur",
+          description: state.message,
+          variant: "destructive",
+        });
+      }
+    }
+  }, [state, toast]);
+  
+  return (
+     <form ref={formRef} action={dispatch} className="space-y-4">
+      <div className="grid gap-2">
+        <Label htmlFor="name">Nom complet</Label>
+        <Input id="name" name="name" placeholder="John Doe" required />
+        {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="phone">Numéro de téléphone</Label>
+        <Input id="phone" name="phone" type="tel" placeholder="0701020304" required />
+         {state.errors?.phone && <p className="text-sm font-medium text-destructive">{state.errors.phone[0]}</p>}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="businessType">Type de commerce</Label>
+        <Input id="businessType" name="businessType" placeholder="Ex: Restaurant, Maquis, Boutique..." required />
+        {state.errors?.businessType && <p className="text-sm font-medium text-destructive">{state.errors.businessType[0]}</p>}
+      </div>
+      <SubmitButton />
+    </form>
+  )
+}
+
 
 export default function Home() {
   return (
@@ -17,6 +83,11 @@ export default function Home() {
           <Button variant="ghost" asChild>
             <Link href="/login" prefetch={false}>
               Connexion
+            </Link>
+          </Button>
+           <Button asChild>
+            <Link href="/signup" prefetch={false}>
+             Créer un compte <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
         </nav>
@@ -33,6 +104,13 @@ export default function Home() {
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
                     La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez des commandes en quelques clics.
                   </p>
+                </div>
+                <div className="flex flex-col gap-2 min-[400px]:flex-row">
+                   <Button asChild size="lg">
+                    <Link href="/signup">
+                      Démarrer gratuitement
+                    </Link>
+                  </Button>
                 </div>
               </div>
               <img
@@ -88,6 +166,31 @@ export default function Home() {
             </div>
           </div>
         </section>
+        
+        <section id="contact" className="w-full py-12 md:py-24 lg:py-32 bg-muted/40">
+            <div className="container grid items-center justify-center gap-4 px-4 text-center md:px-6">
+                <div className="space-y-3">
+                <h2 className="text-3xl font-bold tracking-tighter md:text-4xl/tight text-primary">
+                    Prêt à lancer votre commerce en ligne ?
+                </h2>
+                <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                    Laissez-nous vos informations et nous vous contacterons pour mettre en place votre compte.
+                </p>
+                </div>
+                <div className="mx-auto w-full max-w-sm">
+                   <Card>
+                        <CardHeader>
+                           <CardTitle className="text-2xl">Demande d'inscription</CardTitle>
+                           <CardDescription>Remplissez ce formulaire pour être contacté par notre équipe.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <RegistrationForm />
+                        </CardContent>
+                   </Card>
+                </div>
+            </div>
+        </section>
+
       </main>
       <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t bg-card">
         <p className="text-xs text-muted-foreground">&copy; 2024 IvoirConnecT. Tous droits réservés.</p>
