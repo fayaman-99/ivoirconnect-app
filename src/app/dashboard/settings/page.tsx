@@ -109,7 +109,6 @@ export default function DashboardSettingsPage() {
     try {
       let logoUrlToSave = formData.logoUrl;
 
-      // 1. Upload image if a new one is selected
       if (logoFile) {
         const safeFileName = logoFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `logos/${currentUser.uid}/${Date.now()}_${safeFileName}`);
@@ -117,15 +116,14 @@ export default function DashboardSettingsPage() {
         logoUrlToSave = await getDownloadURL(snapshot.ref);
       }
       
-      // 2. Prepare data to save in Firestore
       const slug = formData.slug || (formData.name ? formData.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
+      
       const dataToSave = {
         ...formData,
         logoUrl: logoUrlToSave,
         slug: slug,
       };
 
-      // 3. Save data to Firestore
       const establishmentRef = doc(db, "establishments", currentUser.uid);
       await setDoc(establishmentRef, dataToSave, { merge: true });
       
@@ -140,7 +138,7 @@ export default function DashboardSettingsPage() {
     } catch (error: any) {
       console.error("Error during save process:", error);
       let description = "Une erreur inconnue est survenue.";
-      if (error.code) {
+      if (error.code === 'storage/unauthorized') {
         description = `Erreur de téléversement (${error.code}). Vérifiez vos règles de sécurité Firebase Storage.`;
       }
       
@@ -293,4 +291,3 @@ export default function DashboardSettingsPage() {
     </div>
   );
 }
-    

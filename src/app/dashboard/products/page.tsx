@@ -214,7 +214,6 @@ export default function DashboardProductsPage() {
     try {
       let imageUrl = editingProduct?.imageUrl || '';
 
-      // 1. Upload image if a new one is selected
       if (imageFile) {
         const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
         const storageRef = ref(storage, `products/${currentUser.uid}/${Date.now()}_${safeFileName}`);
@@ -222,14 +221,14 @@ export default function DashboardProductsPage() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
-      // 2. Prepare product data
       const productData = {
-        ...productForm,
+        name: productForm.name,
+        description: productForm.description,
         price: parseFloat(productForm.price) || 0,
+        category: productForm.category,
         imageUrl,
       };
 
-      // 3. Save to Firestore
       if (editingProduct) {
         const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
         await updateDoc(productRef, productData);
@@ -324,12 +323,11 @@ export default function DashboardProductsPage() {
             const productRef = doc(db, "establishments", currentUser.uid, "products", productToMove.id);
             const otherProductRef = doc(db, "establishments", currentUser.uid, "products", otherProduct.id);
 
-            // Swap positions
             batch.update(productRef, { position: otherProduct.position });
             batch.update(otherProductRef, { position: productToMove.position });
 
             await batch.commit();
-            await fetchProducts(currentUser.uid); // Re-fetch to reflect changes
+            await fetchProducts(currentUser.uid); 
         } catch (error) {
             console.error("Error moving product:", error);
             toast({
