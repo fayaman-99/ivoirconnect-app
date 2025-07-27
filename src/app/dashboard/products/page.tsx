@@ -197,7 +197,7 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
+      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté. Veuillez vous reconnecter." });
       return;
     }
     if (!productForm.category) {
@@ -221,26 +221,24 @@ export default function DashboardProductsPage() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
+      const productData = {
+        name: productForm.name,
+        description: productForm.description,
+        price: parseFloat(productForm.price) || 0,
+        category: productForm.category,
+        imageUrl,
+      };
+
       if (editingProduct) {
         const productRef = doc(db, "establishments", currentUser.uid, "products", editingProduct.id);
-        await updateDoc(productRef, {
-            name: productForm.name,
-            description: productForm.description,
-            price: parseFloat(productForm.price) || 0,
-            category: productForm.category,
-            imageUrl,
-        });
+        await updateDoc(productRef, productData);
         toast({ title: "Produit modifié", description: "Le produit a été mis à jour avec succès." });
       } else {
         const productsCollection = collection(db, "establishments", currentUser.uid, "products");
         const newPosition = products.filter(p => p.category === productForm.category).length;
 
         await addDoc(productsCollection, {
-          name: productForm.name,
-          description: productForm.description,
-          price: parseFloat(productForm.price) || 0,
-          category: productForm.category,
-          imageUrl,
+          ...productData,
           position: newPosition,
         });
         toast({ title: "Produit ajouté", description: "Le nouveau produit a été ajouté avec succès." });
@@ -254,6 +252,8 @@ export default function DashboardProductsPage() {
         let description = "Impossible d'enregistrer le produit.";
         if (e.code === 'storage/unauthorized') {
             description = "Erreur de permissions. Vérifiez vos règles de sécurité Firebase Storage.";
+        } else if (e.code) {
+          description = `Une erreur est survenue: ${e.code}`
         }
         toast({
             variant: "destructive",
@@ -603,3 +603,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
