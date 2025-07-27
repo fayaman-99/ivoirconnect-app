@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, orderBy, doc, collectionGroup } from "firebase/firestore";
+import { collection, query, where, onSnapshot, orderBy, doc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -155,4 +155,3 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
-
