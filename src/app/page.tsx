@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, ShoppingBasket, Settings, ClipboardList } from "lucide-react";
+import { ArrowRight, ShoppingBasket, Settings, ClipboardList, Sparkles } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
 import { useToast } from "@/hooks/use-toast";
@@ -142,13 +142,13 @@ export default function Home() {
                   <p className="text-muted-foreground">Configurez facilement vos articles, plats ou produits avec des catégories, descriptions, prix et images.</p>
                 </CardContent>
               </Card>
-              <Card className="h-full">
+               <Card className="h-full">
                 <CardHeader>
-                  <Settings className="h-8 w-8 text-accent" />
-                  <CardTitle>Personnalisation Facile</CardTitle>
+                  <Sparkles className="h-8 w-8 text-accent" />
+                  <CardTitle>Descriptions par IA</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-muted-foreground">Personnalisez votre page avec votre logo, description et horaires d'ouverture pour refléter votre marque.</p>
+                  <p className="text-muted-foreground">Gagnez du temps et captivez vos clients avec des descriptions de produits générées par intelligence artificielle.</p>
                 </CardContent>
               </Card>
               <Card className="h-full">

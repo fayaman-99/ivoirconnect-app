@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -66,6 +66,7 @@ import { useToast } from "@/hooks/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct } from "@/lib/database";
 import type { Product, Category } from "./types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { generateProductDescription } from "@/ai/flows/generate-product-description";
 
 type ProductFormState = {
   name: string;
@@ -92,6 +93,7 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
@@ -269,6 +271,32 @@ export default function DashboardProductsPage() {
         });
     } finally {
         setIsSubmitting(false);
+    }
+  };
+  
+  const handleGenerateDescription = async () => {
+    if (!productForm.name || !productForm.category) {
+      toast({
+        variant: "destructive",
+        title: "Informations manquantes",
+        description: "Veuillez renseigner le nom et la catégorie du produit pour générer une description.",
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const result = await generateProductDescription({ name: productForm.name, category: productForm.category });
+      setProductForm(prev => ({ ...prev, description: result.description }));
+    } catch (error) {
+      console.error("Error generating description:", error);
+      toast({
+        variant: "destructive",
+        title: "Erreur de l'IA",
+        description: "Impossible de générer la description. Veuillez réessayer.",
+      });
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -509,7 +537,20 @@ export default function DashboardProductsPage() {
                                 <Input id="name" name="name" placeholder="Nom du produit" value={productForm.name} onChange={handleFormInputChange} required />
                             </div>
                              <div className="grid gap-2">
-                                <Label htmlFor="description">Description</Label>
+                                <div className="flex items-center justify-between">
+                                  <Label htmlFor="description">Description</Label>
+                                  <Button 
+                                    type="button" 
+                                    variant="outline" 
+                                    size="sm" 
+                                    onClick={handleGenerateDescription} 
+                                    disabled={isGenerating} 
+                                    className="gap-1.5"
+                                  >
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    {isGenerating ? "Génération..." : "Générer avec l'IA"}
+                                  </Button>
+                                </div>
                                 <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" value={productForm.description} onChange={handleFormInputChange}/>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
