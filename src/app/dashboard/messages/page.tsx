@@ -72,6 +72,7 @@ export default function DashboardMessagesPage() {
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
+            // This specific error code often means a composite index is required.
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
                 const errorMessage = `La base de données nécessite un index. Si vous venez de le créer, veuillez patienter quelques minutes. Sinon, veuillez suivre le lien dans la console du navigateur (F12) pour créer l'index manquant, puis actualisez la page.`;
                 setError(errorMessage);
@@ -79,7 +80,7 @@ export default function DashboardMessagesPage() {
                     title: "Action requise (ou un peu de patience)",
                     description: "La base de données nécessite un index. Si vous venez de le créer, attendez quelques minutes. Sinon, consultez la console du navigateur (F12) pour obtenir le lien de création.",
                     variant: "destructive",
-                    duration: 20000
+                    duration: 20000 // Keep the toast longer
                 });
             } else {
                  setError(description);
@@ -258,3 +259,5 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
+
+    
