@@ -57,14 +57,18 @@ export default function DashboardMessagesPage() {
         
         const q = query(
             chatsRef,
-            where("establishmentId", "==", currentUser.uid),
-            where("isArchived", "==", false),
-            orderBy("createdAt", "desc")
+            where("establishmentId", "==", currentUser.uid)
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
             const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
-            setChatSessions(allSessions);
+            
+            // Filter and sort client-side to avoid complex index requirements
+            const filteredAndSortedSessions = allSessions
+                .filter(session => !session.isArchived)
+                .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+            setChatSessions(filteredAndSortedSessions);
             setLoading(false);
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
