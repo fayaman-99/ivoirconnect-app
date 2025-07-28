@@ -61,14 +61,13 @@ export default function DashboardMessagesPage() {
         const q = query(
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
-            where("isDeleted", "!=", true),
-            where("createdAt", ">=", twentyFourHoursAgoTimestamp)
-            // Removed orderBy to prevent index errors while it's being created.
-            // We will sort manually after fetching.
+            where("isDeleted", "!=", true)
+            // We will filter by date manually after fetching to avoid index issues.
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
+                .filter(session => session.createdAt && session.createdAt.toMillis() >= twentyFourHoursAgoTimestamp.toMillis()) // Manual date filter
                 .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)); // Manual sort
             setChatSessions(sessions);
             setLoading(false);
@@ -266,7 +265,5 @@ export default function DashboardMessagesPage() {
             </Card>
         </div>
     );
-}
-
 
     
