@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, onSnapshot, doc, updateDoc, orderBy } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import * as XLSX from 'xlsx';
 import {
   Card,
   CardContent,
@@ -42,7 +43,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart } from "lucide-react";
+import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart, FileDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { OrderStatusSelector, statusConfig } from "./OrderStatusSelector";
@@ -124,6 +125,26 @@ export default function DashboardOrdersPage() {
         </div>
     );
 };
+
+  const handleExport = () => {
+    const dataToExport = orders.map(order => ({
+        "ID Commande": order.id,
+        "Date": formatDate(order.createdAt),
+        "Client": order.customer,
+        "Téléphone": order.phone || "N/A",
+        "Adresse / Table": order.address || "N/A",
+        "Statut": order.status,
+        "Articles": order.items.map(item => `${item.quantity}x ${item.name}`).join(', '),
+        "Total (FCFA)": order.total,
+        "Méthode Paiement": order.paymentMethod,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Commandes");
+
+    XLSX.writeFile(workbook, `commandes_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
 
 
   const renderOrders = (filteredOrders: Order[]) => (
@@ -211,6 +232,14 @@ export default function DashboardOrdersPage() {
             <TabsTrigger value="delivered">Livré</TabsTrigger>
             <TabsTrigger value="cancelled" className="hidden sm:flex">Annulé</TabsTrigger>
           </TabsList>
+           <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="outline" className="h-8 gap-1" onClick={handleExport} disabled={orders.length === 0}>
+                <FileDown className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                Exporter
+                </span>
+            </Button>
+          </div>
         </div>
         <Card>
           <CardHeader>
