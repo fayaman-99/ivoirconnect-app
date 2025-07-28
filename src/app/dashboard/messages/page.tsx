@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive, Trash2 } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
 import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
@@ -114,14 +115,15 @@ export default function DashboardMessagesPage() {
                 setSelectedSession(null);
             }
             toast({
-                title: "Conversation archivée",
-                description: "La conversation a été déplacée vers les archives.",
+                title: "Conversation supprimée",
+                description: "La conversation a été retirée de la liste.",
+                variant: 'destructive'
             });
         } catch (error) {
             console.error("Error archiving chat session:", error);
             toast({
                 title: "Erreur",
-                description: "Impossible d'archiver la conversation.",
+                description: "Impossible de supprimer la conversation.",
                 variant: "destructive",
             });
         }
@@ -198,14 +200,14 @@ export default function DashboardMessagesPage() {
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
-                                                    <AlertDialogTitle>Archiver la conversation ?</AlertDialogTitle>
+                                                    <AlertDialogTitle>Supprimer la conversation ?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                       Cette conversation sera masquée de votre liste principale et déplacée vers les archives. Vous pourrez la supprimer définitivement depuis la page des archives.
+                                                       Cette action masquera la conversation de votre liste. Cette action est irréversible depuis cette interface.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)}>Archiver</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
@@ -260,3 +262,6 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
+
+
+    
