@@ -42,8 +42,11 @@ export default function SignupPage() {
         slug: slug,
         description: "",
         openingHours: "",
-        whatsappNumber: "",
         logoUrl: "",
+        whatsappNumber: "",
+        categories: [], // Initialize categories array
+        cinetpayApiKey: "",
+        cinetpaySiteId: "",
       });
 
       // Redirect to dashboard
