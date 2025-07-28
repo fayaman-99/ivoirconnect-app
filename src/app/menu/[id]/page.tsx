@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent, useMemo } from "react";
+import { useState, useEffect, FormEvent, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -42,6 +42,7 @@ export default function MenuPage() {
     const [paymentMethod, setPaymentMethod] = useState("espece");
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const formRef = useRef<HTMLFormElement>(null);
     
     // Chat state
     const [isChatOpen, setIsChatOpen] = useState(false);
@@ -228,7 +229,7 @@ export default function MenuPage() {
 
             setCart([]);
             setIsSheetOpen(false);
-            e.currentTarget.reset();
+            formRef.current?.reset();
         } catch (error) {
             console.error("Error writing document: ", error);
             toast({
@@ -421,7 +422,7 @@ export default function MenuPage() {
                             <SheetTitle>Valider ma commande</SheetTitle>
                         </SheetHeader>
                         <div className="flex-grow overflow-y-auto pr-6 -mr-6">
-                            <form id="order-form" onSubmit={handleOrderSubmit} className="space-y-6 my-4">
+                            <form ref={formRef} id="order-form" onSubmit={handleOrderSubmit} className="space-y-6 my-4">
                                 <div className="space-y-4">
                                     {cart.map(item => (
                                          <div key={item.product.id} className="flex items-start justify-between gap-4">
@@ -488,3 +489,4 @@ export default function MenuPage() {
         </div>
     );
 }
+
