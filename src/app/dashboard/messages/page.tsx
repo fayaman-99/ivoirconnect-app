@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
@@ -9,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive, ArchiveRestore } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
 import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
@@ -194,14 +193,14 @@ export default function DashboardMessagesPage() {
                                                     size="icon" 
                                                     className="absolute bottom-2 right-2 h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
                                                 >
-                                                    <Archive className="h-4 w-4" />
+                                                    <Trash2 className="h-4 w-4" />
                                                 </Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
                                                     <AlertDialogTitle>Archiver la conversation ?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                       Cette conversation sera masquée de votre liste principale.
+                                                       Cette conversation sera masquée de votre liste principale et déplacée vers les archives. Vous pourrez la supprimer définitivement depuis la page des archives.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
@@ -261,5 +260,3 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
-
-    
