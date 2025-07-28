@@ -62,12 +62,14 @@ export default function DashboardMessagesPage() {
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
             where("createdAt", ">=", twentyFourHoursAgoTimestamp),
-            where("isDeleted", "!=", true), // Exclude deleted chats
-            orderBy("createdAt", "desc")
+            where("isDeleted", "!=", true) // Exclude deleted chats
+            // Removed orderBy("createdAt", "desc") to avoid needing a composite index immediately.
+            // The user must create the index in the Firebase console.
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
+            const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
+                .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)); // Manual sort
             setChatSessions(sessions);
             setLoading(false);
         }, (err: any) => {
