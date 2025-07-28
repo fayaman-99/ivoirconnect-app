@@ -198,6 +198,15 @@ export default function MenuPage() {
         const customerName = formData.get("client-name") as string;
         const customerPhone = formData.get("phone-number") as string;
         const customerAddress = formData.get("address") as string;
+
+        if (!customerAddress.trim()) {
+            toast({
+                title: "Adresse requise",
+                description: "Veuillez indiquer votre adresse ou numéro de table.",
+                variant: "destructive",
+            });
+            return;
+        }
         
         const customerInfo = customerName || `Client ${customerId?.substring(0, 5)}`;
         
@@ -452,8 +461,8 @@ export default function MenuPage() {
                                         <Input id="phone-number" name="phone-number" type="tel" placeholder="0701020304" className="mt-1" />
                                     </div>
                                     <div>
-                                        <Label htmlFor="address">Adresse / N° de table (Optionnel)</Label>
-                                        <Textarea id="address" name="address" placeholder="Ex: Table 5 ou votre adresse de livraison" className="mt-1" />
+                                        <Label htmlFor="address">Adresse / N° de table (Obligatoire)</Label>
+                                        <Textarea id="address" name="address" placeholder="Ex: Table 5 ou votre adresse de livraison" className="mt-1" required />
                                     </div>
                                 </div>
 
