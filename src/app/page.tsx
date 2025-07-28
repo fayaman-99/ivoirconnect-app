@@ -82,11 +82,6 @@ export default function Home() {
               Connexion
             </Link>
           </Button>
-           <Button asChild>
-            <Link href="/signup" prefetch={false}>
-             Créer un compte <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
         </nav>
       </header>
       <main className="flex-1">
@@ -203,5 +198,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
