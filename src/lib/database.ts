@@ -93,11 +93,15 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Es
         }
     }
       
-    const slug = dataToSave.slug || (dataToSave.name ? dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
-    dataToSave.slug = slug;
+    // Ensure slug exists, generate from name if not.
+    if (!dataToSave.slug && dataToSave.name) {
+        const slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        dataToSave.slug = slug;
+    }
       
     try {
         const establishmentRef = doc(db, "establishments", userId);
+        // Use setDoc with merge:true to create or update the document.
         await setDoc(establishmentRef, dataToSave, { merge: true });
     } catch (error) {
          console.error("Firestore settings save failed:", error);
@@ -136,10 +140,12 @@ export async function deleteCategory(userId: string, categoryName: string) {
             const q = query(productsRef, where("category", "==", categoryName));
             
             const productsToDeleteSnapshot = await getDocs(q);
-            
+            const batch = writeBatch(db);
             productsToDeleteSnapshot.forEach((productDoc) => {
-                transaction.delete(productDoc.ref);
+                batch.delete(productDoc.ref);
             });
+            await batch.commit();
+
         });
     } catch (error) {
         console.error("Error deleting category:", error);
