@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Minus, Plus, ShoppingCart, MessageSquare, Send, Search } from "lucide-react";
+import { Minus, Plus, ShoppingCart, MessageSquare, Send } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,7 +29,6 @@ export default function MenuPage() {
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -132,15 +131,11 @@ export default function MenuPage() {
     }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
-        return products.filter(product => {
-            const matchesCategory = selectedCategory ? product.category === selectedCategory : true;
-            const matchesSearch = searchTerm ?
-                product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                product.description.toLowerCase().includes(searchTerm.toLowerCase())
-                : true;
-            return matchesCategory && matchesSearch;
-        });
-    }, [products, searchTerm, selectedCategory]);
+        if (!selectedCategory) {
+            return products;
+        }
+        return products.filter(product => product.category === selectedCategory);
+    }, [products, selectedCategory]);
 
 
     const addToCart = (product: Product) => {
@@ -281,16 +276,6 @@ export default function MenuPage() {
 
             <main className="container mx-auto p-4 pb-32">
                  <div className="mb-6 space-y-4">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input
-                            type="search"
-                            placeholder="Rechercher un produit..."
-                            className="pl-10 w-full"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
                     {categories.length > 1 && (
                          <div className="flex flex-wrap gap-2">
                              <Button
@@ -316,7 +301,7 @@ export default function MenuPage() {
 
                 {categoriesToDisplay.length > 0 ? (
                     categoriesToDisplay.map(category => {
-                        const productsInCategory = filteredProducts.filter(p => p.category === category.name);
+                        const productsInCategory = products.filter(p => p.category === category.name);
                         if (productsInCategory.length === 0) return null;
 
                         return (
@@ -361,7 +346,7 @@ export default function MenuPage() {
                 )}
                  {filteredProducts.length === 0 && products.length > 0 && (
                     <div className="text-center text-muted-foreground py-12">
-                        <p>Aucun produit ne correspond à votre recherche ou à la catégorie sélectionnée.</p>
+                        <p>Aucun produit ne correspond à la catégorie sélectionnée.</p>
                     </div>
                 )}
             </main>
@@ -487,6 +472,8 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
 
     
 
