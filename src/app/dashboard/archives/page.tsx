@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -62,12 +63,13 @@ export default function ArchivesPage() {
         const q = query(
             chatsRef,
             where("establishmentId", "==", currentUser.uid),
-            where("isArchived", "==", true),
-            orderBy("createdAt", "desc")
+            where("isArchived", "==", true)
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
+            // Sort client-side
+            sessions.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
             setArchivedSessions(sessions);
             setLoading(false);
         }, (err: any) => {
