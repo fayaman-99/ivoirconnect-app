@@ -9,12 +9,24 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
+import { deleteChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 export default function DashboardMessagesPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -43,7 +55,6 @@ export default function DashboardMessagesPage() {
         setError(null);
         const chatsRef = collection(db, "chats");
         
-        // Calculate the timestamp for 24 hours ago
         const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
 
@@ -101,6 +112,26 @@ export default function DashboardMessagesPage() {
         setNewMessage("");
     };
 
+    const handleDeleteConversation = async (sessionId: string) => {
+        try {
+            await deleteChatSession(sessionId);
+            if (selectedSession?.id === sessionId) {
+                setSelectedSession(null);
+            }
+            toast({
+                title: "Conversation supprimée",
+                description: "La conversation a été supprimée avec succès.",
+            });
+        } catch (error) {
+            console.error("Error deleting chat session:", error);
+            toast({
+                title: "Erreur de suppression",
+                description: "Impossible de supprimer la conversation.",
+                variant: "destructive",
+            });
+        }
+    };
+
     const ChatListSkeleton = () => (
         <div className="p-4 space-y-2">
             <Skeleton className="h-16 w-full" />
@@ -134,25 +165,49 @@ export default function DashboardMessagesPage() {
                         {!loading && !error && (
                             <div className="p-4 space-y-2">
                                 {chatSessions.map(session => (
-                                    <button 
-                                        key={session.id}
-                                        onClick={() => setSelectedSession(session)}
-                                        className={cn(
-                                            "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3 relative",
-                                            selectedSession?.id === session.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
-                                        )}
-                                    >
-                                        {!session.isReadByEstablishment && (
-                                            <span className="absolute top-3 right-3 h-3 w-3 rounded-full bg-accent"></span>
-                                        )}
-                                        <div className="p-2 bg-muted rounded-full">
-                                            <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                        </div>
-                                        <div className="flex-grow truncate">
-                                            <p className="font-semibold">Client {session.customerId.substring(0, 5)}...</p>
-                                            <p className="text-sm text-muted-foreground truncate">{session.lastMessage}</p>
-                                        </div>
-                                    </button>
+                                    <div key={session.id} className="group relative">
+                                        <button 
+                                            onClick={() => setSelectedSession(session)}
+                                            className={cn(
+                                                "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3",
+                                                selectedSession?.id === session.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                                            )}
+                                        >
+                                            {!session.isReadByEstablishment && (
+                                                <span className="absolute top-3 right-3 h-3 w-3 rounded-full bg-accent"></span>
+                                            )}
+                                            <div className="p-2 bg-muted rounded-full">
+                                                <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                            </div>
+                                            <div className="flex-grow truncate">
+                                                <p className="font-semibold">Client {session.customerId.substring(0, 5)}...</p>
+                                                <p className="text-sm text-muted-foreground truncate">{session.lastMessage}</p>
+                                            </div>
+                                        </button>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button 
+                                                    variant="ghost" 
+                                                    size="icon" 
+                                                    className="absolute bottom-2 right-2 h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                                                >
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Supprimer la conversation ?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Cette action est irréversible et supprimera définitivement tous les messages de cette conversation.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
                                 ))}
                             </div>
                         )}
