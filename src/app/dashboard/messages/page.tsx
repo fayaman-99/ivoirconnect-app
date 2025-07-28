@@ -55,20 +55,21 @@ export default function DashboardMessagesPage() {
         setError(null);
         const chatsRef = collection(db, "chats");
         
-        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
-
+        // This query requires a composite index on establishmentId, isDeleted, and createdAt.
+        // The link to create it is in the Firebase console error logs.
         const q = query(
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
-            where("isDeleted", "!=", true)
-            // We will filter by date manually after fetching to avoid index issues.
+            where("isDeleted", "!=", true),
+            orderBy("createdAt", "desc")
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
-                .filter(session => session.createdAt && session.createdAt.toMillis() >= twentyFourHoursAgoTimestamp.toMillis()) // Manual date filter
-                .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)); // Manual sort
+            const twentyFourHoursAgo = Timestamp.now().toMillis() - 24 * 60 * 60 * 1000;
+            const sessions = snapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
+                .filter(session => session.createdAt && session.createdAt.toMillis() >= twentyFourHoursAgo);
+            
             setChatSessions(sessions);
             setLoading(false);
         }, (err: any) => {
