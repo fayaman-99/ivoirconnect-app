@@ -50,6 +50,7 @@ export const getChatSession = async (establishmentId: string, customerId: string
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
         where("customerId", "==", customerId),
+        where("isDeleted", "!=", true),
         limit(1)
     );
 
@@ -65,6 +66,7 @@ export const getChatSession = async (establishmentId: string, customerId: string
             createdAt: serverTimestamp(),
             lastMessage: "Nouvelle conversation",
             isReadByEstablishment: false, // New conversation is unread
+            isDeleted: false, // Not deleted by default
         };
         const docRef = await addDoc(chatCollection, newSessionData);
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;

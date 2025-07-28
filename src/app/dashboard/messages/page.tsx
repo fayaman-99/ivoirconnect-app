@@ -62,6 +62,7 @@ export default function DashboardMessagesPage() {
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
             where("createdAt", ">=", twentyFourHoursAgoTimestamp),
+            where("isDeleted", "!=", true), // Exclude deleted chats
             orderBy("createdAt", "desc")
         );
         
@@ -120,14 +121,14 @@ export default function DashboardMessagesPage() {
                 setSelectedSession(null);
             }
             toast({
-                title: "Conversation supprimée",
-                description: "La conversation a été supprimée avec succès.",
+                title: "Conversation archivée",
+                description: "La conversation a été archivée et masquée de la liste.",
             });
         } catch (error) {
             console.error("Error deleting chat session:", error);
             toast({
-                title: "Erreur de suppression",
-                description: "Impossible de supprimer la conversation.",
+                title: "Erreur",
+                description: "Impossible d'archiver la conversation.",
                 variant: "destructive",
             });
         }
@@ -204,14 +205,14 @@ export default function DashboardMessagesPage() {
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
-                                                    <AlertDialogTitle>Supprimer la conversation ?</AlertDialogTitle>
+                                                    <AlertDialogTitle>Archiver la conversation ?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        Cette action est irréversible et supprimera définitivement tous les messages de cette conversation.
+                                                        Cette action masquera la conversation de votre liste. Elle ne sera pas supprimée définitivement.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Archiver</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
