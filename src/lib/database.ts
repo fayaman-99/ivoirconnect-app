@@ -1,4 +1,4 @@
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType } from "@/app/dashboard/products/types";
@@ -11,6 +11,7 @@ export type ProductData = {
     price: number;
     category: string;
     position: number;
+    isAvailable: boolean;
     imageUrl?: string;
 };
 
@@ -183,5 +184,24 @@ export async function archiveChatSession(sessionId: string) {
     } catch (error) {
         console.error("Error archiving chat session:", error);
         throw new Error("L'archivage de la conversation a échoué.");
+    }
+}
+
+/**
+ * Updates a product's availability status.
+ * @param userId The ID of the user (establishment owner).
+ * @param productId The ID of the product to update.
+ * @param isAvailable The new availability status.
+ */
+export async function updateProductAvailability(userId: string, productId: string, isAvailable: boolean) {
+    if (!userId || !productId) {
+        throw new Error("User ID and Product ID are required.");
+    }
+    try {
+        const productRef = doc(db, "establishments", userId, "products", productId);
+        await updateDoc(productRef, { isAvailable });
+    } catch (error) {
+        console.error("Error updating product availability:", error);
+        throw new Error("La mise à jour de la disponibilité du produit a échoué.");
     }
 }

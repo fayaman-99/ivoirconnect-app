@@ -10,6 +10,7 @@ export type Product = {
     category: string;
     position: number;
     imageUrl?: string;
+    isAvailable: boolean;
 };
 
 export type Category = {

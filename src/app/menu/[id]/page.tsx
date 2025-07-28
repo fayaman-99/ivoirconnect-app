@@ -21,6 +21,7 @@ import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, ge
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAnonymousCustomerId, getChatSession, onNewMessage, sendMessage } from './chat-service';
+import { cn } from "@/lib/utils";
 import 'uuid';
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -343,7 +344,7 @@ export default function MenuPage() {
                 {filteredProducts.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filteredProducts.map(product => (
-                            <Card key={product.id} className="overflow-hidden flex flex-col">
+                            <Card key={product.id} className={cn("overflow-hidden flex flex-col", !product.isAvailable && "bg-muted/50")}>
                                 {product.imageUrl && (
                                     <div className="relative w-full aspect-video">
                                         <Image 
@@ -351,18 +352,23 @@ export default function MenuPage() {
                                             alt={product.name} 
                                             fill
                                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                                            className="object-cover" 
+                                            className={cn("object-cover", !product.isAvailable && "filter grayscale")} 
                                         />
+                                         {!product.isAvailable && (
+                                            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                                <span className="text-white font-bold text-lg bg-destructive px-3 py-1 rounded-md">EN RUPTURE</span>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 <div className="p-4 flex-grow flex flex-col">
                                     <div className="flex-grow">
-                                        <h3 className="font-bold text-lg">{product.name}</h3>
+                                        <h3 className={cn("font-bold text-lg", !product.isAvailable && "text-muted-foreground")}>{product.name}</h3>
                                         <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
                                     </div>
                                     <div className="flex justify-between items-center mt-4">
-                                        <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
-                                        <Button onClick={() => addToCart(product)} size="sm">
+                                        <p className={cn("font-semibold text-lg", !product.isAvailable && "text-muted-foreground")}>{product.price.toLocaleString('fr-FR')} FCFA</p>
+                                        <Button onClick={() => addToCart(product)} size="sm" disabled={!product.isAvailable}>
                                             <Plus className="mr-2 h-4 w-4" /> Ajouter
                                         </Button>
                                     </div>

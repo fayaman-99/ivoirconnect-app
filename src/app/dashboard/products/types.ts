@@ -7,6 +7,7 @@ export type Product = {
     description: string;
     position: number;
     imageUrl?: string;
+    isAvailable: boolean;
 };
 
 export type Category = {

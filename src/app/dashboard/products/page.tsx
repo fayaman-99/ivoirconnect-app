@@ -59,20 +59,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, getDocs, updateDoc, writeBatch, query, orderBy, getDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct } from "@/lib/database";
+import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability } from "@/lib/database";
 import type { Product, Category } from "./types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { generateProductDescription } from "@/ai/flows/generate-product-description";
+import { cn } from "@/lib/utils";
 
 type ProductFormState = {
   name: string;
   description: string;
   price: string;
   category: string;
+  isAvailable: boolean;
 };
 
 const initialFormState: ProductFormState = {
@@ -80,6 +83,7 @@ const initialFormState: ProductFormState = {
   description: '',
   price: '',
   category: '',
+  isAvailable: true,
 };
 
 export default function DashboardProductsPage() {
@@ -125,6 +129,7 @@ export default function DashboardProductsPage() {
             description: editingProduct.description,
             price: String(editingProduct.price),
             category: editingProduct.category,
+            isAvailable: editingProduct.isAvailable,
           });
           setImagePreview(editingProduct.imageUrl || null);
         } else {
@@ -155,6 +160,27 @@ export default function DashboardProductsPage() {
   const handleFormSelectChange = (value: string) => {
     setProductForm(prev => ({ ...prev, category: value }));
   };
+  
+  const handleAvailabilityChange = async (productId: string, isAvailable: boolean) => {
+    if (!currentUser) return;
+    try {
+        await updateProductAvailability(currentUser.uid, productId, isAvailable);
+        setProducts(prev => prev.map(p => p.id === productId ? { ...p, isAvailable } : p));
+        toast({
+            title: "Disponibilité mise à jour",
+            description: `Le produit est maintenant ${isAvailable ? 'disponible' : 'en rupture'}.`
+        });
+    } catch (e) {
+        console.error("Error updating availability:", e);
+        toast({
+            variant: "destructive",
+            title: "Erreur",
+            description: "Impossible de mettre à jour la disponibilité."
+        });
+        // Revert UI change on error
+        setProducts(prev => prev.map(p => p.id === productId ? { ...p, isAvailable: !isAvailable } : p));
+    }
+  }
 
   const fetchAllData = async (userId: string) => {
     setIsLoadingData(true);
@@ -248,6 +274,7 @@ export default function DashboardProductsPage() {
         description: productForm.description,
         price: parseFloat(productForm.price) || 0,
         category: productForm.category,
+        isAvailable: productForm.isAvailable,
         imageUrl: editingProduct?.imageUrl,
         position: position
       };
@@ -572,6 +599,10 @@ export default function DashboardProductsPage() {
                                     </Select>
                                 </div>
                             </div>
+                             <div className="items-center flex space-x-2">
+                                <Switch id="isAvailable" checked={productForm.isAvailable} onCheckedChange={(checked) => setProductForm(prev => ({...prev, isAvailable: checked}))} />
+                                <Label htmlFor="isAvailable">Produit disponible</Label>
+                            </div>
                         </div>
                         <DialogFooter>
                            <DialogClose asChild>
@@ -632,7 +663,7 @@ export default function DashboardProductsPage() {
                           <TableHead className="w-[80px] hidden sm:table-cell">Image</TableHead>
                           <TableHead>Nom</TableHead>
                           <TableHead className="hidden md:table-cell text-right">Prix</TableHead>
-                           <TableHead className="hidden sm:table-cell">Ordre</TableHead>
+                           <TableHead className="hidden sm:table-cell">Disponibilité</TableHead>
                           <TableHead>
                             <span className="sr-only">Actions</span>
                           </TableHead>
@@ -640,7 +671,7 @@ export default function DashboardProductsPage() {
                       </TableHeader>
                       <TableBody>
                         {productsInCategory.map((product, index) => (
-                            <TableRow key={product.id}>
+                            <TableRow key={product.id} className={cn(!product.isAvailable && "text-muted-foreground bg-muted/30")}>
                               <TableCell className="hidden sm:table-cell">
                                  <div className="w-12 h-12 relative rounded-md overflow-hidden bg-muted">
                                     {product.imageUrl ? (
@@ -649,8 +680,7 @@ export default function DashboardProductsPage() {
                                             alt={product.name}
                                             fill
                                             sizes="48px"
-                                            className="object-cover"
-                                        />
+                                            className={cn("object-cover", !product.isAvailable && "filter grayscale")}/>
                                     ) : (
                                         <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
                                             N/A
@@ -661,32 +691,37 @@ export default function DashboardProductsPage() {
                               <TableCell>
                                 <div className="font-medium">{product.name}</div>
                                 <div className="text-sm text-muted-foreground md:hidden">{product.price.toLocaleString('fr-FR')} FCFA</div>
+                                {!product.isAvailable && <div className="text-xs font-semibold text-destructive">EN RUPTURE</div>}
                               </TableCell>
                               <TableCell className="hidden md:table-cell text-right">{product.price.toLocaleString('fr-FR')} FCFA</TableCell>
                                <TableCell className="hidden sm:table-cell">
-                                 <div className="flex items-center gap-1">
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => handleMoveProduct(product, 'up')}
-                                        disabled={index === 0}
-                                        className="h-7 w-7"
-                                    >
-                                        <ArrowUp className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => handleMoveProduct(product, 'down')}
-                                        disabled={index === productsInCategory.length - 1}
-                                        className="h-7 w-7"
-                                    >
-                                        <ArrowDown className="h-4 w-4" />
-                                    </Button>
-                                 </div>
+                                  <Switch 
+                                    checked={product.isAvailable} 
+                                    onCheckedChange={(checked) => handleAvailabilityChange(product.id as string, checked)}
+                                  />
                                </TableCell>
                               <TableCell>
-                                <div className="flex justify-end">
+                                <div className="flex justify-end items-center">
+                                     <div className="flex items-center gap-1 mr-2">
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => handleMoveProduct(product, 'up')}
+                                            disabled={index === 0}
+                                            className="h-7 w-7"
+                                        >
+                                            <ArrowUp className="h-4 w-4" />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => handleMoveProduct(product, 'down')}
+                                            disabled={index === productsInCategory.length - 1}
+                                            className="h-7 w-7"
+                                        >
+                                            <ArrowDown className="h-4 w-4" />
+                                        </Button>
+                                    </div>
                                     <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button aria-haspopup="true" size="icon" variant="ghost">
