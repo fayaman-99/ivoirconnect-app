@@ -114,14 +114,23 @@ export const markSessionAsRead = async (sessionId: string) => {
 
 
 /**
- * Listens for new messages in real-time.
+ * Listens for new messages in real-time, only fetching those from the last 24 hours.
  * @param sessionId The ID of the chat session.
  * @param callback The function to call with the new list of messages.
  * @returns An unsubscribe function.
  */
 export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage[]) => void) => {
     const messagesCollection = collection(db, "chats", sessionId, "messages");
-    const q = query(messagesCollection, orderBy("timestamp", "asc"));
+    
+    // Calculate the timestamp for 24 hours ago
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
+
+    const q = query(
+        messagesCollection, 
+        where("timestamp", ">=", twentyFourHoursAgoTimestamp),
+        orderBy("timestamp", "asc")
+    );
 
     return onSnapshot(q, (snapshot) => {
         const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatMessage));

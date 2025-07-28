@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, orderBy } from "firebase/firestore";
+import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,17 @@ export default function DashboardMessagesPage() {
         setLoading(true);
         setError(null);
         const chatsRef = collection(db, "chats");
-        const q = query(chatsRef, where("establishmentId", "==", currentUser.uid), orderBy("createdAt", "desc"));
+        
+        // Calculate the timestamp for 24 hours ago
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
+
+        const q = query(
+            chatsRef, 
+            where("establishmentId", "==", currentUser.uid),
+            where("createdAt", ">=", twentyFourHoursAgoTimestamp),
+            orderBy("createdAt", "desc")
+        );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
@@ -103,7 +113,7 @@ export default function DashboardMessagesPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[calc(100vh-120px)]">
             <Card className="md:col-span-1 flex flex-col">
                 <CardHeader>
-                    <CardTitle>Conversations</CardTitle>
+                    <CardTitle>Conversations (-24h)</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0 flex-grow">
                     <ScrollArea className="h-full">
@@ -117,8 +127,8 @@ export default function DashboardMessagesPage() {
                         {!loading && !error && chatSessions.length === 0 && (
                             <div className="text-muted-foreground text-center p-8">
                                  <MessageSquareIcon className="mx-auto h-12 w-12 text-gray-300" />
-                                <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune conversation</h3>
-                                <p className="mt-1 text-sm text-gray-500">Les nouvelles conversations de vos clients apparaîtront ici.</p>
+                                <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune conversation récente</h3>
+                                <p className="mt-1 text-sm text-gray-500">Les conversations des dernières 24h apparaîtront ici.</p>
                             </div>
                         )}
                         {!loading && !error && (
