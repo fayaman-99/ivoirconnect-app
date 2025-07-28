@@ -132,6 +132,13 @@ export default function DashboardMessagesPage() {
             });
         }
     };
+    
+    const getCustomerDisplayName = (session: ChatSession) => {
+        if (session.customerId) {
+            return `Client ${session.customerId.substring(0, 5)}...`;
+        }
+        return "Client Inconnu";
+    }
 
     const ChatListSkeleton = () => (
         <div className="p-4 space-y-2">
@@ -181,7 +188,7 @@ export default function DashboardMessagesPage() {
                                                 <UserIcon className="h-5 w-5 text-muted-foreground" />
                                             </div>
                                             <div className="flex-grow truncate">
-                                                <p className="font-semibold">Client {session.customerId.substring(0, 5)}...</p>
+                                                <p className="font-semibold">{getCustomerDisplayName(session)}</p>
                                                 <p className="text-sm text-muted-foreground truncate">{session.lastMessage}</p>
                                             </div>
                                         </button>
@@ -220,7 +227,7 @@ export default function DashboardMessagesPage() {
                 {selectedSession ? (
                     <>
                         <CardHeader className="border-b">
-                            <CardTitle>Client {selectedSession.customerId.substring(0, 5)}...</CardTitle>
+                             <CardTitle>{getCustomerDisplayName(selectedSession)}</CardTitle>
                         </CardHeader>
                         <CardContent className="flex-grow p-4 flex flex-col">
                             <ScrollArea className="flex-grow -mx-4">
@@ -259,5 +266,3 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
-
-    
