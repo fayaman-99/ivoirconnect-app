@@ -233,8 +233,8 @@ export default function MenuPage() {
     
     const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
-        if (!newMessage.trim() || !chatSession || !customerId) return;
-        await sendMessage(chatSession.id, customerId, newMessage);
+        if (!newMessage.trim() || !chatSession || !customerId || !establishment) return;
+        await sendMessage(chatSession.id, customerId, newMessage, establishment.id);
         setNewMessage("");
     };
 

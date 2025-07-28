@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, User as UserIcon, MessageSquare as MessageSquareIcon } from "lucide-react";
-import { onNewMessage, sendMessage } from '@/app/menu/[id]/chat-service';
+import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,8 @@ export default function DashboardMessagesPage() {
             return;
         };
 
+        markSessionAsRead(selectedSession.id);
+
         const unsubscribeMessages = onNewMessage(selectedSession.id, (newMessages) => {
             setMessages(newMessages);
         });
@@ -85,7 +87,7 @@ export default function DashboardMessagesPage() {
     const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
         if (!newMessage.trim() || !selectedSession || !currentUser) return;
-        await sendMessage(selectedSession.id, currentUser.uid, newMessage);
+        await sendMessage(selectedSession.id, currentUser.uid, newMessage, currentUser.uid);
         setNewMessage("");
     };
 
@@ -126,10 +128,13 @@ export default function DashboardMessagesPage() {
                                         key={session.id}
                                         onClick={() => setSelectedSession(session)}
                                         className={cn(
-                                            "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3",
+                                            "w-full text-left p-3 rounded-lg transition-colors flex items-start gap-3 relative",
                                             selectedSession?.id === session.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
                                         )}
                                     >
+                                        {!session.isReadByEstablishment && (
+                                            <span className="absolute top-3 right-3 h-3 w-3 rounded-full bg-accent"></span>
+                                        )}
                                         <div className="p-2 bg-muted rounded-full">
                                             <UserIcon className="h-5 w-5 text-muted-foreground" />
                                         </div>

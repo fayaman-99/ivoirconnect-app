@@ -63,7 +63,8 @@ export const getChatSession = async (establishmentId: string, customerId: string
             establishmentId,
             customerId,
             createdAt: serverTimestamp(),
-            lastMessage: "Nouvelle conversation"
+            lastMessage: "Nouvelle conversation",
+            isReadByEstablishment: false, // New conversation is unread
         };
         const docRef = await addDoc(chatCollection, newSessionData);
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
@@ -75,8 +76,9 @@ export const getChatSession = async (establishmentId: string, customerId: string
  * @param sessionId The ID of the chat session.
  * @param senderId The ID of the message sender.
  * @param text The content of the message.
+ * @param establishmentId The ID of the establishment (required to check sender role).
  */
-export const sendMessage = async (sessionId: string, senderId: string, text: string) => {
+export const sendMessage = async (sessionId: string, senderId: string, text: string, establishmentId: string) => {
     const messagesCollection = collection(db, "chats", sessionId, "messages");
     await addDoc(messagesCollection, {
         senderId,
@@ -84,13 +86,32 @@ export const sendMessage = async (sessionId: string, senderId: string, text: str
         timestamp: serverTimestamp()
     });
     
-    // Update last message and timestamp on the session
+    const isCustomerMessage = senderId !== establishmentId;
+
     const sessionRef = doc(db, "chats", sessionId);
     await updateDoc(sessionRef, {
         lastMessage: text,
-        createdAt: serverTimestamp() // Update timestamp to bring conversation to top
+        createdAt: serverTimestamp(), // Update timestamp to bring conversation to top
+        isReadByEstablishment: !isCustomerMessage, // Set to false if customer sends a message
     });
 };
+
+/**
+ * Marks a chat session as read by the establishment.
+ * @param sessionId The ID of the chat session.
+ */
+export const markSessionAsRead = async (sessionId: string) => {
+    try {
+        const sessionRef = doc(db, "chats", sessionId);
+        await updateDoc(sessionRef, {
+            isReadByEstablishment: true
+        });
+    } catch (error) {
+        console.error("Error marking session as read:", error);
+        // Optionally, handle this error in the UI
+    }
+};
+
 
 /**
  * Listens for new messages in real-time.
