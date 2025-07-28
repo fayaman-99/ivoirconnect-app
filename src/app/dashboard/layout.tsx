@@ -13,7 +13,6 @@ import {
   User,
   LogOut,
   MessageSquare,
-  Archive,
 } from "lucide-react";
 import {
   usePathname
@@ -69,7 +68,6 @@ export default function DashboardLayout({
     { href: "/dashboard", icon: LayoutGrid, label: "Commandes" },
     { href: "/dashboard/products", icon: Package, label: "Produits" },
     { href: "/dashboard/messages", icon: MessageSquare, label: "Messages" },
-    { href: "/dashboard/archives", icon: Archive, label: "Archives" },
     { href: "/dashboard/settings", icon: Settings2, label: "Paramètres" },
   ];
 

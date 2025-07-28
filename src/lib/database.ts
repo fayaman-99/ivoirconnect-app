@@ -184,19 +184,3 @@ export async function archiveChatSession(sessionId: string) {
         throw new Error("L'archivage de la conversation a échoué.");
     }
 }
-
-
-/**
- * Unarchives a chat session by setting its `isArchived` flag to false.
- * @param sessionId The ID of the chat session to unarchive.
- */
-export async function unarchiveChatSession(sessionId: string) {
-    if (!sessionId) throw new Error("Session ID is required.");
-    try {
-        const sessionRef = doc(db, "chats", sessionId);
-        await updateDoc(sessionRef, { isArchived: false });
-    } catch (error) {
-        console.error("Error unarchiving chat session:", error);
-        throw new Error("La restauration de la conversation a échoué.");
-    }
-}
