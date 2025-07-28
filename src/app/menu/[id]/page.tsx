@@ -30,6 +30,7 @@ export default function MenuPage() {
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
+    const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [paymentMethod, setPaymentMethod] = useState("espece");
@@ -131,14 +132,15 @@ export default function MenuPage() {
     }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
-        if (!searchTerm) {
-            return products;
-        }
-        return products.filter(product => 
-            product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            product.description.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-    }, [products, searchTerm]);
+        return products.filter(product => {
+            const matchesCategory = selectedCategory ? product.category === selectedCategory : true;
+            const matchesSearch = searchTerm ?
+                product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                product.description.toLowerCase().includes(searchTerm.toLowerCase())
+                : true;
+            return matchesCategory && matchesSearch;
+        });
+    }, [products, searchTerm, selectedCategory]);
 
 
     const addToCart = (product: Product) => {
@@ -259,6 +261,8 @@ export default function MenuPage() {
         );
     }
 
+    const categoriesToDisplay = selectedCategory ? categories.filter(c => c.name === selectedCategory) : categories;
+
     return (
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
@@ -276,7 +280,7 @@ export default function MenuPage() {
             </header>
 
             <main className="container mx-auto p-4 pb-32">
-                 <div className="mb-8">
+                 <div className="mb-6 space-y-4">
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                         <Input
@@ -287,10 +291,31 @@ export default function MenuPage() {
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
+                    {categories.length > 1 && (
+                         <div className="flex flex-wrap gap-2">
+                             <Button
+                                variant={!selectedCategory ? 'default' : 'outline'}
+                                onClick={() => setSelectedCategory(null)}
+                                size="sm"
+                             >
+                                 Tous
+                             </Button>
+                             {categories.map(category => (
+                                <Button
+                                    key={category.name}
+                                    variant={selectedCategory === category.name ? 'default' : 'outline'}
+                                    onClick={() => setSelectedCategory(category.name)}
+                                    size="sm"
+                                >
+                                    {category.name}
+                                </Button>
+                             ))}
+                         </div>
+                    )}
                 </div>
 
-                {categories.length > 0 ? (
-                    categories.map(category => {
+                {categoriesToDisplay.length > 0 ? (
+                    categoriesToDisplay.map(category => {
                         const productsInCategory = filteredProducts.filter(p => p.category === category.name);
                         if (productsInCategory.length === 0) return null;
 
@@ -336,7 +361,7 @@ export default function MenuPage() {
                 )}
                  {filteredProducts.length === 0 && products.length > 0 && (
                     <div className="text-center text-muted-foreground py-12">
-                        <p>Aucun produit ne correspond à votre recherche.</p>
+                        <p>Aucun produit ne correspond à votre recherche ou à la catégorie sélectionnée.</p>
                     </div>
                 )}
             </main>
@@ -462,5 +487,7 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
 
     
