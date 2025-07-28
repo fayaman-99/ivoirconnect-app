@@ -47,31 +47,36 @@ export const getAnonymousCustomerId = (): string => {
 export const getChatSession = async (establishmentId: string, customerId: string): Promise<ChatSession> => {
     const chatCollection = collection(db, "chats");
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
 
+    // Simplified query to avoid complex indexes.
     const q = query(
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
-        where("customerId", "==", customerId),
-        where("isDeleted", "==", false),
-        where("createdAt", ">=", twentyFourHoursAgoTimestamp),
-        orderBy("createdAt", "desc"),
-        limit(1)
+        where("customerId", "==", customerId)
     );
 
     const snapshot = await getDocs(q);
 
-    if (!snapshot.empty) {
-        const doc = snapshot.docs[0];
-        return { id: doc.id, ...doc.data() } as ChatSession;
+    // Client-side filtering
+    const recentSessions = snapshot.docs
+        .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
+        .filter(session => {
+            const createdAt = session.createdAt?.toDate();
+            return !session.isDeleted && createdAt && createdAt >= twentyFourHoursAgo;
+        })
+        .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+
+    if (recentSessions.length > 0) {
+        return recentSessions[0];
     } else {
         const newSessionData = {
             establishmentId,
             customerId,
             createdAt: serverTimestamp(),
             lastMessage: "Nouvelle conversation",
-            isReadByEstablishment: false, // New conversation is unread
-            isDeleted: false, // Not deleted by default
+            isReadByEstablishment: false,
+            isDeleted: false, 
         };
         const docRef = await addDoc(chatCollection, newSessionData);
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
