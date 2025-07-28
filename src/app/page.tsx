@@ -2,8 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { useFormState, useFormStatus } from 'react-dom';
-import { useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ function SubmitButton() {
 
 function RegistrationForm() {
   const initialState: State = { message: null, errors: {}, success: false };
-  const [state, dispatch] = useFormState(createRegistrationRequest, initialState);
+  const [state, dispatch] = useActionState(createRegistrationRequest, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 
@@ -203,3 +203,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
