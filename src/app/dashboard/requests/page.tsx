@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
+import { collection, query, onSnapshot, orderBy, Timestamp, doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   Card,
@@ -20,7 +20,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MoreHorizontal } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+type RegistrationRequestStatus = "pending" | "contacted" | "approved" | "rejected";
 
 type RegistrationRequest = {
   id: string;
@@ -28,12 +39,13 @@ type RegistrationRequest = {
   phone: string;
   businessType: string;
   submittedAt: Timestamp;
-  status: "pending" | "contacted";
+  status: RegistrationRequestStatus;
 };
 
 export default function DashboardRequestsPage() {
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     const requestsRef = collection(db, "registrationRequests");
@@ -48,11 +60,34 @@ export default function DashboardRequestsPage() {
       setLoading(false);
     }, (error) => {
       console.error("Error fetching registration requests:", error);
+      toast({
+        title: "Erreur de chargement",
+        description: "Impossible de récupérer les demandes d'inscription.",
+        variant: "destructive"
+      });
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
+  
+  const handleStatusChange = async (requestId: string, newStatus: RegistrationRequestStatus) => {
+    try {
+        const requestRef = doc(db, "registrationRequests", requestId);
+        await updateDoc(requestRef, { status: newStatus });
+        toast({
+            title: "Statut mis à jour",
+            description: `La demande a été marquée comme "${newStatus}".`
+        });
+    } catch(error) {
+        console.error("Error updating status:", error);
+        toast({
+            title: "Erreur",
+            description: "Impossible de mettre à jour le statut.",
+            variant: "destructive"
+        });
+    }
+  }
 
   const formatDate = (date: any) => {
     if (!date?.toDate) return 'Date inconnue';
@@ -64,6 +99,32 @@ export default function DashboardRequestsPage() {
       minute: '2-digit',
     });
   };
+  
+  const getStatusBadgeVariant = (status: RegistrationRequestStatus) => {
+    switch (status) {
+        case 'pending':
+            return 'secondary';
+        case 'contacted':
+            return 'default';
+        case 'approved':
+            return 'default';
+        case 'rejected':
+            return 'destructive';
+        default:
+            return 'secondary';
+    }
+  }
+  
+  const getStatusText = (status: RegistrationRequestStatus) => {
+    const texts = {
+        pending: 'En attente',
+        contacted: 'Contacté',
+        approved: 'Approuvé',
+        rejected: 'Rejeté',
+    };
+    return texts[status] || 'Inconnu';
+  }
+
 
   return (
     <Card>
@@ -81,7 +142,8 @@ export default function DashboardRequestsPage() {
               <TableHead>Nom</TableHead>
               <TableHead>Téléphone</TableHead>
               <TableHead>Type de commerce</TableHead>
-              <TableHead className="text-right">Status</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -92,26 +154,44 @@ export default function DashboardRequestsPage() {
                   <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-40" /></TableCell>
-                  <TableCell className="text-right"><Skeleton className="h-6 w-20 ml-auto" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                  <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                 </TableRow>
               ))
             ) : requests.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="h-24 text-center">
+                <TableCell colSpan={6} className="h-24 text-center">
                   Aucune demande pour le moment.
                 </TableCell>
               </TableRow>
             ) : (
               requests.map((request) => (
                 <TableRow key={request.id}>
-                  <TableCell className="text-muted-foreground">{formatDate(request.submittedAt)}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs">{formatDate(request.submittedAt)}</TableCell>
                   <TableCell className="font-medium">{request.name}</TableCell>
                   <TableCell>{request.phone}</TableCell>
                   <TableCell>{request.businessType}</TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant={request.status === 'pending' ? 'secondary' : 'default'}>
-                      {request.status === 'pending' ? 'En attente' : 'Contacté'}
+                  <TableCell>
+                    <Badge variant={getStatusBadgeVariant(request.status)}
+                      className={`${request.status === 'approved' ? 'bg-green-600' : ''}`}
+                    >
+                        {getStatusText(request.status)}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'pending')}>Marquer comme En attente</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'contacted')}>Marquer comme Contacté</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'approved')}>Marquer comme Approuvé</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'rejected')} className="text-destructive">Marquer comme Rejeté</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))
