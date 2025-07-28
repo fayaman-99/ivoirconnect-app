@@ -1,8 +1,7 @@
 
-
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, FormEvent, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
@@ -12,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Minus, Plus, ShoppingCart, MessageSquare, Send } from "lucide-react";
+import { Minus, Plus, ShoppingCart, MessageSquare, Send, Search } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +29,7 @@ export default function MenuPage() {
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState("");
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [paymentMethod, setPaymentMethod] = useState("espece");
@@ -129,6 +129,16 @@ export default function MenuPage() {
         });
         return () => unsubscribe();
     }, [chatSession]);
+
+    const filteredProducts = useMemo(() => {
+        if (!searchTerm) {
+            return products;
+        }
+        return products.filter(product => 
+            product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            product.description.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    }, [products, searchTerm]);
 
 
     const addToCart = (product: Product) => {
@@ -266,44 +276,67 @@ export default function MenuPage() {
             </header>
 
             <main className="container mx-auto p-4 pb-32">
+                 <div className="mb-8">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Rechercher un produit..."
+                            className="pl-10 w-full"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                </div>
+
                 {categories.length > 0 ? (
-                    categories.map(category => (
-                        <div key={category.name} className="mb-8">
-                            <h2 className="text-2xl font-bold text-primary mb-4">{category.name}</h2>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {products.filter(p => p.category === category.name).map(product => (
-                                    <Card key={product.id} className="overflow-hidden flex flex-col">
-                                        {product.imageUrl && (
-                                            <div className="relative w-full aspect-video">
-                                                <Image 
-                                                    src={product.imageUrl} 
-                                                    alt={product.name} 
-                                                    fill
-                                                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                                                    className="object-cover" 
-                                                />
+                    categories.map(category => {
+                        const productsInCategory = filteredProducts.filter(p => p.category === category.name);
+                        if (productsInCategory.length === 0) return null;
+
+                        return (
+                            <div key={category.name} className="mb-8">
+                                <h2 className="text-2xl font-bold text-primary mb-4">{category.name}</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {productsInCategory.map(product => (
+                                        <Card key={product.id} className="overflow-hidden flex flex-col">
+                                            {product.imageUrl && (
+                                                <div className="relative w-full aspect-video">
+                                                    <Image 
+                                                        src={product.imageUrl} 
+                                                        alt={product.name} 
+                                                        fill
+                                                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                                        className="object-cover" 
+                                                    />
+                                                </div>
+                                            )}
+                                            <div className="p-4 flex-grow flex flex-col">
+                                                <div className="flex-grow">
+                                                    <h3 className="font-bold text-lg">{product.name}</h3>
+                                                    <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
+                                                </div>
+                                                <div className="flex justify-between items-center mt-4">
+                                                    <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
+                                                    <Button onClick={() => addToCart(product)} size="sm">
+                                                        <Plus className="mr-2 h-4 w-4" /> Ajouter
+                                                    </Button>
+                                                </div>
                                             </div>
-                                        )}
-                                        <div className="p-4 flex-grow flex flex-col">
-                                            <div className="flex-grow">
-                                                <h3 className="font-bold text-lg">{product.name}</h3>
-                                                <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
-                                            </div>
-                                            <div className="flex justify-between items-center mt-4">
-                                                <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
-                                                <Button onClick={() => addToCart(product)} size="sm">
-                                                    <Plus className="mr-2 h-4 w-4" /> Ajouter
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </Card>
-                                ))}
+                                        </Card>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    ))
+                        )
+                    })
                 ) : (
                     <div className="text-center text-muted-foreground py-12">
                         <p>Aucun produit n'a été ajouté pour le moment.</p>
+                    </div>
+                )}
+                 {filteredProducts.length === 0 && products.length > 0 && (
+                    <div className="text-center text-muted-foreground py-12">
+                        <p>Aucun produit ne correspond à votre recherche.</p>
                     </div>
                 )}
             </main>
@@ -429,3 +462,5 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
