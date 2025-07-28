@@ -57,12 +57,12 @@ export const getChatSession = async (establishmentId: string, customerId: string
 
     const snapshot = await getDocs(q);
 
-    // Client-side filtering
+    // Client-side filtering for recent, non-deleted sessions
     const recentSessions = snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
         .filter(session => {
             const createdAt = session.createdAt?.toDate();
-            return !session.isDeleted && createdAt && createdAt >= twentyFourHoursAgo;
+            return createdAt && createdAt >= twentyFourHoursAgo;
         })
         .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
 
@@ -76,7 +76,6 @@ export const getChatSession = async (establishmentId: string, customerId: string
             createdAt: serverTimestamp(),
             lastMessage: "Nouvelle conversation",
             isReadByEstablishment: false,
-            isDeleted: false, 
         };
         const docRef = await addDoc(chatCollection, newSessionData);
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
@@ -146,5 +145,3 @@ export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage
         console.error("Error listening to messages:", error);
     });
 };
-
-    

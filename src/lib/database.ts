@@ -142,12 +142,9 @@ export async function deleteCategory(userId: string, categoryName: string) {
             const q = query(productsRef, where("category", "==", categoryName));
             
             const productsToDeleteSnapshot = await getDocs(q);
-            const batch = writeBatch(db);
             productsToDeleteSnapshot.forEach((productDoc) => {
-                batch.delete(productDoc.ref);
+                transaction.delete(productDoc.ref);
             });
-            await batch.commit();
-
         });
     } catch (error) {
         console.error("Error deleting category:", error);
@@ -174,18 +171,31 @@ export async function deleteProduct(userId: string, productId: string) {
 }
 
 /**
- * Archives a chat session by setting isDeleted to true.
- * @param sessionId The ID of the chat session to archive.
+ * Deletes a chat session and all its messages permanently.
+ * @param sessionId The ID of the chat session to delete.
  */
-export async function archiveChatSession(sessionId: string) {
+export async function deleteChatSession(sessionId: string) {
     if (!sessionId) {
         throw new Error("Session ID is required.");
     }
     try {
         const sessionRef = doc(db, "chats", sessionId);
-        await updateDoc(sessionRef, { isDeleted: true });
+        const messagesRef = collection(sessionRef, "messages");
+        
+        // Delete all messages in the subcollection
+        const messagesSnapshot = await getDocs(messagesRef);
+        const batch = writeBatch(db);
+        messagesSnapshot.forEach((doc) => {
+            batch.delete(doc.ref);
+        });
+        
+        // Delete the session document itself
+        batch.delete(sessionRef);
+
+        await batch.commit();
+
     } catch (error) {
-        console.error("Error archiving chat session:", error);
-        throw new Error("L'archivage de la conversation a échoué.");
+        console.error("Error deleting chat session:", error);
+        throw new Error("La suppression de la conversation a échoué.");
     }
 }

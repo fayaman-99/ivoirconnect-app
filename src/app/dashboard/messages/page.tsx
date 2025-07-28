@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
-import { archiveChatSession } from '@/lib/database';
+import { deleteChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -55,26 +55,21 @@ export default function DashboardMessagesPage() {
         setError(null);
         const chatsRef = collection(db, "chats");
         
-        // Simplified query to avoid complex index requirements.
-        // We will filter and sort on the client-side.
+        // We will filter and sort on the client-side to avoid complex indexes.
         const q = query(
             chatsRef, 
             where("establishmentId", "==", currentUser.uid)
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
-            
-            // Filter out deleted sessions and sort by date on the client
-            const processedSessions = allSessions
-                .filter(session => !session.isDeleted)
+            const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
                 .sort((a, b) => {
                     const dateA = a.createdAt?.toDate() || new Date(0);
                     const dateB = b.createdAt?.toDate() || new Date(0);
                     return dateB.getTime() - dateA.getTime();
                 });
 
-            setChatSessions(processedSessions);
+            setChatSessions(allSessions);
             setLoading(false);
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
@@ -112,21 +107,22 @@ export default function DashboardMessagesPage() {
         setNewMessage("");
     };
 
-    const handleArchiveConversation = async (sessionId: string) => {
+    const handleDeleteConversation = async (sessionId: string) => {
         try {
-            await archiveChatSession(sessionId);
+            await deleteChatSession(sessionId);
             if (selectedSession?.id === sessionId) {
                 setSelectedSession(null);
             }
             toast({
-                title: "Conversation archivée",
-                description: "La conversation a été archivée et masquée de la liste.",
+                title: "Conversation supprimée",
+                description: "La conversation a été supprimée définitivement.",
+                variant: "destructive"
             });
         } catch (error) {
-            console.error("Error archiving chat session:", error);
+            console.error("Error deleting chat session:", error);
             toast({
                 title: "Erreur",
-                description: "Impossible d'archiver la conversation.",
+                description: "Impossible de supprimer la conversation.",
                 variant: "destructive",
             });
         }
@@ -198,19 +194,19 @@ export default function DashboardMessagesPage() {
                                                     size="icon" 
                                                     className="absolute bottom-2 right-2 h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
                                                 >
-                                                    <Archive className="h-4 w-4 text-orange-600" />
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
-                                                    <AlertDialogTitle>Archiver la conversation ?</AlertDialogTitle>
+                                                    <AlertDialogTitle>Supprimer la conversation ?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        Cette action masquera la conversation de votre liste. Elle ne sera pas supprimée définitivement.
+                                                        Cette action est irréversible et supprimera définitivement la conversation et tous ses messages.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)} className="bg-orange-600 hover:bg-orange-600/90">Archiver</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
@@ -264,5 +260,3 @@ export default function DashboardMessagesPage() {
             </Card>
         </div>
     );
-
-    

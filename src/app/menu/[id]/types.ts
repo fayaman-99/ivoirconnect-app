@@ -58,7 +58,6 @@ export type ChatSession = {
     lastMessage?: string;
     createdAt: Timestamp;
     isReadByEstablishment: boolean;
-    isDeleted?: boolean; // Added for soft delete
 };
 
 export type ChatMessage = {
