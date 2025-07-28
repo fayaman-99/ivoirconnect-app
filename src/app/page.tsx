@@ -12,8 +12,6 @@ import { ArrowRight, ShoppingBasket, Settings, ClipboardList } from "lucide-reac
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
 import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
-
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -70,7 +68,6 @@ function RegistrationForm() {
   )
 }
 
-
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen">
@@ -107,8 +104,8 @@ export default function Home() {
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
                    <Button asChild size="lg">
-                    <Link href="/signup">
-                      Démarrer gratuitement
+                    <Link href="#contact">
+                      Devenir partenaire
                     </Link>
                   </Button>
                 </div>

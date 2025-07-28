@@ -14,7 +14,6 @@ import {
   User,
   LogOut,
   MessageSquare,
-  ClipboardList,
 } from "lucide-react";
 import {
   usePathname
@@ -69,7 +68,6 @@ export default function DashboardLayout({
   const navItems = [
     { href: "/dashboard", icon: LayoutGrid, label: "Commandes" },
     { href: "/dashboard/products", icon: Package, label: "Produits" },
-    { href: "/dashboard/requests", icon: ClipboardList, label: "Demandes" },
     { href: "/dashboard/messages", icon: MessageSquare, label: "Messages" },
     { href: "/dashboard/settings", icon: Settings2, label: "Paramètres" },
   ];
