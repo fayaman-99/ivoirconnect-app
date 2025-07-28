@@ -45,8 +45,6 @@ export default function SignupPage() {
         logoUrl: "",
         whatsappNumber: "",
         categories: [], // Initialize categories array
-        cinetpayApiKey: "",
-        cinetpaySiteId: "",
       });
 
       // Redirect to dashboard

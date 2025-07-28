@@ -22,8 +22,6 @@ export type EstablishmentData = {
     logoUrl: string;
     whatsappNumber?: string;
     categories: Category[];
-    cinetpayApiKey?: string;
-    cinetpaySiteId?: string;
 };
 
 
@@ -186,75 +184,4 @@ export async function archiveChatSession(sessionId: string) {
         console.error("Error archiving chat session:", error);
         throw new Error("L'archivage de la conversation a échoué.");
     }
-}
-
-/**
- * Deletes a chat session and all its messages.
- * This is a 'hard delete' and is irreversible.
- * @param sessionId The ID of the chat session to delete.
- */
-export async function deleteChatSession(sessionId: string) {
-    if (!sessionId) {
-        throw new Error("Session ID is required for deletion.");
-    }
-
-    try {
-        const sessionRef = doc(db, "chats", sessionId);
-        const messagesRef = collection(sessionRef, "messages");
-
-        // Delete all messages in the subcollection
-        const messagesSnapshot = await getDocs(messagesRef);
-        const batch = writeBatch(db);
-        messagesSnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-        await batch.commit();
-
-        // Delete the parent chat session document
-        await deleteDoc(sessionRef);
-
-    } catch (error) {
-        console.error("Error deleting chat session:", error);
-        // We re-throw a more user-friendly error, but the original error
-        // will still be in the console log.
-        throw new Error("La suppression de la conversation a échoué.");
-    }
-}
-
-/**
- * Deletes all archived chat sessions for a given establishment.
- * @param establishmentId The ID of the establishment.
- */
-export async function deleteAllArchivedChats(establishmentId: string) {
-    if (!establishmentId) {
-        throw new Error("Establishment ID is required.");
-    }
-
-    const chatsQuery = query(
-        collection(db, 'chats'), 
-        where('establishmentId', '==', establishmentId),
-        where('isArchived', '==', true)
-    );
-
-    const snapshot = await getDocs(chatsQuery);
-
-    if (snapshot.empty) {
-        return; // No archived chats to delete
-    }
-
-    const batch = writeBatch(db);
-
-    for (const chatDoc of snapshot.docs) {
-        // First, delete messages in the subcollection
-        const messagesRef = collection(chatDoc.ref, 'messages');
-        const messagesSnapshot = await getDocs(messagesRef);
-        messagesSnapshot.forEach(messageDoc => {
-            batch.delete(messageDoc.ref);
-        });
-
-        // Then, delete the chat document itself
-        batch.delete(chatDoc.ref);
-    }
-
-    await batch.commit();
 }

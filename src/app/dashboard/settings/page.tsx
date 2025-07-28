@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, Upload, KeyRound, Building } from "lucide-react";
+import { Eye, Upload } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
@@ -24,7 +24,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { saveEstablishmentSettings } from "@/lib/database";
 import type { Category } from "../products/types";
-import { Separator } from "@/components/ui/separator";
 
 
 type EstablishmentData = {
@@ -35,8 +34,6 @@ type EstablishmentData = {
     logoUrl: string;
     whatsappNumber?: string;
     categories: Category[];
-    cinetpayApiKey?: string;
-    cinetpaySiteId?: string;
 };
 
 const initialFormData: EstablishmentData = {
@@ -47,8 +44,6 @@ const initialFormData: EstablishmentData = {
     logoUrl: '',
     whatsappNumber: '',
     categories: [],
-    cinetpayApiKey: '',
-    cinetpaySiteId: '',
 };
 
 export default function DashboardSettingsPage() {
@@ -75,7 +70,7 @@ export default function DashboardSettingsPage() {
             });
             setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', categories: [], cinetpayApiKey: '', cinetpaySiteId: ''};
+             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', categories: []};
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -287,54 +282,6 @@ export default function DashboardSettingsPage() {
                   />
               </div>
           </CardContent>
-      </Card>
-      
-      <Card>
-        <CardHeader>
-            <CardTitle>Intégration de Paiement</CardTitle>
-            <CardDescription>Connectez votre compte CinetPay pour accepter les paiements en ligne (Mobile Money, Carte bancaire).</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-6">
-            <div className="grid md:grid-cols-2 gap-6">
-                <div className="grid gap-3">
-                    <Label htmlFor="cinetpaySiteId">CinetPay - Site ID</Label>
-                    <div className="relative">
-                        <Building className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            id="cinetpaySiteId" 
-                            name="cinetpaySiteId"
-                            value={formData.cinetpaySiteId || ''}
-                            onChange={handleInputChange}
-                            placeholder="Votre Site ID"
-                            className="pl-8" 
-                            disabled={isSaving}
-                        />
-                    </div>
-                </div>
-                 <div className="grid gap-3">
-                    <Label htmlFor="cinetpayApiKey">CinetPay - Clé API (API Key)</Label>
-                     <div className="relative">
-                        <KeyRound className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            id="cinetpayApiKey"
-                            name="cinetpayApiKey"
-                            type="password"
-                            value={formData.cinetpayApiKey || ''}
-                            onChange={handleInputChange}
-                            placeholder="Votre clé API secrète"
-                            className="pl-8"
-                            disabled={isSaving}
-                        />
-                    </div>
-                </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-                Vous pouvez trouver ces informations sur votre tableau de bord CinetPay. Votre clé API est secrète et ne sera jamais affichée publiquement.
-            </p>
-        </CardContent>
-      </Card>
-
-      <Card>
           <CardFooter className="border-t px-6 py-4">
               <Button type="submit" disabled={isSaving}>
                 {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
