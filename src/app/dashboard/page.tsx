@@ -34,13 +34,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -49,39 +42,11 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Store, Truck, CheckCircle, Clock, XCircle, ShoppingCart } from "lucide-react";
+import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
-
-
-type OrderStatus = "En attente" | "Livré" | "Annulé";
-
-type OrderItem = {
-    productId: string;
-    name: string;
-    quantity: number;
-    price: number;
-};
-
-type Order = { 
-  id: string; 
-  customer: string; 
-  createdAt: any;
-  status: OrderStatus;
-  type: "Sur place" | "Livraison"; 
-  total: number;
-  items: OrderItem[];
-  phone?: string;
-  address?: string;
-  paymentMethod?: string;
-};
-
-const statusConfig: Record<OrderStatus, { label: string; icon: React.FC<{className?: string}>; color: string }> = {
-  "En attente": { label: "En attente", icon: Clock, color: "text-amber-600" },
-  "Livré": { label: "Livré", icon: CheckCircle, color: "text-green-600" },
-  "Annulé": { label: "Annulé", icon: XCircle, color: "text-red-600" },
-};
+import { OrderStatusSelector, statusConfig } from "./OrderStatusSelector";
+import type { Order, OrderStatus } from "./types";
 
 
 export default function DashboardOrdersPage() {
@@ -131,11 +96,15 @@ export default function DashboardOrdersPage() {
   
   const formatDate = (date: any) => {
     if (!date) return 'Date inconnue';
+    // Check if it's a Firestore Timestamp and convert it
+    if (date.toDate && typeof date.toDate === 'function') {
+      date = date.toDate();
+    }
     if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
     return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
-  const renderOrderItems = (items: OrderItem[]) => {
+  const renderOrderItems = (items: Order['items']) => {
     const displayLimit = 2;
     const itemsToShow = items.slice(0, displayLimit);
     const remainingCount = items.length - displayLimit;
@@ -168,7 +137,7 @@ export default function DashboardOrdersPage() {
           Array.from({ length: 5 }).map((_, index) => (
             <TableRow key={index}>
               <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-              <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-28" /></TableCell>
+              <TableCell className="hidden sm:table-cell"><Skeleton className="h-9 w-32" /></TableCell>
               <TableCell><Skeleton className="h-5 w-48" /></TableCell>
               <TableCell className="text-right hidden sm:table-cell"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
               <TableCell><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
@@ -181,25 +150,11 @@ export default function DashboardOrdersPage() {
             <div className="text-xs text-muted-foreground mt-1">{formatDate(order.createdAt)}</div>
           </TableCell>
            <TableCell className="hidden sm:table-cell">
-              <Select value={order.status} onValueChange={(newStatus: OrderStatus) => handleStatusChange(order.id, newStatus)}>
-                <SelectTrigger className={cn("w-36 text-sm h-9", statusConfig[order.status]?.color)}>
-                  <SelectValue placeholder="Changer le statut" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.keys(statusConfig).map(statusKey => {
-                    const statusInfo = statusConfig[statusKey as OrderStatus];
-                    const Icon = statusInfo.icon;
-                    return (
-                      <SelectItem key={statusKey} value={statusKey} className={statusInfo.color}>
-                        <div className="flex items-center gap-2">
-                           <Icon className="h-4 w-4" />
-                           <span>{statusInfo.label}</span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+              <OrderStatusSelector 
+                orderId={order.id}
+                currentStatus={order.status}
+                onStatusChange={handleStatusChange}
+              />
             </TableCell>
           <TableCell>{renderOrderItems(order.items)}</TableCell>
           <TableCell className="text-right hidden sm:table-cell">{order.total.toLocaleString('fr-FR')} FCFA</TableCell>
