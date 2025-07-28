@@ -51,6 +51,64 @@ import type { Order, OrderStatus } from "./types";
 import { useReactToPrint } from 'react-to-print';
 
 
+const OrderReceipt = ({ order }: { order: Order | null }) => {
+    if (!order) return null;
+    
+    const formatDate = (date: any) => {
+        if (!date) return 'Date inconnue';
+        if (date.toDate && typeof date.toDate === 'function') {
+            date = date.toDate();
+        }
+        if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
+        return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    return (
+        <div className="space-y-4 p-4">
+            <div className="text-center">
+                <h2 className="text-xl font-bold">Reçu de commande</h2>
+                <p className="text-sm text-muted-foreground">
+                    Commande #{order.id.substring(0, 6)}... &bull; {formatDate(order.createdAt)}
+                </p>
+            </div>
+            <Separator />
+            <div>
+                <h3 className="font-semibold text-sm mb-2">Informations client</h3>
+                <div className="text-sm text-muted-foreground space-y-1">
+                <p><span className="font-medium text-foreground">Client :</span> {order.customer}</p>
+                <p><span className="font-medium text-foreground">Téléphone :</span> {order.phone || 'Non fourni'}</p>
+                <p><span className="font-medium text-foreground">Adresse / Table :</span> {order.address || 'Non fournie'}</p>
+                <p><span className="font-medium text-foreground">Paiement :</span> {order.paymentMethod || 'Non spécifié'}</p>
+                </div>
+            </div>
+            <Separator />
+            <div>
+                <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" />
+                Panier
+                </h3>
+                <div className="space-y-2">
+                {order.items.map((item) => (
+                    <div key={item.productId} className="flex justify-between items-center text-sm">
+                    <div>
+                        <p className="font-medium">{item.name}</p>
+                        <p className="text-muted-foreground">Quantité : {item.quantity}</p>
+                    </div>
+                    <p className="text-muted-foreground">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
+                    </div>
+                ))}
+                </div>
+            </div>
+            <Separator />
+            <div className="flex justify-between font-bold text-lg">
+                <span>Total</span>
+                <span>{order.total.toLocaleString('fr-FR')} FCFA</span>
+            </div>
+        </div>
+  );
+};
+
+
 export default function DashboardOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -103,7 +161,6 @@ export default function DashboardOrdersPage() {
   
   const formatDate = (date: any) => {
     if (!date) return 'Date inconnue';
-    // Check if it's a Firestore Timestamp and convert it
     if (date.toDate && typeof date.toDate === 'function') {
       date = date.toDate();
     }
@@ -227,47 +284,14 @@ export default function DashboardOrdersPage() {
       </TableRow>
     </TableHeader>
   );
-  
-  const OrderReceipt = ({ order }: { order: Order }) => (
-    <div className="space-y-4">
-        <div>
-            <h3 className="font-semibold text-sm mb-2">Informations client</h3>
-            <div className="text-sm text-muted-foreground space-y-1">
-            <p><span className="font-medium text-foreground">Client :</span> {order.customer}</p>
-            <p><span className="font-medium text-foreground">Téléphone :</span> {order.phone || 'Non fourni'}</p>
-            <p><span className="font-medium text-foreground">Adresse / Table :</span> {order.address || 'Non fournie'}</p>
-            <p><span className="font-medium text-foreground">Paiement :</span> {order.paymentMethod || 'Non spécifié'}</p>
-            </div>
-        </div>
-        <Separator />
-        <div>
-            <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
-            <ShoppingCart className="h-4 w-4" />
-            Panier
-            </h3>
-            <div className="space-y-2">
-            {order.items.map((item) => (
-                <div key={item.productId} className="flex justify-between items-center text-sm">
-                <div>
-                    <p className="font-medium">{item.name}</p>
-                    <p className="text-muted-foreground">Quantité : {item.quantity}</p>
-                </div>
-                <p className="text-muted-foreground">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
-                </div>
-            ))}
-            </div>
-        </div>
-        <Separator />
-        <div className="flex justify-between font-bold text-lg">
-            <span>Total</span>
-            <span>{order.total.toLocaleString('fr-FR')} FCFA</span>
-        </div>
-    </div>
-  );
-
 
   return (
     <>
+      <div style={{ display: 'none' }}>
+          <div ref={printRef}>
+              <OrderReceipt order={selectedOrder} />
+          </div>
+      </div>
       <Tabs defaultValue="all">
         <div className="flex items-center">
           <TabsList>
@@ -323,17 +347,14 @@ export default function DashboardOrdersPage() {
       
       {selectedOrder && (
         <Dialog open={!!selectedOrder} onOpenChange={(isOpen) => !isOpen && setSelectedOrder(null)}>
-          <DialogContent className="sm:max-w-md printable-area">
-            <div ref={printRef} className="print-content">
+          <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                 <DialogTitle>Détails de la commande</DialogTitle>
-                <DialogDescription>
-                    Commande #{selectedOrder.id.substring(0, 6)}... &bull; {formatDate(selectedOrder.createdAt)}
-                </DialogDescription>
                 </DialogHeader>
-                <OrderReceipt order={selectedOrder} />
-            </div>
-            <DialogFooter className="non-printable">
+                <div className="-m-6 mt-0">
+                    <OrderReceipt order={selectedOrder} />
+                </div>
+            <DialogFooter className="mt-6">
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="mr-2 h-4 w-4" />
                 Imprimer
@@ -346,3 +367,5 @@ export default function DashboardOrdersPage() {
     </>
   );
 }
+
+    
