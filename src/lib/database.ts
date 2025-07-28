@@ -22,6 +22,7 @@ export type EstablishmentData = {
     slug: string;
     openingHours: string;
     logoUrl: string;
+    whatsappNumber?: string;
     categories: Category[];
 };
 
@@ -188,4 +189,3 @@ export async function archiveChatSession(sessionId: string) {
         throw new Error("L'archivage de la conversation a échoué.");
     }
 }
-

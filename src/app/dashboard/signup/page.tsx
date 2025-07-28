@@ -42,6 +42,7 @@ export default function SignupPage() {
         slug: slug,
         description: "",
         openingHours: "",
+        whatsappNumber: "",
         logoUrl: "",
       });
 

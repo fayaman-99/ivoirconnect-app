@@ -3,6 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,6 +22,12 @@ import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAnonymousCustomerId, getChatSession, onNewMessage, sendMessage } from './chat-service';
 import 'uuid';
+
+const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.35 3.43 16.84L2.05 22L7.31 20.62C8.75 21.39 10.36 21.82 12.04 21.82C17.5 21.82 21.95 17.37 21.95 11.91C21.95 6.45 17.5 2 12.04 2M12.04 3.67C16.56 3.67 20.28 7.38 20.28 11.91C20.28 16.44 16.56 20.15 12.04 20.15C10.48 20.15 8.99 19.76 7.67 19.03L7.15 18.73L4.5 19.55L5.33 17L5.03 16.47C4.24 15.13 3.8 13.57 3.8 11.91C3.8 7.38 7.52 3.67 12.04 3.67M9.13 7.82C8.91 7.32 8.68 7.31 8.5 7.31C8.35 7.31 8.1 7.31 7.85 7.31C7.6 7.31 7.29 7.4 7.03 7.65C6.77 7.9 6.13 8.5 6.13 9.71C6.13 10.92 7.06 12.11 7.21 12.31C7.36 12.52 9.05 15.11 11.64 16.15C13.84 17.06 14.26 16.87 14.68 16.82C15.1 16.77 16.24 16.16 16.49 15.54C16.74 14.92 16.74 14.39 16.64 14.29C16.54 14.19 16.39 14.14 16.14 14.04C15.89 13.94 14.75 13.38 14.5 13.28C14.25 13.18 14.09 13.13 13.94 13.33C13.79 13.53 13.28 14.14 13.13 14.29C12.98 14.44 12.83 14.49 12.58 14.39C12.33 14.29 11.41 13.97 10.29 13C9.37 12.23 8.76 11.33 8.59 11.03C8.42 10.73 8.54 10.59 8.69 10.44C8.82 10.31 8.97 10.11 9.12 9.96C9.27 9.81 9.32 9.71 9.42 9.56C9.52 9.41 9.47 9.26 9.37 9.06C9.27 8.86 8.82 7.72 8.62 7.22" />
+    </svg>
+);
 
 
 export default function MenuPage() {
@@ -104,6 +111,7 @@ export default function MenuPage() {
                     description: establishmentData.description,
                     slug: establishmentData.slug,
                     openingHours: establishmentData.openingHours,
+                    whatsappNumber: establishmentData.whatsappNumber,
                     logoUrl: establishmentData.logoUrl,
                 };
                 
@@ -288,6 +296,14 @@ export default function MenuPage() {
                     )}
                     <h1 className="text-2xl sm:text-3xl font-bold text-primary">{establishment.name}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl text-sm sm:text-base">{establishment.description}</p>
+                    {establishment.whatsappNumber && (
+                        <Button variant="outline" size="sm" asChild className="mt-4">
+                            <Link href={`https://wa.me/${establishment.whatsappNumber.replace(/\s+/g, '')}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                                <WhatsAppIcon className="h-5 w-5 text-green-600" />
+                                Contacter sur WhatsApp
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             </header>
 

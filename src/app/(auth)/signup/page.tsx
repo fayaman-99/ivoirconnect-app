@@ -43,6 +43,7 @@ export default function SignupPage() {
         description: "",
         openingHours: "",
         logoUrl: "",
+        whatsappNumber: "",
         categories: [], // Initialize categories array
       });
 

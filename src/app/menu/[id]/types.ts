@@ -24,6 +24,7 @@ export type Establishment = {
     description: string;
     slug: string;
     openingHours: string;
+    whatsappNumber?: string;
     logoUrl?: string;
 }
 

@@ -32,6 +32,7 @@ type EstablishmentData = {
     slug: string;
     openingHours: string;
     logoUrl: string;
+    whatsappNumber?: string;
     categories: Category[];
 };
 
@@ -41,6 +42,7 @@ const initialFormData: EstablishmentData = {
     slug: '',
     openingHours: '',
     logoUrl: '',
+    whatsappNumber: '',
     categories: [],
 };
 
@@ -68,7 +70,7 @@ export default function DashboardSettingsPage() {
             });
             setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', logoUrl: '', categories: []};
+             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', categories: []};
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -229,18 +231,33 @@ export default function DashboardSettingsPage() {
                 </div>
               )}
 
-              <div className="grid gap-3">
-                  <Label htmlFor="name">Nom de l'établissement</Label>
-                  <Input
-                  id="name"
-                  name="name"
-                  type="text"
-                  className="w-full"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  required
-                  disabled={isSaving}
-                  />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid gap-3">
+                    <Label htmlFor="name">Nom de l'établissement</Label>
+                    <Input
+                    id="name"
+                    name="name"
+                    type="text"
+                    className="w-full"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    required
+                    disabled={isSaving}
+                    />
+                </div>
+                <div className="grid gap-3">
+                    <Label htmlFor="whatsappNumber">Numéro WhatsApp</Label>
+                    <Input
+                    id="whatsappNumber"
+                    name="whatsappNumber"
+                    type="tel"
+                    className="w-full"
+                    value={formData.whatsappNumber || ''}
+                    onChange={handleInputChange}
+                    placeholder="Ex: 0701020304"
+                    disabled={isSaving}
+                    />
+                </div>
               </div>
               <div className="grid gap-3">
                   <Label htmlFor="description">Description</Label>
