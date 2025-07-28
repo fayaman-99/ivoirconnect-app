@@ -61,10 +61,10 @@ export default function DashboardMessagesPage() {
         const q = query(
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
-            where("createdAt", ">=", twentyFourHoursAgoTimestamp),
-            where("isDeleted", "!=", true) // Exclude deleted chats
-            // Removed orderBy("createdAt", "desc") to avoid needing a composite index immediately.
-            // The user must create the index in the Firebase console.
+            where("isDeleted", "!=", true),
+            where("createdAt", ">=", twentyFourHoursAgoTimestamp)
+            // Removed orderBy to prevent index errors while it's being created.
+            // We will sort manually after fetching.
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
@@ -75,24 +75,22 @@ export default function DashboardMessagesPage() {
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
-            // This specific error code often means a composite index is required.
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                const errorMessage = `La base de données nécessite un index. Si vous venez de le créer, veuillez patienter quelques minutes. Sinon, veuillez suivre le lien dans la console du navigateur (F12) pour créer l'index manquant, puis actualisez la page.`;
-                setError(errorMessage);
+                description = `L'index de la base de données est probablement en cours de création. Veuillez patienter quelques minutes, puis actualisez la page. Si l'erreur persiste, suivez le lien dans la console (F12) pour créer l'index manquant.`;
                 toast({
                     title: "Action requise (ou un peu de patience)",
-                    description: "La base de données nécessite un index. Si vous venez de le créer, attendez quelques minutes. Sinon, consultez la console du navigateur (F12) pour obtenir le lien de création.",
+                    description: "L'index de la base de données est en cours de création. Patientez quelques minutes.",
                     variant: "destructive",
-                    duration: 20000 // Keep the toast longer
+                    duration: 20000 
                 });
-            } else {
-                 setError(description);
             }
+            setError(description);
             setLoading(false);
         });
 
         return () => unsubscribeSessions();
     }, [currentUser, toast]);
+
 
     useEffect(() => {
         if (!selectedSession?.id) {
@@ -127,7 +125,7 @@ export default function DashboardMessagesPage() {
                 description: "La conversation a été archivée et masquée de la liste.",
             });
         } catch (error) {
-            console.error("Error deleting chat session:", error);
+            console.error("Error archiving chat session:", error);
             toast({
                 title: "Erreur",
                 description: "Impossible d'archiver la conversation.",
@@ -162,7 +160,7 @@ export default function DashboardMessagesPage() {
                         {loading && <ChatListSkeleton />}
                         {!loading && error && (
                              <div className="text-center p-8 text-destructive">
-                                <p className="font-semibold">Erreur</p>
+                                <p className="font-semibold">Erreur de chargement</p>
                                 <p className="text-sm">{error}</p>
                             </div>
                         )}
@@ -185,7 +183,7 @@ export default function DashboardMessagesPage() {
                                             )}
                                         >
                                             {!session.isReadByEstablishment && (
-                                                <span className="absolute top-3 right-3 h-3 w-3 rounded-full bg-accent"></span>
+                                                <span className="absolute top-3 right-3 h-3 w-3 rounded-full bg-accent animate-pulse"></span>
                                             )}
                                             <div className="p-2 bg-muted rounded-full">
                                                 <UserIcon className="h-5 w-5 text-muted-foreground" />
@@ -269,3 +267,6 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
+
+
+    
