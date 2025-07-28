@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, onSnapshot, doc, updateDoc, orderBy } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -37,7 +37,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -46,67 +45,68 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart, FileDown, Printer } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
-import { OrderStatusSelector, statusConfig } from "./OrderStatusSelector";
+import { OrderStatusSelector } from "./OrderStatusSelector";
 import type { Order, OrderStatus } from "./types";
 import { useReactToPrint } from 'react-to-print';
 
+// OrderReceipt must be a class component for react-to-print to work without findDOMNode
+class OrderReceipt extends React.Component<{ order: Order | null }> {
+    render() {
+        const { order } = this.props;
+        if (!order) return null;
 
-const OrderReceipt = ({ order }: { order: Order | null }) => {
-    if (!order) return null;
-    
-    const formatDate = (date: any) => {
-        if (!date) return 'Date inconnue';
-        if (date.toDate && typeof date.toDate === 'function') {
-            date = date.toDate();
+        const formatDate = (date: any) => {
+            if (!date) return 'Date inconnue';
+            const d = date?.toDate ? date.toDate() : new Date(date);
+            if (isNaN(d.getTime())) return 'Date invalide';
+            return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         }
-        if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
-        return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    }
 
-    return (
-        <div className="space-y-4 p-4">
-            <div className="text-center">
-                <h2 className="text-xl font-bold">Reçu de commande</h2>
-                <p className="text-sm text-muted-foreground">
-                    Commande #{order.id.substring(0, 6)}... &bull; {formatDate(order.createdAt)}
-                </p>
-            </div>
-            <Separator />
-            <div>
-                <h3 className="font-semibold text-sm mb-2">Informations client</h3>
-                <div className="text-sm text-muted-foreground space-y-1">
-                <p><span className="font-medium text-foreground">Client :</span> {order.customer}</p>
-                <p><span className="font-medium text-foreground">Téléphone :</span> {order.phone || 'Non fourni'}</p>
-                <p><span className="font-medium text-foreground">Adresse / Table :</span> {order.address || 'Non fournie'}</p>
-                <p><span className="font-medium text-foreground">Paiement :</span> {order.paymentMethod || 'Non spécifié'}</p>
+        return (
+            <div className="space-y-4 p-4">
+                <div className="text-center">
+                    <h2 className="text-xl font-bold">Reçu de commande</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Commande #{order.id.substring(0, 6)}... &bull; {formatDate(order.createdAt)}
+                    </p>
+                </div>
+                <Separator />
+                <div>
+                    <h3 className="font-semibold text-sm mb-2">Informations client</h3>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                        <p><span className="font-medium text-foreground">Client :</span> {order.customer}</p>
+                        <p><span className="font-medium text-foreground">Téléphone :</span> {order.phone || 'Non fourni'}</p>
+                        <p><span className="font-medium text-foreground">Adresse / Table :</span> {order.address || 'Non fournie'}</p>
+                        <p><span className="font-medium text-foreground">Paiement :</span> {order.paymentMethod || 'Non spécifié'}</p>
+                    </div>
+                </div>
+                <Separator />
+                <div>
+                    <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
+                        <ShoppingCart className="h-4 w-4" />
+                        Panier
+                    </h3>
+                    <div className="space-y-2">
+                        {order.items.map((item) => (
+                            <div key={item.productId} className="flex justify-between items-center text-sm">
+                                <div>
+                                    <p className="font-medium">{item.name}</p>
+                                    <p className="text-muted-foreground">Quantité : {item.quantity}</p>
+                                </div>
+                                <p className="text-muted-foreground">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg">
+                    <span>Total</span>
+                    <span>{order.total.toLocaleString('fr-FR')} FCFA</span>
                 </div>
             </div>
-            <Separator />
-            <div>
-                <h3 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4" />
-                Panier
-                </h3>
-                <div className="space-y-2">
-                {order.items.map((item) => (
-                    <div key={item.productId} className="flex justify-between items-center text-sm">
-                    <div>
-                        <p className="font-medium">{item.name}</p>
-                        <p className="text-muted-foreground">Quantité : {item.quantity}</p>
-                    </div>
-                    <p className="text-muted-foreground">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
-                    </div>
-                ))}
-                </div>
-            </div>
-            <Separator />
-            <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
-                <span>{order.total.toLocaleString('fr-FR')} FCFA</span>
-            </div>
-        </div>
-  );
-};
+        );
+    }
+}
 
 
 export default function DashboardOrdersPage() {
@@ -114,7 +114,7 @@ export default function DashboardOrdersPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const printRef = useRef(null);
+  const printRef = useRef<OrderReceipt>(null);
 
   const handlePrint = useReactToPrint({
     content: () => printRef.current,
@@ -140,7 +140,8 @@ export default function DashboardOrdersPage() {
       const ordersList = snapshot.docs.map(doc => ({ 
         id: doc.id, 
         ...doc.data(),
-        createdAt: doc.data().createdAt?.toDate() // Convert Firestore Timestamp to Date
+        // Convert Firestore Timestamp to something serializable if needed, but Date is fine here
+        createdAt: doc.data().createdAt 
       } as Order));
       setOrders(ordersList);
       setLoading(false);
@@ -161,11 +162,9 @@ export default function DashboardOrdersPage() {
   
   const formatDate = (date: any) => {
     if (!date) return 'Date inconnue';
-    if (date.toDate && typeof date.toDate === 'function') {
-      date = date.toDate();
-    }
-    if (typeof date.toLocaleDateString !== 'function') return 'Date invalide';
-    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const d = date?.toDate ? date.toDate() : new Date(date);
+    if (isNaN(d.getTime())) return 'Date invalide';
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
   const renderOrderItems = (items: Order['items']) => {
@@ -288,9 +287,7 @@ export default function DashboardOrdersPage() {
   return (
     <>
       <div style={{ display: 'none' }}>
-          <div ref={printRef}>
-              <OrderReceipt order={selectedOrder} />
-          </div>
+          <OrderReceipt ref={printRef} order={selectedOrder} />
       </div>
       <Tabs defaultValue="all">
         <div className="flex items-center">
@@ -367,5 +364,3 @@ export default function DashboardOrdersPage() {
     </>
   );
 }
-
-    
