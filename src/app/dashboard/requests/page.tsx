@@ -25,10 +25,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, CheckCircle, Clock, XCircle, Phone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type RegistrationRequestStatus = "pending" | "contacted" | "approved" | "rejected";
@@ -77,7 +78,7 @@ export default function DashboardRequestsPage() {
         await updateDoc(requestRef, { status: newStatus });
         toast({
             title: "Statut mis à jour",
-            description: `La demande a été marquée comme "${newStatus}".`
+            description: `La demande a été marquée comme "${getStatusText(newStatus)}".`
         });
     } catch(error) {
         console.error("Error updating status:", error);
@@ -107,7 +108,7 @@ export default function DashboardRequestsPage() {
         case 'contacted':
             return 'default';
         case 'approved':
-            return 'default';
+            return 'default'; // Will be styled with custom class
         case 'rejected':
             return 'destructive';
         default:
@@ -125,6 +126,27 @@ export default function DashboardRequestsPage() {
     return texts[status] || 'Inconnu';
   }
 
+  const StatusDropdown = ({ request }: { request: RegistrationRequest }) => (
+    <DropdownMenuContent>
+      <DropdownMenuLabel>Changer le statut</DropdownMenuLabel>
+      <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'pending')}>
+        <Clock className="mr-2 h-4 w-4" />
+        En attente
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'contacted')}>
+        <Phone className="mr-2 h-4 w-4" />
+        Contacté
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'approved')}>
+        <CheckCircle className="mr-2 h-4 w-4" />
+        Approuvé
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'rejected')} className="text-destructive">
+        <XCircle className="mr-2 h-4 w-4" />
+        Rejeté
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
 
   return (
     <Card>
@@ -154,7 +176,7 @@ export default function DashboardRequestsPage() {
                   <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-40" /></TableCell>
-                  <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
                   <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                 </TableRow>
               ))
@@ -172,25 +194,26 @@ export default function DashboardRequestsPage() {
                   <TableCell>{request.phone}</TableCell>
                   <TableCell>{request.businessType}</TableCell>
                   <TableCell>
-                    <Badge variant={getStatusBadgeVariant(request.status)}
-                      className={`${request.status === 'approved' ? 'bg-green-600' : ''}`}
-                    >
-                        {getStatusText(request.status)}
-                    </Badge>
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Badge variant={getStatusBadgeVariant(request.status)}
+                            className={`cursor-pointer ${request.status === 'approved' ? 'bg-green-600 hover:bg-green-600/80 text-white' : ''}`}
+                            >
+                                {getStatusText(request.status)}
+                            </Badge>
+                        </DropdownMenuTrigger>
+                        <StatusDropdown request={request} />
+                    </DropdownMenu>
                   </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon">
                           <MoreHorizontal className="h-4 w-4" />
+                          <span className="sr-only">Actions</span>
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'pending')}>Marquer comme En attente</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'contacted')}>Marquer comme Contacté</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'approved')}>Marquer comme Approuvé</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'rejected')} className="text-destructive">Marquer comme Rejeté</DropdownMenuItem>
-                      </DropdownMenuContent>
+                       <StatusDropdown request={request} />
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
