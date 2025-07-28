@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 
 const RegistrationRequestSchema = z.object({
   name: z.string().min(2, { message: 'Le nom est requis.' }),
+  email: z.string().email({ message: 'Veuillez entrer une adresse email valide.' }),
   phone: z.string().min(10, { message: 'Le numéro de téléphone est requis.' }),
   businessType: z.string().min(2, { message: 'Le type de commerce est requis.' }),
 });
@@ -15,6 +16,7 @@ const RegistrationRequestSchema = z.object({
 export type State = {
   errors?: {
     name?: string[];
+    email?: string[];
     phone?: string[];
     businessType?: string[];
   };
@@ -25,6 +27,7 @@ export type State = {
 export async function createRegistrationRequest(prevState: State, formData: FormData) {
   const validatedFields = RegistrationRequestSchema.safeParse({
     name: formData.get('name'),
+    email: formData.get('email'),
     phone: formData.get('phone'),
     businessType: formData.get('businessType'),
   });
@@ -37,12 +40,13 @@ export async function createRegistrationRequest(prevState: State, formData: Form
     };
   }
 
-  const { name, phone, businessType } = validatedFields.data;
+  const { name, email, phone, businessType } = validatedFields.data;
 
   try {
     const requestsCollection = collection(db, 'registrationRequests');
     await addDoc(requestsCollection, {
       name,
+      email,
       phone,
       businessType,
       submittedAt: serverTimestamp(),

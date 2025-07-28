@@ -53,6 +53,11 @@ function RegistrationForm() {
         <Input id="name" name="name" placeholder="John Doe" required />
         {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
       </div>
+       <div className="grid gap-2">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" placeholder="m@example.com" required />
+        {state.errors?.email && <p className="text-sm font-medium text-destructive">{state.errors.email[0]}</p>}
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="phone">Numéro de téléphone</Label>
         <Input id="phone" name="phone" type="tel" placeholder="0701020304" required />
