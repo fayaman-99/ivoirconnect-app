@@ -65,11 +65,7 @@ export default function DashboardMessagesPage() {
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const twentyFourHoursAgo = Timestamp.now().toMillis() - 24 * 60 * 60 * 1000;
-            const sessions = snapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
-                .filter(session => session.createdAt && session.createdAt.toMillis() >= twentyFourHoursAgo);
-            
+            const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
             setChatSessions(sessions);
             setLoading(false);
         }, (err: any) => {
@@ -135,7 +131,7 @@ export default function DashboardMessagesPage() {
     };
     
     const getCustomerDisplayName = (session: ChatSession) => {
-        if (session.customerId) {
+        if (session.customerId && typeof session.customerId === 'string') {
             return `Client ${session.customerId.substring(0, 5)}...`;
         }
         return "Client Inconnu";
@@ -153,7 +149,7 @@ export default function DashboardMessagesPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[calc(100vh-120px)]">
             <Card className="md:col-span-1 flex flex-col">
                 <CardHeader>
-                    <CardTitle>Conversations (-24h)</CardTitle>
+                    <CardTitle>Conversations</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0 flex-grow">
                     <ScrollArea className="h-full">
@@ -167,8 +163,8 @@ export default function DashboardMessagesPage() {
                         {!loading && !error && chatSessions.length === 0 && (
                             <div className="text-muted-foreground text-center p-8">
                                  <MessageSquareIcon className="mx-auto h-12 w-12 text-gray-300" />
-                                <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune conversation récente</h3>
-                                <p className="mt-1 text-sm text-gray-500">Les conversations des dernières 24h apparaîtront ici.</p>
+                                <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune conversation</h3>
+                                <p className="mt-1 text-sm text-gray-500">Les conversations avec vos clients apparaîtront ici.</p>
                             </div>
                         )}
                         {!loading && !error && (

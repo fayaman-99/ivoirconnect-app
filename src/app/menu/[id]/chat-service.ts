@@ -46,11 +46,16 @@ export const getAnonymousCustomerId = (): string => {
  */
 export const getChatSession = async (establishmentId: string, customerId: string): Promise<ChatSession> => {
     const chatCollection = collection(db, "chats");
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
+
     const q = query(
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
         where("customerId", "==", customerId),
         where("isDeleted", "!=", true),
+        where("createdAt", ">=", twentyFourHoursAgoTimestamp),
+        orderBy("createdAt", "desc"),
         limit(1)
     );
 
@@ -116,7 +121,7 @@ export const markSessionAsRead = async (sessionId: string) => {
 
 
 /**
- * Listens for new messages in real-time, only fetching those from the last 24 hours.
+ * Listens for new messages in real-time.
  * @param sessionId The ID of the chat session.
  * @param callback The function to call with the new list of messages.
  * @returns An unsubscribe function.
@@ -124,13 +129,8 @@ export const markSessionAsRead = async (sessionId: string) => {
 export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage[]) => void) => {
     const messagesCollection = collection(db, "chats", sessionId, "messages");
     
-    // Calculate the timestamp for 24 hours ago
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const twentyFourHoursAgoTimestamp = Timestamp.fromDate(twentyFourHoursAgo);
-
     const q = query(
         messagesCollection, 
-        where("timestamp", ">=", twentyFourHoursAgoTimestamp),
         orderBy("timestamp", "asc")
     );
 
@@ -141,3 +141,5 @@ export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage
         console.error("Error listening to messages:", error);
     });
 };
+
+    
