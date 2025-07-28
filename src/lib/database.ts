@@ -1,5 +1,5 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, getDoc } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType } from "@/app/dashboard/products/types";
@@ -40,30 +40,26 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
     
     let imageUrl = productData.imageUrl || '';
 
-    // If a new image file is provided, upload it first.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
             imageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error: any) {
             console.error("Image upload failed:", error);
-            // Re-throw the specific error from uploadFile
             throw new Error(error.message || "Le téléversement de l'image a échoué. Veuillez réessayer.");
         }
     }
     
     const dataToSave: Omit<ProductData, 'id'> = {
         ...productData,
-        imageUrl: imageUrl, // Use the new or existing image URL
+        imageUrl: imageUrl,
     };
 
     try {
         if (productId) {
-            // Update an existing product
             const productRef = doc(db, "establishments", userId, "products", productId);
             await updateDoc(productRef, dataToSave);
         } else {
-            // Add a new product
             const productsCollection = collection(db, "establishments", userId, "products");
             await addDoc(productsCollection, dataToSave);
         }
@@ -97,7 +93,6 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Es
         }
     }
       
-    // Ensure slug is generated if not present
     const slug = dataToSave.slug || (dataToSave.name ? dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : '');
     dataToSave.slug = slug;
       
@@ -129,20 +124,16 @@ export async function deleteCategory(userId: string, categoryName: string) {
             throw new Error("Establishment not found.");
         }
 
-        // 1. Remove the category from the establishment's category array
         const currentCategories: Category[] = establishmentDoc.data().categories || [];
         const newCategories = currentCategories
             .filter(c => c.name !== categoryName)
-            .map((c, index) => ({ ...c, position: index })); // Re-index positions
+            .map((c, index) => ({ ...c, position: index }));
 
         transaction.update(establishmentRef, { categories: newCategories });
 
-        // 2. Delete all products in that category
         const productsRef = collection(db, "establishments", userId, "products");
         const q = query(productsRef, where("category", "==", categoryName));
         
-        // This get() must not be a transaction.get() because we are inside a transaction.
-        // We get the documents first, then delete them inside the transaction.
         const productsToDeleteSnapshot = await getDocs(q);
         
         productsToDeleteSnapshot.forEach((productDoc) => {
@@ -150,3 +141,5 @@ export async function deleteCategory(userId: string, categoryName: string) {
         });
     });
 }
+
+    

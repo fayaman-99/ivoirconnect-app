@@ -115,7 +115,7 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     try {
       await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
-      setLogoFile(null); // Reset file input after successful upload
+      setLogoFile(null);
       toast({
           title: "Modifications enregistrées",
           description: "Les informations de votre établissement ont été mises à jour."
@@ -216,7 +216,7 @@ export default function DashboardSettingsPage() {
                         <Input
                             id="menu-url"
                             readOnly
-                            value={`${window.location.origin}/menu/${formData.slug}`}
+                            value={`${typeof window !== 'undefined' ? window.location.origin : ''}/menu/${formData.slug}`}
                             className="bg-background"
                         />
                         <Button variant="secondary" asChild>
@@ -271,3 +271,5 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
+
+    

@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect, FormEvent, useMemo } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -84,15 +83,19 @@ export default function MenuPage() {
 
                 const establishmentRef = doc(db, "establishments", establishmentId);
                 const docSnap = await getDoc(establishmentRef);
+                let fetchedCategories: Category[] = [];
                 if (docSnap.exists() && docSnap.data().categories) {
-                    const sortedCategories = docSnap.data().categories
+                     fetchedCategories = docSnap.data().categories
                         .sort((a: any, b: any) => a.position - b.position);
-                    setCategories(sortedCategories);
                 } else {
                      const uniqueCategories = [...new Set(fetchedProducts.map(p => p.category))];
-                     const categoryPositions = uniqueCategories.map((name, index) => ({ name, position: index }));
-                     setCategories(categoryPositions);
+                     fetchedCategories = uniqueCategories.map((name, index) => ({ name, position: index }));
                 }
+                setCategories(fetchedCategories);
+                if (fetchedCategories.length > 0) {
+                    setSelectedCategory(fetchedCategories[0].name);
+                }
+
 
                 const fetchedEstablishment: Establishment = {
                     id: establishmentId,
@@ -110,6 +113,11 @@ export default function MenuPage() {
             } catch (error) {
                 console.error("Error fetching establishment data:", error);
                  setEstablishment(null);
+                 toast({
+                     variant: 'destructive',
+                     title: 'Erreur',
+                     description: "Impossible de charger les données de l'établissement."
+                 })
             } finally {
                 setLoading(false);
             }
@@ -119,7 +127,7 @@ export default function MenuPage() {
           getEstablishmentData();
         }
         
-    }, [slug, customerId]);
+    }, [slug, customerId, toast]);
 
     // Listen for new messages
     useEffect(() => {
@@ -256,8 +264,6 @@ export default function MenuPage() {
         );
     }
 
-    const categoriesToDisplay = selectedCategory ? categories.filter(c => c.name === selectedCategory) : categories;
-
     return (
         <div className="min-h-screen bg-background">
             <header className="bg-card shadow-sm sticky top-0 z-40">
@@ -299,54 +305,39 @@ export default function MenuPage() {
                     )}
                 </div>
 
-                {categoriesToDisplay.length > 0 ? (
-                    categoriesToDisplay.map(category => {
-                        const productsInCategory = products.filter(p => p.category === category.name);
-                        if (productsInCategory.length === 0) return null;
-
-                        return (
-                            <div key={category.name} className="mb-8">
-                                <h2 className="text-2xl font-bold text-primary mb-4">{category.name}</h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {productsInCategory.map(product => (
-                                        <Card key={product.id} className="overflow-hidden flex flex-col">
-                                            {product.imageUrl && (
-                                                <div className="relative w-full aspect-video">
-                                                    <Image 
-                                                        src={product.imageUrl} 
-                                                        alt={product.name} 
-                                                        fill
-                                                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                                                        className="object-cover" 
-                                                    />
-                                                </div>
-                                            )}
-                                            <div className="p-4 flex-grow flex flex-col">
-                                                <div className="flex-grow">
-                                                    <h3 className="font-bold text-lg">{product.name}</h3>
-                                                    <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
-                                                </div>
-                                                <div className="flex justify-between items-center mt-4">
-                                                    <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
-                                                    <Button onClick={() => addToCart(product)} size="sm">
-                                                        <Plus className="mr-2 h-4 w-4" /> Ajouter
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        </Card>
-                                    ))}
+                {filteredProducts.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredProducts.map(product => (
+                            <Card key={product.id} className="overflow-hidden flex flex-col">
+                                {product.imageUrl && (
+                                    <div className="relative w-full aspect-video">
+                                        <Image 
+                                            src={product.imageUrl} 
+                                            alt={product.name} 
+                                            fill
+                                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                            className="object-cover" 
+                                        />
+                                    </div>
+                                )}
+                                <div className="p-4 flex-grow flex flex-col">
+                                    <div className="flex-grow">
+                                        <h3 className="font-bold text-lg">{product.name}</h3>
+                                        <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
+                                    </div>
+                                    <div className="flex justify-between items-center mt-4">
+                                        <p className="font-semibold text-lg">{product.price.toLocaleString('fr-FR')} FCFA</p>
+                                        <Button onClick={() => addToCart(product)} size="sm">
+                                            <Plus className="mr-2 h-4 w-4" /> Ajouter
+                                        </Button>
+                                    </div>
                                 </div>
-                            </div>
-                        )
-                    })
+                            </Card>
+                        ))}
+                    </div>
                 ) : (
                     <div className="text-center text-muted-foreground py-12">
-                        <p>Aucun produit n'a été ajouté pour le moment.</p>
-                    </div>
-                )}
-                 {filteredProducts.length === 0 && products.length > 0 && (
-                    <div className="text-center text-muted-foreground py-12">
-                        <p>Aucun produit ne correspond à la catégorie sélectionnée.</p>
+                        <p>Aucun produit à afficher dans cette catégorie pour le moment.</p>
                     </div>
                 )}
             </main>
@@ -472,9 +463,5 @@ export default function MenuPage() {
         </div>
     );
 }
-
-    
-
-    
 
     

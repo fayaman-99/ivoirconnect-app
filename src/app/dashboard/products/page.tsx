@@ -61,12 +61,11 @@ import {
 } from "@/components/ui/select";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, getDocs, updateDoc, deleteDoc, writeBatch, query, orderBy, getDoc, runTransaction } from "firebase/firestore";
+import { collection, doc, getDocs, updateDoc, writeBatch, query, orderBy, getDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory } from "@/lib/database";
 import type { Product, Category } from "./types";
 
-// Form state type
 type ProductFormState = {
   name: string;
   description: string;
@@ -209,7 +208,6 @@ export default function DashboardProductsPage() {
             setNewCategory("");
             setIsAddCategoryOpen(false);
             
-            // Auto-select the new category in the product dialog if it opens right after
             setProductForm(prev => ({ ...prev, category: newCategory }));
         } catch (error) {
             console.error("Error adding category:", error);
@@ -267,16 +265,11 @@ export default function DashboardProductsPage() {
     }
   };
 
-  const handleEditClick = (product: Product) => {
-    setEditingProduct(product);
-    setIsProductDialogOpen(true);
-  };
-
   const handleDeleteProduct = async (productId: string) => {
     if (!currentUser) return;
     try {
         const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
-        await deleteDoc(productRef);
+        await updateDoc(productRef, {isDeleted: true});
         toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
         await fetchProducts(currentUser.uid);
     } catch (e) {
@@ -369,11 +362,9 @@ export default function DashboardProductsPage() {
 
     if (otherCategory) {
         const newCategories = [...sortedCategories];
-        const categoryToMoveUpdated = { ...categoryToMove, position: otherCategory.position };
-        const otherCategoryUpdated = { ...otherCategory, position: categoryToMove.position };
-        
-        newCategories[currentIndex] = otherCategoryUpdated;
-        newCategories[currentIndex + (direction === 'up' ? -1 : 1)] = categoryToMoveUpdated;
+        const tempPosition = categoryToMove.position;
+        newCategories[currentIndex].position = otherCategory.position;
+        newCategories[sortedCategories.findIndex(c => c.name === otherCategory!.name)].position = tempPosition;
         
         try {
             const establishmentRef = doc(db, "establishments", currentUser.uid);
@@ -638,7 +629,7 @@ export default function DashboardProductsPage() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                        <DropdownMenuItem onClick={() => handleEditClick(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenProductDialog(product)}><FilePenLine className="mr-2 h-4 w-4" /> Modifier</DropdownMenuItem>
                                         <AlertDialog>
                                         <AlertDialogTrigger asChild>
                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Supprimer</DropdownMenuItem>
@@ -652,7 +643,7 @@ export default function DashboardProductsPage() {
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>
                                             <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id as string)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
                                             </AlertDialogFooter>
                                         </AlertDialogContent>
                                         </AlertDialog>
@@ -683,3 +674,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    

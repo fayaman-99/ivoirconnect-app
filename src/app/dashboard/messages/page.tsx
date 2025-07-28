@@ -52,7 +52,8 @@ export default function DashboardMessagesPage() {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                setError(`La base de données nécessite un index. Si vous venez de le créer, veuillez patienter quelques minutes. Sinon, veuillez suivre le lien dans la console du navigateur (F12) pour créer l'index manquant, puis actualisez la page.`);
+                const errorMessage = `La base de données nécessite un index. Si vous venez de le créer, veuillez patienter quelques minutes. Sinon, veuillez suivre le lien dans la console du navigateur (F12) pour créer l'index manquant, puis actualisez la page.`;
+                setError(errorMessage);
                 toast({
                     title: "Action requise (ou un peu de patience)",
                     description: "La base de données nécessite un index. Si vous venez de le créer, attendez quelques minutes. Sinon, consultez la console du navigateur (F12) pour obtenir le lien de création.",
@@ -187,3 +188,5 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
+
+    
