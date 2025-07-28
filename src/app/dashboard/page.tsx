@@ -49,7 +49,7 @@ import { OrderStatusSelector } from "./OrderStatusSelector";
 import type { Order, OrderStatus } from "./types";
 import { useReactToPrint } from 'react-to-print';
 
-// OrderReceipt must be a class component for react-to-print to work without findDOMNode
+// OrderReceipt must be a class component for react-to-print to work with forwardRef components
 class OrderReceipt extends React.Component<{ order: Order | null }> {
     render() {
         const { order } = this.props;
@@ -114,11 +114,19 @@ export default function DashboardOrdersPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [isPrinting, setIsPrinting] = useState(false);
   const printRef = useRef<OrderReceipt>(null);
 
   const handlePrint = useReactToPrint({
     content: () => printRef.current,
+    onAfterPrint: () => setIsPrinting(false),
   });
+  
+  useEffect(() => {
+    if (isPrinting && handlePrint) {
+        handlePrint();
+    }
+  }, [isPrinting, handlePrint])
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
@@ -349,12 +357,16 @@ export default function DashboardOrdersPage() {
                 <DialogTitle>Détails de la commande</DialogTitle>
                 </DialogHeader>
                 <div className="-m-6 mt-0">
+                    <div style={{ display: 'none' }}>
+                       <OrderReceipt ref={printRef} order={selectedOrder} />
+                    </div>
+                    {/* Display content for the user to see */}
                     <OrderReceipt order={selectedOrder} />
                 </div>
             <DialogFooter className="mt-6">
-              <Button variant="outline" onClick={handlePrint}>
+              <Button variant="outline" onClick={() => setIsPrinting(true)} disabled={isPrinting}>
                 <Printer className="mr-2 h-4 w-4" />
-                Imprimer
+                {isPrinting ? 'Impression...' : 'Imprimer'}
               </Button>
               <Button variant="secondary" onClick={() => setSelectedOrder(null)}>Fermer</Button>
             </DialogFooter>
@@ -364,3 +376,5 @@ export default function DashboardOrdersPage() {
     </>
   );
 }
+
+    
