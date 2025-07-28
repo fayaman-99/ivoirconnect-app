@@ -171,31 +171,20 @@ export async function deleteProduct(userId: string, productId: string) {
 }
 
 /**
- * Deletes a chat session and all its messages permanently.
- * @param sessionId The ID of the chat session to delete.
+ * Archives a chat session by setting its `isArchived` flag to true.
+ * @param sessionId The ID of the chat session to archive.
  */
-export async function deleteChatSession(sessionId: string) {
+export async function archiveChatSession(sessionId: string) {
     if (!sessionId) {
         throw new Error("Session ID is required.");
     }
     try {
         const sessionRef = doc(db, "chats", sessionId);
-        const messagesRef = collection(sessionRef, "messages");
-        
-        // Delete all messages in the subcollection
-        const messagesSnapshot = await getDocs(messagesRef);
-        const batch = writeBatch(db);
-        messagesSnapshot.forEach((doc) => {
-            batch.delete(doc.ref);
-        });
-        
-        // Delete the session document itself
-        batch.delete(sessionRef);
-
-        await batch.commit();
-
+        await updateDoc(sessionRef, { isArchived: true });
     } catch (error) {
-        console.error("Error deleting chat session:", error);
-        throw new Error("La suppression de la conversation a échoué.");
+        console.error("Error archiving chat session:", error);
+        throw new Error("L'archivage de la conversation a échoué.");
     }
 }
+
+    

@@ -58,6 +58,7 @@ export type ChatSession = {
     lastMessage?: string;
     createdAt: Timestamp;
     isReadByEstablishment: boolean;
+    isArchived: boolean;
 };
 
 export type ChatMessage = {
@@ -66,3 +67,5 @@ export type ChatMessage = {
     senderId: string; // customerId or establishment owner's UID
     timestamp: Timestamp;
 };
+
+    

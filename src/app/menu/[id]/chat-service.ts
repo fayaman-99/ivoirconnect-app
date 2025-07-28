@@ -46,9 +46,7 @@ export const getAnonymousCustomerId = (): string => {
  */
 export const getChatSession = async (establishmentId: string, customerId: string): Promise<ChatSession> => {
     const chatCollection = collection(db, "chats");
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    // Simplified query to avoid complex indexes.
     const q = query(
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
@@ -57,18 +55,15 @@ export const getChatSession = async (establishmentId: string, customerId: string
 
     const snapshot = await getDocs(q);
 
-    // Client-side filtering for recent, non-deleted sessions
-    const recentSessions = snapshot.docs
+    // Client-side filtering for non-archived sessions, sorted by most recent
+    const activeSessions = snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
-        .filter(session => {
-            const createdAt = session.createdAt?.toDate();
-            return createdAt && createdAt >= twentyFourHoursAgo;
-        })
+        .filter(session => !session.isArchived)
         .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
 
 
-    if (recentSessions.length > 0) {
-        return recentSessions[0];
+    if (activeSessions.length > 0) {
+        return activeSessions[0];
     } else {
         const newSessionData = {
             establishmentId,
@@ -76,6 +71,7 @@ export const getChatSession = async (establishmentId: string, customerId: string
             createdAt: serverTimestamp(),
             lastMessage: "Nouvelle conversation",
             isReadByEstablishment: false,
+            isArchived: false, // Explicitly set isArchived to false
         };
         const docRef = await addDoc(chatCollection, newSessionData);
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
@@ -145,3 +141,5 @@ export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage
         console.error("Error listening to messages:", error);
     });
 };
+
+    

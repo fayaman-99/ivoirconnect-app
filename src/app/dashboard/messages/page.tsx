@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive, ArchiveRestore } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
-import { deleteChatSession } from '@/lib/database';
+import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -56,8 +56,9 @@ export default function DashboardMessagesPage() {
         const chatsRef = collection(db, "chats");
         
         const q = query(
-            chatsRef, 
+            chatsRef,
             where("establishmentId", "==", currentUser.uid),
+            where("isArchived", "==", false),
             orderBy("createdAt", "desc")
         );
         
@@ -68,15 +69,15 @@ export default function DashboardMessagesPage() {
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
-            if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                description = `L'index de la base de données est manquant. Si cela persiste, veuillez contacter le support.`;
+             if (err.code === 'failed-precondition' && err.message.includes('index')) {
+                description = `L'index de la base de données est manquant ou en cours de création. Veuillez patienter quelques minutes ou créer l'index via le lien dans la console du navigateur si le problème persiste.`;
             }
             setError(description);
             setLoading(false);
         });
 
         return () => unsubscribeSessions();
-    }, [currentUser, toast]);
+    }, [currentUser]);
 
 
     useEffect(() => {
@@ -85,7 +86,9 @@ export default function DashboardMessagesPage() {
             return;
         };
 
-        markSessionAsRead(selectedSession.id);
+        if(selectedSession && !selectedSession.isReadByEstablishment) {
+            markSessionAsRead(selectedSession.id);
+        }
 
         const unsubscribeMessages = onNewMessage(selectedSession.id, (newMessages) => {
             setMessages(newMessages);
@@ -101,22 +104,21 @@ export default function DashboardMessagesPage() {
         setNewMessage("");
     };
 
-    const handleDeleteConversation = async (sessionId: string) => {
+    const handleArchiveConversation = async (sessionId: string) => {
         try {
-            await deleteChatSession(sessionId);
+            await archiveChatSession(sessionId);
             if (selectedSession?.id === sessionId) {
                 setSelectedSession(null);
             }
             toast({
-                title: "Conversation supprimée",
-                description: "La conversation a été supprimée définitivement.",
-                variant: "destructive"
+                title: "Conversation archivée",
+                description: "La conversation a été déplacée vers les archives.",
             });
         } catch (error) {
-            console.error("Error deleting chat session:", error);
+            console.error("Error archiving chat session:", error);
             toast({
                 title: "Erreur",
-                description: "Impossible de supprimer la conversation.",
+                description: "Impossible d'archiver la conversation.",
                 variant: "destructive",
             });
         }
@@ -188,19 +190,19 @@ export default function DashboardMessagesPage() {
                                                     size="icon" 
                                                     className="absolute bottom-2 right-2 h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
                                                 >
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                    <Archive className="h-4 w-4" />
                                                 </Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
-                                                    <AlertDialogTitle>Supprimer la conversation ?</AlertDialogTitle>
+                                                    <AlertDialogTitle>Archiver la conversation ?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        Cette action est irréversible et supprimera définitivement la conversation et tous ses messages.
+                                                       Cette conversation sera masquée de votre liste principale.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)}>Archiver</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
@@ -254,5 +256,6 @@ export default function DashboardMessagesPage() {
             </Card>
         </div>
     );
+}
 
     
