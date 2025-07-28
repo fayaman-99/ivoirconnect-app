@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
+import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Archive } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
 import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
@@ -80,13 +80,7 @@ export default function DashboardMessagesPage() {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                description = `L'index de la base de données est manquant. Cela ne devrait plus arriver avec la nouvelle version, mais si c'est le cas, veuillez contacter le support.`;
-                toast({
-                    title: "Erreur de base de données",
-                    description,
-                    variant: "destructive",
-                    duration: 20000 
-                });
+                description = `L'index de la base de données est manquant. Si cela persiste, veuillez contacter le support.`;
             }
             setError(description);
             setLoading(false);
@@ -204,7 +198,7 @@ export default function DashboardMessagesPage() {
                                                     size="icon" 
                                                     className="absolute bottom-2 right-2 h-7 w-7 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
                                                 >
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                    <Archive className="h-4 w-4 text-orange-600" />
                                                 </Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
@@ -216,7 +210,7 @@ export default function DashboardMessagesPage() {
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Archiver</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)} className="bg-orange-600 hover:bg-orange-600/90">Archiver</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
@@ -272,4 +266,3 @@ export default function DashboardMessagesPage() {
     );
 
     
-
