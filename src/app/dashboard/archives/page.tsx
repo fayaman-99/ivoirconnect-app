@@ -20,23 +20,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Trash2, ArchiveRestore } from "lucide-react";
+import { ArchiveRestore } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChatSession } from "@/app/menu/[id]/types";
 import { useToast } from "@/hooks/use-toast";
-import { deleteChatSession, unarchiveChatSession, clearAllArchivedSessions } from "@/lib/database";
+import { unarchiveChatSession } from "@/lib/database";
 
 export default function ArchivesPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -94,25 +83,6 @@ export default function ArchivesPage() {
         }
     };
 
-    const handleDelete = async (sessionId: string) => {
-        try {
-            await deleteChatSession(currentUser!.uid, sessionId);
-            toast({ title: "Conversation supprimée", variant: "destructive" });
-        } catch (error: any) {
-            toast({ title: "Erreur", description: error.message, variant: "destructive" });
-        }
-    };
-
-    const handleClearAll = async () => {
-        if (!currentUser) return;
-        try {
-            await clearAllArchivedSessions(currentUser.uid);
-            toast({ title: "Archives vidées", description: "Toutes les conversations archivées ont été supprimées.", variant: "destructive" });
-        } catch (error: any) {
-            toast({ title: "Erreur", description: error.message, variant: "destructive" });
-        }
-    }
-
     const getCustomerDisplayName = (session: ChatSession) => {
         if (session.customerId && typeof session.customerId === 'string') {
             return `Client ${session.customerId.substring(0, 5)}...`;
@@ -134,39 +104,18 @@ export default function ArchivesPage() {
                 <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                 <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-full" /></TableCell>
                 <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-20" /></TableCell>
-                <TableCell className="text-right"><div className="flex gap-2 justify-end"><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /></div></TableCell>
+                <TableCell className="text-right"><div className="flex gap-2 justify-end"><Skeleton className="h-8 w-8" /></div></TableCell>
             </TableRow>
         ))
     );
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle>Conversations Archivées</CardTitle>
-                    <CardDescription>
-                        Gérez les conversations que vous avez archivées. Vous pouvez les restaurer ou les supprimer définitivement.
-                    </CardDescription>
-                </div>
-                 <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                        <Button variant="destructive" disabled={archivedSessions.length === 0 || loading}>
-                            <Trash2 className="mr-2 h-4 w-4" /> Vider les archives
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                        <AlertDialogTitle>Vider toutes les archives ?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Cette action est irréversible et supprimera définitivement toutes les conversations archivées.
-                        </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                        <AlertDialogCancel>Annuler</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleClearAll} className="bg-destructive hover:bg-destructive/90">Tout supprimer</AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+            <CardHeader>
+                <CardTitle>Conversations Archivées</CardTitle>
+                <CardDescription>
+                    Gérez les conversations que vous avez archivées. Vous pouvez les restaurer dans votre boîte de réception principale.
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 {error && (
@@ -197,32 +146,10 @@ export default function ArchivesPage() {
                                     <TableCell className="hidden sm:table-cell text-muted-foreground truncate max-w-xs">{session.lastMessage}</TableCell>
                                     <TableCell className="hidden sm:table-cell text-muted-foreground">{formatDate(session.createdAt)}</TableCell>
                                     <TableCell className="text-right">
-                                        <div className="flex justify-end gap-2">
-                                             <Button variant="ghost" size="icon" onClick={() => handleUnarchive(session.id)}>
-                                                <ArchiveRestore className="h-4 w-4" />
-                                                <span className="sr-only">Restaurer</span>
-                                            </Button>
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="icon">
-                                                        <Trash2 className="h-4 w-4" />
-                                                        <span className="sr-only">Supprimer</span>
-                                                    </Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                    <AlertDialogTitle>Supprimer définitivement ?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        Cette action est irréversible et supprimera la conversation et tous ses messages.
-                                                    </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                    <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDelete(session.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        </div>
+                                         <Button variant="ghost" size="icon" onClick={() => handleUnarchive(session.id)}>
+                                            <ArchiveRestore className="h-4 w-4" />
+                                            <span className="sr-only">Restaurer</span>
+                                        </Button>
                                     </TableCell>
                                 </TableRow>
                             ))
