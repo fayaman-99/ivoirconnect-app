@@ -55,26 +55,34 @@ export default function DashboardMessagesPage() {
         setError(null);
         const chatsRef = collection(db, "chats");
         
-        // This query requires a composite index on establishmentId, isDeleted, and createdAt.
-        // The link to create it is in the Firebase console error logs.
+        // Simplified query to avoid complex index requirements.
+        // We will filter and sort on the client-side.
         const q = query(
             chatsRef, 
-            where("establishmentId", "==", currentUser.uid),
-            where("isDeleted", "==", false), // Use '==' for better index support
-            orderBy("createdAt", "desc")
+            where("establishmentId", "==", currentUser.uid)
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
-            setChatSessions(sessions);
+            const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
+            
+            // Filter out deleted sessions and sort by date on the client
+            const processedSessions = allSessions
+                .filter(session => !session.isDeleted)
+                .sort((a, b) => {
+                    const dateA = a.createdAt?.toDate() || new Date(0);
+                    const dateB = b.createdAt?.toDate() || new Date(0);
+                    return dateB.getTime() - dateA.getTime();
+                });
+
+            setChatSessions(processedSessions);
             setLoading(false);
         }, (err: any) => {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                description = `L'index de la base de données est probablement en cours de création ou manquant. Veuillez patienter quelques minutes, puis actualisez la page. Si l'erreur persiste, suivez le lien dans la console (F12) pour créer l'index manquant.`;
+                description = `L'index de la base de données est manquant. Cela ne devrait plus arriver avec la nouvelle version, mais si c'est le cas, veuillez contacter le support.`;
                 toast({
-                    title: "Action requise (ou un peu de patience)",
+                    title: "Erreur de base de données",
                     description,
                     variant: "destructive",
                     duration: 20000 
@@ -264,3 +272,4 @@ export default function DashboardMessagesPage() {
     );
 
     
+
