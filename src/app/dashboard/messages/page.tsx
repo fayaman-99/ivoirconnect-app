@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
-import { deleteChatSession } from '@/lib/database';
+import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ export default function DashboardMessagesPage() {
         const q = query(
             chatsRef, 
             where("establishmentId", "==", currentUser.uid),
-            where("isDeleted", "!=", true),
+            where("isDeleted", "==", false), // Use '==' for better index support
             orderBy("createdAt", "desc")
         );
         
@@ -72,10 +72,10 @@ export default function DashboardMessagesPage() {
             console.error("Error fetching chat sessions:", err);
             let description = "Une erreur est survenue lors du chargement des conversations.";
             if (err.code === 'failed-precondition' && err.message.includes('index')) {
-                description = `L'index de la base de données est probablement en cours de création. Veuillez patienter quelques minutes, puis actualisez la page. Si l'erreur persiste, suivez le lien dans la console (F12) pour créer l'index manquant.`;
+                description = `L'index de la base de données est probablement en cours de création ou manquant. Veuillez patienter quelques minutes, puis actualisez la page. Si l'erreur persiste, suivez le lien dans la console (F12) pour créer l'index manquant.`;
                 toast({
                     title: "Action requise (ou un peu de patience)",
-                    description: "L'index de la base de données est en cours de création. Patientez quelques minutes.",
+                    description,
                     variant: "destructive",
                     duration: 20000 
                 });
@@ -110,9 +110,9 @@ export default function DashboardMessagesPage() {
         setNewMessage("");
     };
 
-    const handleDeleteConversation = async (sessionId: string) => {
+    const handleArchiveConversation = async (sessionId: string) => {
         try {
-            await deleteChatSession(sessionId);
+            await archiveChatSession(sessionId);
             if (selectedSession?.id === sessionId) {
                 setSelectedSession(null);
             }
@@ -208,7 +208,7 @@ export default function DashboardMessagesPage() {
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                     <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeleteConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Archiver</AlertDialogAction>
+                                                    <AlertDialogAction onClick={() => handleArchiveConversation(session.id)} className="bg-destructive hover:bg-destructive/90">Archiver</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>

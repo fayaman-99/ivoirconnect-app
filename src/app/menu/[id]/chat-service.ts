@@ -53,7 +53,7 @@ export const getChatSession = async (establishmentId: string, customerId: string
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
         where("customerId", "==", customerId),
-        where("isDeleted", "!=", true),
+        where("isDeleted", "==", false),
         where("createdAt", ">=", twentyFourHoursAgoTimestamp),
         orderBy("createdAt", "desc"),
         limit(1)

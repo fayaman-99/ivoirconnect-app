@@ -1,4 +1,5 @@
 
+
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
@@ -172,10 +173,10 @@ export async function deleteProduct(userId: string, productId: string) {
 }
 
 /**
- * Marks a chat session as deleted (soft delete).
- * @param sessionId The ID of the chat session to mark as deleted.
+ * Archives a chat session by setting isDeleted to true.
+ * @param sessionId The ID of the chat session to archive.
  */
-export async function deleteChatSession(sessionId: string) {
+export async function archiveChatSession(sessionId: string) {
     if (!sessionId) {
         throw new Error("Session ID is required.");
     }
@@ -183,7 +184,8 @@ export async function deleteChatSession(sessionId: string) {
         const sessionRef = doc(db, "chats", sessionId);
         await updateDoc(sessionRef, { isDeleted: true });
     } catch (error) {
-        console.error("Error marking chat session as deleted:", error);
+        console.error("Error archiving chat session:", error);
         throw new Error("L'archivage de la conversation a échoué.");
     }
 }
+
