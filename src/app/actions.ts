@@ -46,7 +46,6 @@ export async function createRegistrationRequest(prevState: State, formData: Form
       phone,
       businessType,
       submittedAt: serverTimestamp(),
-      status: 'pending',
     });
     
     revalidatePath('/');
