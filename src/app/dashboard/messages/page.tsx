@@ -55,20 +55,14 @@ export default function DashboardMessagesPage() {
         setError(null);
         const chatsRef = collection(db, "chats");
         
-        // We will filter and sort on the client-side to avoid complex indexes.
         const q = query(
             chatsRef, 
-            where("establishmentId", "==", currentUser.uid)
+            where("establishmentId", "==", currentUser.uid),
+            orderBy("createdAt", "desc")
         );
         
         const unsubscribeSessions = onSnapshot(q, (snapshot) => {
-            const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
-                .sort((a, b) => {
-                    const dateA = a.createdAt?.toDate() || new Date(0);
-                    const dateB = b.createdAt?.toDate() || new Date(0);
-                    return dateB.getTime() - dateA.getTime();
-                });
-
+            const allSessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
             setChatSessions(allSessions);
             setLoading(false);
         }, (err: any) => {
@@ -260,3 +254,5 @@ export default function DashboardMessagesPage() {
             </Card>
         </div>
     );
+
+    
