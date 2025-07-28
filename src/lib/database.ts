@@ -116,30 +116,51 @@ export async function deleteCategory(userId: string, categoryName: string) {
         throw new Error("User ID and category name are required.");
     }
 
-    await runTransaction(db, async (transaction) => {
-        const establishmentRef = doc(db, "establishments", userId);
-        const establishmentDoc = await transaction.get(establishmentRef);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const establishmentRef = doc(db, "establishments", userId);
+            const establishmentDoc = await transaction.get(establishmentRef);
 
-        if (!establishmentDoc.exists()) {
-            throw new Error("Establishment not found.");
-        }
+            if (!establishmentDoc.exists()) {
+                throw new Error("Establishment not found.");
+            }
 
-        const currentCategories: Category[] = establishmentDoc.data().categories || [];
-        const newCategories = currentCategories
-            .filter(c => c.name !== categoryName)
-            .map((c, index) => ({ ...c, position: index }));
+            const currentCategories: Category[] = establishmentDoc.data().categories || [];
+            const newCategories = currentCategories
+                .filter(c => c.name !== categoryName)
+                .map((c, index) => ({ ...c, position: index }));
 
-        transaction.update(establishmentRef, { categories: newCategories });
+            transaction.update(establishmentRef, { categories: newCategories });
 
-        const productsRef = collection(db, "establishments", userId, "products");
-        const q = query(productsRef, where("category", "==", categoryName));
-        
-        const productsToDeleteSnapshot = await getDocs(q);
-        
-        productsToDeleteSnapshot.forEach((productDoc) => {
-            transaction.delete(productDoc.ref);
+            const productsRef = collection(db, "establishments", userId, "products");
+            const q = query(productsRef, where("category", "==", categoryName));
+            
+            const productsToDeleteSnapshot = await getDocs(q);
+            
+            productsToDeleteSnapshot.forEach((productDoc) => {
+                transaction.delete(productDoc.ref);
+            });
         });
-    });
+    } catch (error) {
+        console.error("Error deleting category:", error);
+        throw new Error("La suppression de la catégorie a échoué.");
+    }
 }
 
-    
+/**
+ * Deletes a single product from Firestore.
+ * @param userId The ID of the user (establishment owner).
+ * @param productId The ID of the product to delete.
+ */
+export async function deleteProduct(userId: string, productId: string) {
+    if (!userId || !productId) {
+        throw new Error("User ID and Product ID are required.");
+    }
+    try {
+        const productRef = doc(db, "establishments", userId, "products", productId);
+        await deleteDoc(productRef);
+    } catch (error) {
+        console.error("Error deleting product:", error);
+        throw new Error("La suppression du produit a échoué.");
+    }
+}

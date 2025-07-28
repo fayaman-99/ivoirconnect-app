@@ -63,8 +63,9 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, getDocs, updateDoc, writeBatch, query, orderBy, getDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
-import { saveProduct, deleteCategory as dbDeleteCategory } from "@/lib/database";
+import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct } from "@/lib/database";
 import type { Product, Category } from "./types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type ProductFormState = {
   name: string;
@@ -89,6 +90,7 @@ export default function DashboardProductsPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState<ProductFormState>(initialFormState);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -107,6 +109,7 @@ export default function DashboardProductsPage() {
         setCurrentUser(null);
         setProducts([]);
         setCategories([]);
+        setIsLoadingData(false);
       }
     });
     return () => unsubscribe();
@@ -152,8 +155,10 @@ export default function DashboardProductsPage() {
   };
 
   const fetchAllData = async (userId: string) => {
+    setIsLoadingData(true);
     await fetchProducts(userId);
     await fetchCategories(userId);
+    setIsLoadingData(false);
   }
 
   const fetchProducts = async (userId: string) => {
@@ -194,8 +199,9 @@ export default function DashboardProductsPage() {
   
   const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!currentUser) return;
+    if (!currentUser || isSubmitting) return;
     if (newCategory && !categories.find(c => c.name === newCategory)) {
+        setIsSubmitting(true);
         const newCat: Category = { name: newCategory, position: categories.length };
         const updatedCategories = [...categories, newCat];
         
@@ -207,11 +213,12 @@ export default function DashboardProductsPage() {
             
             setNewCategory("");
             setIsAddCategoryOpen(false);
-            
             setProductForm(prev => ({ ...prev, category: newCategory }));
         } catch (error) {
             console.error("Error adding category:", error);
             toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
+        } finally {
+            setIsSubmitting(false);
         }
     } else {
         setIsAddCategoryOpen(false);
@@ -268,8 +275,7 @@ export default function DashboardProductsPage() {
   const handleDeleteProduct = async (productId: string) => {
     if (!currentUser) return;
     try {
-        const productRef = doc(db, "establishments", currentUser.uid, "products", productId);
-        await updateDoc(productRef, {isDeleted: true});
+        await dbDeleteProduct(currentUser.uid, productId);
         toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
         await fetchProducts(currentUser.uid);
     } catch (e) {
@@ -328,8 +334,8 @@ export default function DashboardProductsPage() {
     if (otherProduct) {
         try {
             const batch = writeBatch(db);
-            const productRef = doc(db, "establishments", currentUser.uid, "products", productToMove.id);
-            const otherProductRef = doc(db, "establishments", currentUser.uid, "products", otherProduct.id);
+            const productRef = doc(db, "establishments", currentUser.uid, "products", productToMove.id as string);
+            const otherProductRef = doc(db, "establishments", currentUser.uid, "products", otherProduct.id as string);
 
             batch.update(productRef, { position: otherProduct.position });
             batch.update(otherProductRef, { position: productToMove.position });
@@ -376,6 +382,26 @@ export default function DashboardProductsPage() {
         }
     }
   };
+
+  const renderLoadingSkeleton = () => (
+      <Card>
+          <CardHeader>
+              <Skeleton className="h-8 w-1/4" />
+              <Skeleton className="h-4 w-1/2" />
+          </CardHeader>
+          <CardContent>
+              <div className="space-y-4">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+              </div>
+          </CardContent>
+      </Card>
+  );
+
+  if (isLoadingData) {
+      return renderLoadingSkeleton();
+  }
 
   if (!currentUser) {
     return (
@@ -432,9 +458,9 @@ export default function DashboardProductsPage() {
                         </div>
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button variant="outline" type="button">Annuler</Button>
+                                <Button variant="outline" type="button" disabled={isSubmitting}>Annuler</Button>
                             </DialogClose>
-                            <Button type="submit">Créer la catégorie</Button>
+                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Création..." : "Créer la catégorie"}</Button>
                         </DialogFooter>
                       </form>
                     </DialogContent>
@@ -508,7 +534,7 @@ export default function DashboardProductsPage() {
                         </div>
                         <DialogFooter>
                            <DialogClose asChild>
-                                <Button variant="outline" type="button" onClick={resetProductDialog}>Annuler</Button>
+                                <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
                             </DialogClose>
                             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement...' : 'Enregistrer'}</Button>
                         </DialogFooter>
@@ -674,5 +700,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    

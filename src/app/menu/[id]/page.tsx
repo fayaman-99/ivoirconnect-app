@@ -29,6 +29,7 @@ export default function MenuPage() {
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+    const [searchTerm, setSearchTerm] = useState("");
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [paymentMethod, setPaymentMethod] = useState("espece");
@@ -139,11 +140,21 @@ export default function MenuPage() {
     }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
-        if (!selectedCategory) {
-            return products;
+        let prods = products;
+
+        if (selectedCategory) {
+            prods = prods.filter(product => product.category === selectedCategory);
         }
-        return products.filter(product => product.category === selectedCategory);
-    }, [products, selectedCategory]);
+
+        if (searchTerm) {
+            prods = prods.filter(product =>
+                product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                product.description.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+        }
+        
+        return prods;
+    }, [products, selectedCategory, searchTerm]);
 
 
     const addToCart = (product: Product) => {
@@ -282,27 +293,25 @@ export default function MenuPage() {
 
             <main className="container mx-auto p-4 pb-32">
                  <div className="mb-6 space-y-4">
-                    {categories.length > 1 && (
-                         <div className="flex flex-wrap gap-2">
-                             <Button
-                                variant={!selectedCategory ? 'default' : 'outline'}
-                                onClick={() => setSelectedCategory(null)}
+                     <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant={!selectedCategory ? 'default' : 'outline'}
+                            onClick={() => setSelectedCategory(null)}
+                            size="sm"
+                         >
+                             Tous
+                         </Button>
+                         {categories.map(category => (
+                            <Button
+                                key={category.name}
+                                variant={selectedCategory === category.name ? 'default' : 'outline'}
+                                onClick={() => setSelectedCategory(category.name)}
                                 size="sm"
-                             >
-                                 Tous
-                             </Button>
-                             {categories.map(category => (
-                                <Button
-                                    key={category.name}
-                                    variant={selectedCategory === category.name ? 'default' : 'outline'}
-                                    onClick={() => setSelectedCategory(category.name)}
-                                    size="sm"
-                                >
-                                    {category.name}
-                                </Button>
-                             ))}
-                         </div>
-                    )}
+                            >
+                                {category.name}
+                            </Button>
+                         ))}
+                     </div>
                 </div>
 
                 {filteredProducts.length > 0 ? (
@@ -337,7 +346,7 @@ export default function MenuPage() {
                     </div>
                 ) : (
                     <div className="text-center text-muted-foreground py-12">
-                        <p>Aucun produit à afficher dans cette catégorie pour le moment.</p>
+                        <p>Aucun produit à afficher pour cette sélection.</p>
                     </div>
                 )}
             </main>
@@ -463,5 +472,3 @@ export default function MenuPage() {
         </div>
     );
 }
-
-    

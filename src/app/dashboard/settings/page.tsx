@@ -181,7 +181,7 @@ export default function DashboardSettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                   <div className="flex flex-col gap-2">
                       <Label htmlFor="logo-upload">Fichier du logo</Label>
-                      <Input id="logo-upload" type="file" accept="image/*" onChange={handleLogoFileChange} />
+                      <Input id="logo-upload" type="file" accept="image/*" onChange={handleLogoFileChange} disabled={isSaving} />
                       <p className="text-xs text-muted-foreground">PNG, JPG, GIF jusqu'à 5MB.</p>
                   </div>
                   <div className="flex justify-center items-center bg-muted rounded-md h-40">
@@ -239,6 +239,7 @@ export default function DashboardSettingsPage() {
                   value={formData.name}
                   onChange={handleInputChange}
                   required
+                  disabled={isSaving}
                   />
               </div>
               <div className="grid gap-3">
@@ -249,6 +250,7 @@ export default function DashboardSettingsPage() {
                   value={formData.description}
                   onChange={handleInputChange}
                   className="min-h-32"
+                  disabled={isSaving}
                   />
               </div>
               <div className="grid gap-3">
@@ -259,6 +261,7 @@ export default function DashboardSettingsPage() {
                   value={formData.openingHours}
                   onChange={handleInputChange}
                   className="min-h-24"
+                  disabled={isSaving}
                   />
               </div>
           </CardContent>
@@ -271,5 +274,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    
