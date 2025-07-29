@@ -32,11 +32,36 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, email, password);
       router.push("/dashboard");
     } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Erreur de connexion",
-        description: "Email ou mot de passe incorrect.",
-      });
+        let title = "Erreur de connexion";
+        let description = "Un problème est survenu. Veuillez réessayer.";
+
+        switch (error.code) {
+            case 'auth/user-not-found':
+            case 'auth/wrong-password':
+            case 'auth/invalid-credential':
+                description = "L'adresse e-mail ou le mot de passe que vous avez entré n'est pas valide.";
+                break;
+            case 'auth/invalid-email':
+                description = "L'adresse e-mail n'est pas au bon format.";
+                break;
+            case 'auth/user-disabled':
+                title = "Compte désactivé";
+                description = "Ce compte a été désactivé. Veuillez contacter le support.";
+                break;
+            case 'auth/too-many-requests':
+                title = "Trop de tentatives";
+                description = "L'accès à ce compte a été temporairement désactivé en raison de nombreuses tentatives de connexion infructueuses. Vous pouvez le restaurer immédiatement en réinitialisant votre mot de passe ou vous pouvez réessayer plus tard.";
+                break;
+            default:
+                description = "Une erreur inconnue est survenue. Veuillez vérifier votre connexion internet.";
+                break;
+        }
+
+        toast({
+            variant: "destructive",
+            title: title,
+            description: description,
+        });
     }
   };
 
