@@ -1,0 +1,43 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Allow public read of establishments and their products
+    match /establishments/{establishmentId} {
+      allow read: if true;
+      allow write: if request.auth.uid == establishmentId;
+
+      match /products/{productId} {
+        allow read: if true;
+        allow write: if request.auth.uid == establishmentId;
+      }
+
+      match /orders/{orderId} {
+        allow read, write: if request.auth.uid == establishmentId;
+        allow create: if true;
+      }
+    }
+    
+    // Allow anyone to create registration requests
+    match /registrationRequests/{requestId} {
+        allow create: if true;
+    }
+    
+    // Chat rules
+    match /chats/{chatId} {
+        // The establishment owner can read/write
+        allow read, update, delete: if request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId;
+        // Anyone can create a chat session
+        allow create: if true;
+
+        match /messages/{messageId} {
+            // Establishment owner can read/write
+            // Customer who owns the session can read/write
+            allow read, write: if request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId || request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.customerId;
+            allow create: if true;
+        }
+    }
+  }
+}
