@@ -67,7 +67,6 @@ import { useToast } from "@/hooks/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability } from "@/lib/database";
 import type { Product, Category } from "./types";
 import { Skeleton } from "@/components/ui/skeleton";
-import { generateProductDescription } from "@/ai/flows/generate-product-description";
 import { cn } from "@/lib/utils";
 
 type ProductFormState = {
@@ -301,32 +300,6 @@ export default function DashboardProductsPage() {
     }
   };
   
-  const handleGenerateDescription = async () => {
-    if (!productForm.name || !productForm.category) {
-      toast({
-        variant: "destructive",
-        title: "Informations manquantes",
-        description: "Veuillez renseigner le nom et la catégorie du produit pour générer une description.",
-      });
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const result = await generateProductDescription({ name: productForm.name, category: productForm.category });
-      setProductForm(prev => ({ ...prev, description: result.description }));
-    } catch (error) {
-      console.error("Error generating description:", error);
-      toast({
-        variant: "destructive",
-        title: "Erreur de l'IA",
-        description: "Impossible de générer la description. Veuillez réessayer.",
-      });
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
   const handleDeleteProduct = async (productId: string) => {
     if (!currentUser) return;
     try {
@@ -566,17 +539,6 @@ export default function DashboardProductsPage() {
                              <div className="grid gap-2">
                                 <div className="flex items-center justify-between">
                                   <Label htmlFor="description">Description</Label>
-                                  <Button 
-                                    type="button" 
-                                    variant="outline" 
-                                    size="sm" 
-                                    onClick={handleGenerateDescription} 
-                                    disabled={isGenerating} 
-                                    className="gap-1.5"
-                                  >
-                                    <Sparkles className="h-3.5 w-3.5" />
-                                    {isGenerating ? "Génération..." : "Générer avec l'IA"}
-                                  </Button>
                                 </div>
                                 <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" value={productForm.description} onChange={handleFormInputChange}/>
                             </div>
