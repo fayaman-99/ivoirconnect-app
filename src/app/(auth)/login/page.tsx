@@ -90,7 +90,7 @@ export default function LoginPage() {
             <div className="flex items-center">
               <Label htmlFor="password">Mot de passe</Label>
               <Link
-                href="#"
+                href="/password-reset"
                 className="ml-auto inline-block text-sm underline"
               >
                 Mot de passe oublié?
@@ -108,6 +108,7 @@ export default function LoginPage() {
                 type="button" 
                 onClick={() => setShowPassword(!showPassword)} 
                 className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500"
+                aria-label={showPassword ? "Cacher le mot de passe" : "Afficher le mot de passe"}
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
@@ -117,6 +118,12 @@ export default function LoginPage() {
             Connexion
           </Button>
         </form>
+        <div className="mt-4 text-center text-sm">
+          Pas encore de compte?{" "}
+          <Link href="/signup" className="underline">
+            S'inscrire
+          </Link>
+        </div>
       </CardContent>
     </Card>
   );
