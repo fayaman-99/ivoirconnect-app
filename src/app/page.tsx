@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { ShoppingBasket, Sparkles, ClipboardList } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
