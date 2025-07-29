@@ -91,16 +91,9 @@ export default function MenuPage() {
                 const productsSnapshot = await getDocs(productsQuery);
                 const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
-                const establishmentRef = doc(db, "establishments", establishmentId);
-                const docSnap = await getDoc(establishmentRef);
-                let fetchedCategories: Category[] = [];
-                if (docSnap.exists() && docSnap.data().categories) {
-                     fetchedCategories = docSnap.data().categories
-                        .sort((a: any, b: any) => a.position - b.position);
-                } else {
-                     const uniqueCategories = [...new Set(fetchedProducts.map(p => p.category))];
-                     fetchedCategories = uniqueCategories.map((name, index) => ({ name, position: index }));
-                }
+                const fetchedCategories = (establishmentData.categories || [])
+                    .sort((a: Category, b: Category) => a.position - b.position);
+                
                 setCategories(fetchedCategories);
                 if (fetchedCategories.length > 0) {
                     setSelectedCategory(fetchedCategories[0].name);
@@ -150,7 +143,7 @@ export default function MenuPage() {
     }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
-        let prods = products;
+        let prods = products.filter(p => p.isAvailable); // Always filter for available products
 
         if (selectedCategory) {
             prods = prods.filter(product => product.category === selectedCategory);
@@ -505,3 +498,5 @@ export default function MenuPage() {
     );
 }
 
+
+    
