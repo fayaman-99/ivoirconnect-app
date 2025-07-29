@@ -8,3 +8,10 @@ runConfig:
   maxInstances: 1
 experiments:
   buildpack-stack: ubuntu22
+headers:
+  -
+    source: "**"
+    headers:
+      -
+        key: "X-Content-Type-Options"
+        value: "nosniff"
