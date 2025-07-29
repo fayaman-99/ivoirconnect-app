@@ -6,12 +6,12 @@ import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  "projectId": "ivoirconnect-gan53",
-  "appId": "1:794925007591:web:1844a603d92c777c8f5842",
-  "storageBucket": "ivoirconnect-gan53.firebasestorage.app",
-  "apiKey": "AIzaSyDY9SIzAE-pwYR3KLQiqBOXhZEhCJ9ouDk",
-  "authDomain": "ivoirconnect-gan53.firebaseapp.com",
-  "messagingSenderId": "794925007591",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
 };
 
 // Initialize Firebase
