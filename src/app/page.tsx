@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useTransition } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -23,10 +23,17 @@ function SubmitButton() {
 }
 
 function RegistrationForm() {
-  const initialState: State = { message: null, errors: {}, success: false };
-  const [state, dispatch] = useActionState(createRegistrationRequest, initialState);
+  const [state, setState] = useState<State>({ message: null, errors: {}, success: false });
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+
+  const handleSubmit = (formData: FormData) => {
+    startTransition(async () => {
+      const result = await createRegistrationRequest(state, formData);
+      setState(result);
+    });
+  };
 
   useEffect(() => {
     if (state.message) {
@@ -47,7 +54,7 @@ function RegistrationForm() {
   }, [state, toast]);
   
   return (
-     <form ref={formRef} action={dispatch} className="space-y-4">
+     <form ref={formRef} action={handleSubmit} className="space-y-4">
       <div className="grid gap-2">
         <Label htmlFor="name">Nom complet</Label>
         <Input id="name" name="name" placeholder="John Doe" required />
