@@ -15,7 +15,7 @@ import { Minus, Plus, ShoppingCart, MessageSquare, Send } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import type { Establishment, Product, Category, CartItem, Order, ChatSession, ChatMessage } from "./types";
 import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -498,3 +498,7 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
+
+    
