@@ -20,6 +20,12 @@ const nextConfig = {
         hostname: "firebasestorage.googleapis.com",
         port: "",
         pathname: "/**",
+      },
+       {
+        protocol: "https",
+        hostname: "ivoirconnect-gan53.appspot.com",
+        port: "",
+        pathname: "/**",
       }
     ],
   },
