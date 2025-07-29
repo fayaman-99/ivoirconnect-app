@@ -103,7 +103,7 @@ export default function Home() {
               <div className="flex flex-col justify-center space-y-4">
                 <div className="space-y-2">
                   <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none text-primary">
-                    IvoirConnecT : Votre commerce, en ligne.
+                    IvoirConnecT : Votre business, en ligne.
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
                     La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez des commandes en quelques clics.
@@ -210,3 +210,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
