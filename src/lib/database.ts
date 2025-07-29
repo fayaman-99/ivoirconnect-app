@@ -1,7 +1,7 @@
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, orderBy, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
-import type { Category, Product as ProductType } from "@/app/dashboard/products/types";
+import type { Category, Product as ProductType, Establishment } from "@/types";
 
 // Define a more specific type for product data for clarity
 export type ProductData = {
@@ -9,21 +9,14 @@ export type ProductData = {
     name: string;
     description: string;
     price: number;
-    category: string;
+    categoryId: string;
+    categoryName: string; // Denormalized for easier display
     position: number;
     isAvailable: boolean;
     imageUrl?: string;
 };
 
-export type EstablishmentData = {
-    name: string;
-    description: string;
-    slug: string;
-    openingHours: string;
-    logoUrl: string;
-    whatsappNumber?: string;
-    categories: Category[];
-};
+export type EstablishmentData = Omit<Establishment, 'id'>;
 
 
 /**
@@ -51,7 +44,7 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
         }
     }
     
-    const dataToSave: Omit<ProductData, 'id'> = {
+    const dataToSave = {
         ...productData,
         imageUrl: imageUrl,
     };
@@ -62,7 +55,7 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
             await updateDoc(productRef, dataToSave);
         } else {
             const productsCollection = collection(db, "establishments", userId, "products");
-            await addDoc(productsCollection, dataToSave);
+            await addDoc(productsCollection, { ...dataToSave, createdAt: serverTimestamp() });
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -77,7 +70,7 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
  * @param settingsData The establishment data to save.
  * @param logoFile The new logo file to upload (optional).
  */
-export async function saveEstablishmentSettings(userId: string, settingsData: EstablishmentData, logoFile: File | null) {
+export async function saveEstablishmentSettings(userId: string, settingsData: Partial<EstablishmentData>, logoFile: File | null) {
      if (!userId) {
         throw new Error("User ID is required to save settings.");
     }
@@ -110,41 +103,59 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Es
     }
 }
 
+/**
+ * Creates a new category for an establishment
+ * @param userId The ID of the user (establishment owner)
+ * @param categoryName The name of the new category
+ */
+export async function addCategory(userId: string, categoryName: string): Promise<string> {
+  if (!userId || !categoryName) {
+    throw new Error("User ID and category name are required.");
+  }
+  const categoriesRef = collection(db, "establishments", userId, "categories");
+  
+  // Get current categories to determine position
+  const q = query(categoriesRef, orderBy("position", "desc"), limit(1));
+  const querySnapshot = await getDocs(q);
+  const lastPosition = querySnapshot.empty ? -1 : querySnapshot.docs[0].data().position;
+
+  const newCategory = {
+    name: categoryName,
+    position: lastPosition + 1,
+  };
+  const docRef = await addDoc(categoriesRef, newCategory);
+  return docRef.id;
+}
+
 
 /**
  * Deletes a category and all products within it.
  * @param userId The ID of the user (establishment owner).
- * @param categoryName The name of the category to delete.
+ * @param categoryId The name of the category to delete.
  */
-export async function deleteCategory(userId: string, categoryName: string) {
-    if (!userId || !categoryName) {
-        throw new Error("User ID and category name are required.");
+export async function deleteCategory(userId: string, categoryId: string) {
+    if (!userId || !categoryId) {
+        throw new Error("User ID and category ID are required.");
     }
 
     try {
-        await runTransaction(db, async (transaction) => {
-            const establishmentRef = doc(db, "establishments", userId);
-            const establishmentDoc = await transaction.get(establishmentRef);
+        const batch = writeBatch(db);
 
-            if (!establishmentDoc.exists()) {
-                throw new Error("Establishment not found.");
-            }
+        // Delete the category document
+        const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
+        batch.delete(categoryRef);
 
-            const currentCategories: Category[] = establishmentDoc.data().categories || [];
-            const newCategories = currentCategories
-                .filter(c => c.name !== categoryName)
-                .map((c, index) => ({ ...c, position: index }));
-
-            transaction.update(establishmentRef, { categories: newCategories });
-
-            const productsRef = collection(db, "establishments", userId, "products");
-            const q = query(productsRef, where("category", "==", categoryName));
-            
-            const productsToDeleteSnapshot = await getDocs(q);
-            productsToDeleteSnapshot.forEach((productDoc) => {
-                transaction.delete(productDoc.ref);
-            });
+        // Find and delete all products in that category
+        const productsRef = collection(db, "establishments", userId, "products");
+        const q = query(productsRef, where("categoryId", "==", categoryId));
+        
+        const productsToDeleteSnapshot = await getDocs(q);
+        productsToDeleteSnapshot.forEach((productDoc) => {
+            batch.delete(productDoc.ref);
         });
+
+        await batch.commit();
+
     } catch (error) {
         console.error("Error deleting category:", error);
         throw new Error("La suppression de la catégorie a échoué.");
@@ -203,5 +214,70 @@ export async function updateProductAvailability(userId: string, productId: strin
     } catch (error) {
         console.error("Error updating product availability:", error);
         throw new Error("La mise à jour de la disponibilité du produit a échoué.");
+    }
+}
+
+/**
+ * Moves a product up or down within its category.
+ * @param userId The ID of the establishment owner.
+ * @param productToMove The product object to be moved.
+ * @param allProducts All products for the establishment.
+ * @param direction 'up' or 'down'.
+ */
+export async function moveProduct(userId: string, productToMove: ProductType, allProducts: ProductType[], direction: 'up' | 'down') {
+    const productsInCategory = allProducts
+        .filter(p => p.categoryId === productToMove.categoryId)
+        .sort((a, b) => a.position - b.position);
+
+    const currentIndex = productsInCategory.findIndex(p => p.id === productToMove.id);
+    if (currentIndex === -1) return;
+
+    let otherProduct: ProductType | undefined;
+    if (direction === 'up' && currentIndex > 0) {
+        otherProduct = productsInCategory[currentIndex - 1];
+    } else if (direction === 'down' && currentIndex < productsInCategory.length - 1) {
+        otherProduct = productsInCategory[currentIndex + 1];
+    }
+    
+    if (otherProduct) {
+        const batch = writeBatch(db);
+        const productRef = doc(db, "establishments", userId, "products", productToMove.id as string);
+        const otherProductRef = doc(db, "establishments", userId, "products", otherProduct.id as string);
+
+        batch.update(productRef, { position: otherProduct.position });
+        batch.update(otherProductRef, { position: productToMove.position });
+
+        await batch.commit();
+    }
+}
+
+/**
+ * Moves a category up or down.
+ * @param userId The ID of the establishment owner.
+ * @param categoryToMove The category object to move.
+ * @param allCategories All categories for the establishment.
+ * @param direction 'up' or 'down'.
+ */
+export async function moveCategory(userId: string, categoryToMove: Category, allCategories: Category[], direction: 'up' | 'down') {
+    const sortedCategories = [...allCategories].sort((a, b) => a.position - b.position);
+    const currentIndex = sortedCategories.findIndex(c => c.id === categoryToMove.id);
+    if (currentIndex === -1) return;
+
+    let otherCategory: Category | undefined;
+    if (direction === 'up' && currentIndex > 0) {
+        otherCategory = sortedCategories[currentIndex - 1];
+    } else if (direction === 'down' && currentIndex < sortedCategories.length - 1) {
+        otherCategory = sortedCategories[currentIndex + 1];
+    }
+
+    if (otherCategory) {
+        const batch = writeBatch(db);
+        const categoryRef = doc(db, "establishments", userId, "categories", categoryToMove.id);
+        const otherCategoryRef = doc(db, "establishments", userId, "categories", otherCategory.id);
+
+        batch.update(categoryRef, { position: otherCategory.position });
+        batch.update(otherCategoryRef, { position: categoryToMove.position });
+        
+        await batch.commit();
     }
 }

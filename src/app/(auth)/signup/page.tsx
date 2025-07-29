@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { auth, db } from "@/lib/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
+import type { Establishment } from "@/types";
 
 export default function SignupPage() {
   const [establishmentName, setEstablishmentName] = useState("");
@@ -35,17 +36,17 @@ export default function SignupPage() {
       // Create a slug from the establishment name
       const slug = establishmentName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-      // Store establishment info in Firestore with all fields initialized
-      await setDoc(doc(db, "establishments", user.uid), {
+      const initialData: Partial<Establishment> = {
         name: establishmentName,
-        owner: user.uid,
         slug: slug,
         description: "",
         openingHours: "",
         logoUrl: "",
         whatsappNumber: "",
-        categories: [], // Initialize categories array
-      });
+      }
+
+      // Store establishment info in Firestore with all fields initialized
+      await setDoc(doc(db, "establishments", user.uid), initialData);
 
       // Redirect to dashboard
       router.push("/dashboard");

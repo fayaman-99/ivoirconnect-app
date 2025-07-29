@@ -1,33 +1,9 @@
-
-
 import { FieldValue, Timestamp } from "firebase/firestore";
+import type { Product as BaseProduct, Category as BaseCategory, OrderStatus, Establishment as BaseEstablishment } from "@/types";
 
-export type Product = {
-    id: string;
-    name: string;
-    description: string;
-    price: number;
-    category: string;
-    position: number;
-    imageUrl?: string;
-    isAvailable: boolean;
-};
-
-export type Category = {
-    name: string;
-    position: number;
-};
-
-
-export type Establishment = {
-    id: string;
-    name: string;
-    description: string;
-    slug: string;
-    openingHours: string;
-    whatsappNumber?: string;
-    logoUrl?: string;
-}
+export type Product = BaseProduct;
+export type Category = BaseCategory;
+export type Establishment = BaseEstablishment;
 
 export type CartItem = {
     product: Product;
@@ -47,7 +23,7 @@ export type Order = {
         price: number;
     }[];
     total: number;
-    status: "En attente" | "Livré" | "Annulé";
+    status: OrderStatus;
     paymentMethod: string;
     createdAt: FieldValue;
 }
@@ -68,5 +44,3 @@ export type ChatMessage = {
     senderId: string; // customerId or establishment owner's UID
     timestamp: Timestamp;
 };
-
-    

@@ -17,7 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Establishment, Product, Category, CartItem, Order, ChatSession, ChatMessage } from "./types";
-import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAnonymousCustomerId, getChatSession, onNewMessage, sendMessage } from './chat-service';
@@ -36,7 +36,7 @@ export default function MenuPage() {
     const [products, setProducts] = useState<Product[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
-    const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+    const [selectedCategory, setSelectedCategory] = useState<string | null>('all');
     const [searchTerm, setSearchTerm] = useState("");
 
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -68,6 +68,10 @@ export default function MenuPage() {
             const session = await getChatSession(establishmentId, customerId);
             setChatSession(session);
         };
+        
+        let unsubEstablishment: (() => void) | undefined;
+        let unsubProducts: (() => void) | undefined;
+        let unsubCategories: (() => void) | undefined;
 
         const getEstablishmentData = async () => {
             setLoading(true);
@@ -83,35 +87,26 @@ export default function MenuPage() {
                 }
 
                 const establishmentDoc = querySnapshot.docs[0];
-                const establishmentData = establishmentDoc.data();
                 const establishmentId = establishmentDoc.id;
+
+                const establishmentRef = doc(db, "establishments", establishmentId);
+                unsubEstablishment = onSnapshot(establishmentRef, (doc) => {
+                    setEstablishment({ id: doc.id, ...doc.data() } as Establishment);
+                });
 
                 const productsRef = collection(db, "establishments", establishmentId, "products");
                 const productsQuery = query(productsRef, orderBy("position"));
-                const productsSnapshot = await getDocs(productsQuery);
-                const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-
-                const fetchedCategories = (establishmentData.categories || [])
-                    .sort((a: Category, b: Category) => a.position - b.position);
+                unsubProducts = onSnapshot(productsQuery, (snapshot) => {
+                    setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+                });
                 
-                setCategories(fetchedCategories);
-                if (fetchedCategories.length > 0) {
-                    setSelectedCategory(fetchedCategories[0].name);
-                }
+                const categoriesRef = collection(db, "establishments", establishmentId, "categories");
+                const categoriesQuery = query(categoriesRef, orderBy("position"));
+                unsubCategories = onSnapshot(categoriesQuery, (snapshot) => {
+                    const fetchedCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+                    setCategories(fetchedCategories);
+                });
 
-
-                const fetchedEstablishment: Establishment = {
-                    id: establishmentId,
-                    name: establishmentData.name,
-                    description: establishmentData.description,
-                    slug: establishmentData.slug,
-                    openingHours: establishmentData.openingHours,
-                    whatsappNumber: establishmentData.whatsappNumber,
-                    logoUrl: establishmentData.logoUrl,
-                };
-                
-                setEstablishment(fetchedEstablishment);
-                setProducts(fetchedProducts);
                 await initChat(establishmentId);
 
             } catch (error) {
@@ -127,8 +122,12 @@ export default function MenuPage() {
             }
         };
         
-        if (slug) {
-          getEstablishmentData();
+        getEstablishmentData();
+        
+        return () => {
+            unsubEstablishment?.();
+            unsubProducts?.();
+            unsubCategories?.();
         }
         
     }, [slug, customerId, toast]);
@@ -143,10 +142,10 @@ export default function MenuPage() {
     }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
-        let prods = products.filter(p => p.isAvailable); // Always filter for available products
+        let prods = products.filter(p => p.isAvailable); 
 
-        if (selectedCategory) {
-            prods = prods.filter(product => product.category === selectedCategory);
+        if (selectedCategory && selectedCategory !== 'all') {
+            prods = prods.filter(product => product.categoryId === selectedCategory);
         }
 
         if (searchTerm) {
@@ -286,6 +285,8 @@ export default function MenuPage() {
             </div>
         );
     }
+    
+    const sortedCategories = [...categories].sort((a,b) => a.position - b.position);
 
     return (
         <div className="min-h-screen bg-background">
@@ -315,17 +316,17 @@ export default function MenuPage() {
                  <div className="mb-6 space-y-4">
                      <div className="flex flex-wrap gap-2">
                         <Button
-                            variant={!selectedCategory ? 'default' : 'outline'}
-                            onClick={() => setSelectedCategory(null)}
+                            variant={selectedCategory === 'all' ? 'default' : 'outline'}
+                            onClick={() => setSelectedCategory('all')}
                             size="sm"
                          >
                              Tous
                          </Button>
-                         {categories.map(category => (
+                         {sortedCategories.map(category => (
                             <Button
-                                key={category.name}
-                                variant={selectedCategory === category.name ? 'default' : 'outline'}
-                                onClick={() => setSelectedCategory(category.name)}
+                                key={category.id}
+                                variant={selectedCategory === category.id ? 'default' : 'outline'}
+                                onClick={() => setSelectedCategory(category.id)}
                                 size="sm"
                             >
                                 {category.name}
@@ -497,6 +498,3 @@ export default function MenuPage() {
         </div>
     );
 }
-
-
-    

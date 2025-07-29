@@ -1,7 +1,5 @@
-
 import type { Timestamp } from "firebase/firestore";
-
-export type OrderStatus = "En attente" | "Livré" | "Annulé";
+import type { OrderStatus } from "@/types";
 
 export type OrderItem = {
     productId: string;
@@ -21,5 +19,3 @@ export type Order = {
   address?: string;
   paymentMethod?: string;
 };
-
-    

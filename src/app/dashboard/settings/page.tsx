@@ -20,35 +20,24 @@ import { Eye, Upload } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { saveEstablishmentSettings } from "@/lib/database";
-import type { Category } from "../products/types";
+import type { Establishment } from "@/types";
 
 
-type EstablishmentData = {
-    name: string;
-    description: string;
-    slug: string;
-    openingHours: string;
-    logoUrl: string;
-    whatsappNumber?: string;
-    categories: Category[];
-};
-
-const initialFormData: EstablishmentData = {
+const initialFormData: Partial<Establishment> = {
     name: '',
     description: '',
     slug: '',
     openingHours: '',
     logoUrl: '',
     whatsappNumber: '',
-    categories: [],
 };
 
 export default function DashboardSettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState<EstablishmentData>(initialFormData);
+  const [formData, setFormData] = useState<Partial<Establishment>>(initialFormData);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -63,14 +52,11 @@ export default function DashboardSettingsPage() {
         const establishmentRef = doc(db, "establishments", user.uid);
         const unsubscribeSnapshot = onSnapshot(establishmentRef, (docSnap) => {
           if (docSnap.exists()) {
-            const data = docSnap.data() as EstablishmentData;
-            setFormData({
-                categories: [], // default empty array
-                ...data,
-            });
+            const data = docSnap.data() as Establishment;
+            setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData: EstablishmentData = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', categories: []};
+             const defaultData: Partial<Establishment> = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: ''};
              setFormData(defaultData);
           }
           setIsLoading(false);

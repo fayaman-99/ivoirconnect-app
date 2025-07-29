@@ -62,10 +62,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, getDocs, updateDoc, writeBatch, query, orderBy, getDoc } from "firebase/firestore";
-import { useToast } from "@/hooks/use-toast";
-import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability } from "@/lib/database";
-import type { Product, Category } from "./types";
+import { collection, doc, onSnapshot, query, orderBy } from "firebase/firestore";
+import { useToast } from "@/components/ui/use-toast";
+import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, moveProduct } from "@/lib/database";
+import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +73,7 @@ type ProductFormState = {
   name: string;
   description: string;
   price: string;
-  category: string;
+  categoryId: string;
   isAvailable: boolean;
 };
 
@@ -81,14 +81,14 @@ const initialFormState: ProductFormState = {
   name: '',
   description: '',
   price: '',
-  category: '',
+  categoryId: '',
   isAvailable: true,
 };
 
 export default function DashboardProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [newCategory, setNewCategory] = useState("");
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -96,7 +96,6 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
@@ -105,20 +104,49 @@ export default function DashboardProductsPage() {
     return [...categories].sort((a, b) => a.position - b.position);
   }, [categories]);
 
+  // Auth listener
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        setCurrentUser(user);
-        await fetchAllData(user.uid);
-      } else {
-        setCurrentUser(null);
-        setProducts([]);
-        setCategories([]);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      if (!user) {
         setIsLoadingData(false);
       }
     });
     return () => unsubscribe();
   }, []);
+  
+  // Data listeners
+  useEffect(() => {
+      if (!currentUser) return;
+      setIsLoadingData(true);
+
+      const productsQuery = query(collection(db, "establishments", currentUser.uid, "products"), orderBy("position"));
+      const categoriesQuery = query(collection(db, "establishments", currentUser.uid, "categories"), orderBy("position"));
+
+      const unsubscribeProducts = onSnapshot(productsQuery, (snapshot) => {
+          const productsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+          setProducts(productsList);
+          if (isLoadingData) setIsLoadingData(false);
+      }, (error) => {
+          console.error("Error fetching products:", error);
+          toast({ variant: "destructive", title: "Erreur", description: "Impossible de charger les produits." });
+      });
+
+      const unsubscribeCategories = onSnapshot(categoriesQuery, (snapshot) => {
+          const categoriesList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+          setCategories(categoriesList);
+          if (isLoadingData) setIsLoadingData(false);
+      }, (error) => {
+          console.error("Error fetching categories:", error);
+          toast({ variant: "destructive", title: "Erreur", description: "Impossible de charger les catégories." });
+      });
+
+      return () => {
+          unsubscribeProducts();
+          unsubscribeCategories();
+      };
+  }, [currentUser, toast]);
+
 
    useEffect(() => {
     if (isProductDialogOpen) {
@@ -127,14 +155,14 @@ export default function DashboardProductsPage() {
             name: editingProduct.name,
             description: editingProduct.description,
             price: String(editingProduct.price),
-            category: editingProduct.category,
+            categoryId: editingProduct.categoryId,
             isAvailable: editingProduct.isAvailable,
           });
           setImagePreview(editingProduct.imageUrl || null);
         } else {
           setProductForm({
             ...initialFormState,
-            category: sortedCategories.length > 0 ? sortedCategories[0].name : ''
+            categoryId: sortedCategories.length > 0 ? sortedCategories[0].id : ''
           });
           setImagePreview(null);
         }
@@ -157,14 +185,13 @@ export default function DashboardProductsPage() {
   };
 
   const handleFormSelectChange = (value: string) => {
-    setProductForm(prev => ({ ...prev, category: value }));
+    setProductForm(prev => ({ ...prev, categoryId: value }));
   };
   
   const handleAvailabilityChange = async (productId: string, isAvailable: boolean) => {
     if (!currentUser) return;
     try {
         await updateProductAvailability(currentUser.uid, productId, isAvailable);
-        setProducts(prev => prev.map(p => p.id === productId ? { ...p, isAvailable } : p));
         toast({
             title: "Disponibilité mise à jour",
             description: `Le produit est maintenant ${isAvailable ? 'disponible' : 'en rupture'}.`
@@ -176,79 +203,26 @@ export default function DashboardProductsPage() {
             title: "Erreur",
             description: "Impossible de mettre à jour la disponibilité."
         });
-        // Revert UI change on error
-        setProducts(prev => prev.map(p => p.id === productId ? { ...p, isAvailable: !isAvailable } : p));
-    }
-  }
-
-  const fetchAllData = async (userId: string) => {
-    setIsLoadingData(true);
-    await fetchProducts(userId);
-    await fetchCategories(userId);
-    setIsLoadingData(false);
-  }
-
-  const fetchProducts = async (userId: string) => {
-    try {
-      const productsCollection = collection(db, "establishments", userId, "products");
-      const q = query(productsCollection, orderBy("position"));
-      const productsSnapshot = await getDocs(q);
-      const productsList = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-      setProducts(productsList);
-    } catch(e) {
-        console.error("Error fetching products", e);
-        toast({
-            variant: "destructive",
-            title: "Erreur",
-            description: "Impossible de charger les produits."
-        })
-    }
-  };
-
-  const fetchCategories = async (userId: string) => {
-    try {
-        const establishmentRef = doc(db, "establishments", userId);
-        const docSnap = await getDoc(establishmentRef);
-        if (docSnap.exists() && docSnap.data().categories) {
-            setCategories(docSnap.data().categories);
-        } else {
-            setCategories([]);
-        }
-    } catch(e) {
-        console.error("Error fetching categories", e);
-        toast({
-            variant: "destructive",
-            title: "Erreur",
-            description: "Impossible de charger les catégories."
-        })
     }
   }
   
   const handleAddCategory = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!currentUser || isSubmitting) return;
-    if (newCategory && !categories.find(c => c.name === newCategory)) {
-        setIsSubmitting(true);
-        const newCat: Category = { name: newCategory, position: categories.length };
-        const updatedCategories = [...categories, newCat];
+    if (!currentUser || isSubmitting || !newCategoryName.trim()) return;
+    
+    setIsSubmitting(true);
+    try {
+        const newCatId = await addCategory(currentUser.uid, newCategoryName);
+        toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategoryName}" est maintenant disponible.` });
         
-        try {
-            const establishmentRef = doc(db, "establishments", currentUser.uid);
-            await updateDoc(establishmentRef, { categories: updatedCategories });
-            setCategories(updatedCategories);
-            toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategory}" est maintenant disponible.` });
-            
-            setNewCategory("");
-            setIsAddCategoryOpen(false);
-            setProductForm(prev => ({ ...prev, category: newCategory }));
-        } catch (error) {
-            console.error("Error adding category:", error);
-            toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
-        } finally {
-            setIsSubmitting(false);
-        }
-    } else {
+        setNewCategoryName("");
         setIsAddCategoryOpen(false);
+        setProductForm(prev => ({ ...prev, categoryId: newCatId })); // auto-select new category
+    } catch (error) {
+        console.error("Error adding category:", error);
+        toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
+    } finally {
+        setIsSubmitting(false);
     }
   };
   
@@ -258,7 +232,7 @@ export default function DashboardProductsPage() {
       toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
       return;
     }
-    if (!productForm.category) {
+    if (!productForm.categoryId) {
       toast({ variant: "destructive", title: "Catégorie requise", description: "Veuillez sélectionner une catégorie." });
       return;
     }
@@ -266,13 +240,17 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      const position = editingProduct?.position ?? products.filter(p => p.category === productForm.category).length;
+      const category = categories.find(c => c.id === productForm.categoryId);
+      if (!category) throw new Error("Catégorie non valide.");
+
+      const position = editingProduct?.position ?? products.filter(p => p.categoryId === productForm.categoryId).length;
 
       const productData = {
         name: productForm.name,
         description: productForm.description,
         price: parseFloat(productForm.price) || 0,
-        category: productForm.category,
+        categoryId: productForm.categoryId,
+        categoryName: category.name,
         isAvailable: productForm.isAvailable,
         imageUrl: editingProduct?.imageUrl,
         position: position
@@ -285,7 +263,6 @@ export default function DashboardProductsPage() {
         description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
       });
       
-      await fetchProducts(currentUser.uid);
       resetProductDialog();
 
     } catch (e: any) {
@@ -305,7 +282,6 @@ export default function DashboardProductsPage() {
     try {
         await dbDeleteProduct(currentUser.uid, productId);
         toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
-        await fetchProducts(currentUser.uid);
     } catch (e) {
         console.error("Error deleting product:", e);
         toast({
@@ -316,13 +292,12 @@ export default function DashboardProductsPage() {
     }
   };
 
-  const handleDeleteCategory = async (categoryName: string) => {
+  const handleDeleteCategory = async (categoryId: string) => {
     if (!currentUser) return;
 
     try {
-      await dbDeleteCategory(currentUser.uid, categoryName);
+      await dbDeleteCategory(currentUser.uid, categoryId);
       toast({ title: "Catégorie supprimée", description: "La catégorie et ses produits ont été supprimés." });
-      await fetchAllData(currentUser.uid);
     } catch (error: any) {
         console.error("Error deleting category:", error);
         toast({ variant: "destructive", title: "Erreur", description: error.message || "Impossible de supprimer la catégorie." });
@@ -342,72 +317,23 @@ export default function DashboardProductsPage() {
     setIsProductDialogOpen(true);
   }
 
-  const handleMoveProduct = async (productToMove: Product, direction: 'up' | 'down') => {
+  const handleMoveProductCallback = async (productToMove: Product, direction: 'up' | 'down') => {
     if (!currentUser) return;
-
-    const productsInCategory = products
-        .filter(p => p.category === productToMove.category)
-        .sort((a, b) => a.position - b.position);
-
-    const currentIndex = productsInCategory.findIndex(p => p.id === productToMove.id);
-    if (currentIndex === -1) return;
-
-    let otherProduct: Product | undefined;
-    if (direction === 'up' && currentIndex > 0) {
-        otherProduct = productsInCategory[currentIndex - 1];
-    } else if (direction === 'down' && currentIndex < productsInCategory.length - 1) {
-        otherProduct = productsInCategory[currentIndex + 1];
-    }
-    
-    if (otherProduct) {
-        try {
-            const batch = writeBatch(db);
-            const productRef = doc(db, "establishments", currentUser.uid, "products", productToMove.id as string);
-            const otherProductRef = doc(db, "establishments", currentUser.uid, "products", otherProduct.id as string);
-
-            batch.update(productRef, { position: otherProduct.position });
-            batch.update(otherProductRef, { position: productToMove.position });
-
-            await batch.commit();
-            await fetchProducts(currentUser.uid); 
-        } catch (error) {
-            console.error("Error moving product:", error);
-            toast({
-                variant: "destructive",
-                title: "Erreur",
-                description: "Impossible de déplacer le produit."
-            });
-        }
+    try {
+        await moveProduct(currentUser.uid, productToMove, products, direction);
+    } catch (error) {
+        console.error("Error moving product:", error);
+        toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer le produit." });
     }
   };
 
-  const handleMoveCategory = async (categoryToMove: Category, direction: 'up' | 'down') => {
+  const handleMoveCategoryCallback = async (categoryToMove: Category, direction: 'up' | 'down') => {
     if (!currentUser) return;
-
-    const currentIndex = sortedCategories.findIndex(c => c.name === categoryToMove.name);
-    if (currentIndex === -1) return;
-
-    let otherCategory: Category | undefined;
-    if (direction === 'up' && currentIndex > 0) {
-        otherCategory = sortedCategories[currentIndex - 1];
-    } else if (direction === 'down' && currentIndex < sortedCategories.length - 1) {
-        otherCategory = sortedCategories[currentIndex + 1];
-    }
-
-    if (otherCategory) {
-        const newCategories = [...sortedCategories];
-        const tempPosition = categoryToMove.position;
-        newCategories[currentIndex].position = otherCategory.position;
-        newCategories[sortedCategories.findIndex(c => c.name === otherCategory!.name)].position = tempPosition;
-        
-        try {
-            const establishmentRef = doc(db, "establishments", currentUser.uid);
-            await updateDoc(establishmentRef, { categories: newCategories });
-            setCategories(newCategories);
-        } catch (error) {
-            console.error("Error moving category:", error);
-            toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
-        }
+    try {
+        await moveCategory(currentUser.uid, categoryToMove, categories, direction);
+    } catch (error) {
+        console.error("Error moving category:", error);
+        toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
     }
   };
 
@@ -478,8 +404,8 @@ export default function DashboardProductsPage() {
                                 <Input 
                                   id="category-name" 
                                   placeholder="Ex: Boissons" 
-                                  value={newCategory}
-                                  onChange={(e) => setNewCategory(e.target.value)}
+                                  value={newCategoryName}
+                                  onChange={(e) => setNewCategoryName(e.target.value)}
                                   required
                                 />
                             </div>
@@ -548,14 +474,14 @@ export default function DashboardProductsPage() {
                                     <Input id="price" name="price" type="number" placeholder="5000" value={productForm.price} onChange={handleFormInputChange} required />
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="category">Catégorie</Label>
-                                    <Select name="category" value={productForm.category} onValueChange={handleFormSelectChange} required>
-                                      <SelectTrigger id="category">
+                                    <Label htmlFor="categoryId">Catégorie</Label>
+                                    <Select name="categoryId" value={productForm.categoryId} onValueChange={handleFormSelectChange} required>
+                                      <SelectTrigger id="categoryId">
                                         <SelectValue placeholder="Sélectionner une catégorie" />
                                       </SelectTrigger>
                                       <SelectContent>
                                         {sortedCategories.map(category => (
-                                          <SelectItem key={category.name} value={category.name}>{category.name}</SelectItem>
+                                          <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
                                         ))}
                                       </SelectContent>
                                     </Select>
@@ -583,18 +509,18 @@ export default function DashboardProductsPage() {
           <div className="space-y-8">
             {sortedCategories.map((category, catIndex) => {
               const productsInCategory = products
-                .filter((product) => product.category === category.name)
+                .filter((product) => product.categoryId === category.id)
                 .sort((a,b) => a.position - b.position);
 
               return (
-              <div key={category.name}>
+              <div key={category.id}>
                 <div className="flex items-center gap-4 mb-4">
                     <h3 className="text-lg font-semibold">{category.name}</h3>
                     <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategory(category, 'up')} disabled={catIndex === 0} className="h-7 w-7">
+                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategoryCallback(category, 'up')} disabled={catIndex === 0} className="h-7 w-7">
                             <ArrowUp className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategory(category, 'down')} disabled={catIndex === sortedCategories.length - 1} className="h-7 w-7">
+                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategoryCallback(category, 'down')} disabled={catIndex === sortedCategories.length - 1} className="h-7 w-7">
                             <ArrowDown className="h-4 w-4" />
                         </Button>
                     </div>
@@ -613,7 +539,7 @@ export default function DashboardProductsPage() {
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                             <AlertDialogCancel>Annuler</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDeleteCategory(category.name)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                            <AlertDialogAction onClick={() => handleDeleteCategory(category.id)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
@@ -668,7 +594,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProduct(product, 'up')}
+                                            onClick={() => handleMoveProductCallback(product, 'up')}
                                             disabled={index === 0}
                                             className="h-7 w-7"
                                         >
@@ -677,7 +603,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProduct(product, 'down')}
+                                            onClick={() => handleMoveProductCallback(product, 'down')}
                                             disabled={index === productsInCategory.length - 1}
                                             className="h-7 w-7"
                                         >

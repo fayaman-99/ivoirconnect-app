@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, ShoppingBasket, Settings, ClipboardList, Sparkles } from "lucide-react";
+import { ShoppingBasket, Sparkles, ClipboardList } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
 import { useToast } from "@/hooks/use-toast";
