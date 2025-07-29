@@ -498,7 +498,3 @@ export default function MenuPage() {
         </div>
     );
 }
-
-    
-
-    
