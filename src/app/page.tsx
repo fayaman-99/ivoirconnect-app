@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ShoppingBasket, Sparkles, ClipboardList } from "lucide-react";
+import { ShoppingBasket, Sparkles, ClipboardList, Bot, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
 import { useToast } from "@/components/ui/use-toast";
@@ -149,15 +149,6 @@ export default function Home() {
                   <p className="text-muted-foreground">Configurez facilement vos articles, plats ou produits avec des catégories, descriptions, prix et images.</p>
                 </CardContent>
               </Card>
-               <Card className="h-full">
-                <CardHeader>
-                  <Sparkles className="h-8 w-8 text-accent" />
-                  <CardTitle>Descriptions par IA</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">Gagnez du temps et captivez vos clients avec des descriptions de produits générées par intelligence artificielle.</p>
-                </CardContent>
-              </Card>
               <Card className="h-full">
                 <CardHeader>
                   <ClipboardList className="h-8 w-8 text-accent" />
@@ -165,6 +156,33 @@ export default function Home() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">Un tableau de bord simple et intuitif pour suivre toutes vos commandes en temps réel.</p>
+                </CardContent>
+              </Card>
+               <Card className="h-full">
+                <CardHeader>
+                  <Bot className="h-8 w-8 text-accent" />
+                  <CardTitle>Chatbot Intelligent</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">Offrez un support client instantané et répondez aux questions fréquentes de vos clients 24/7 grâce à un assistant virtuel.</p>
+                </CardContent>
+              </Card>
+              <Card className="h-full">
+                <CardHeader>
+                  <MessageCircle className="h-8 w-8 text-accent" />
+                  <CardTitle>Intégration WhatsApp</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">Communiquez directement avec vos clients via l'application de messagerie la plus populaire pour un service personnalisé.</p>
+                </CardContent>
+              </Card>
+              <Card className="h-full">
+                <CardHeader>
+                  <Sparkles className="h-8 w-8 text-accent" />
+                  <CardTitle>Descriptions par IA</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">Gagnez du temps et captivez vos clients avec des descriptions de produits générées par intelligence artificielle.</p>
                 </CardContent>
               </Card>
             </div>
