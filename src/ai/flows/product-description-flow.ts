@@ -8,7 +8,7 @@
  * - GenerateDescriptionOutput - The return type for the generateDescription function.
  */
 
-import { ai } from '@/ai/genkit';
+import { ai } from '../genkit';
 import { z } from 'zod';
 
 const GenerateDescriptionInputSchema = z.object({
