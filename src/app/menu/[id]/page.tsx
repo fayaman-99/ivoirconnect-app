@@ -61,12 +61,24 @@ export default function MenuPage() {
     }, []);
 
     useEffect(() => {
-        if (!slug) return;
+        if (!slug) {
+            setLoading(false);
+            return;
+        }
         
         const initChat = async (establishmentId: string) => {
             if (!customerId) return;
-            const session = await getChatSession(establishmentId, customerId);
-            setChatSession(session);
+            try {
+                const session = await getChatSession(establishmentId, customerId);
+                setChatSession(session);
+            } catch (error) {
+                console.error("Error initializing chat session:", error);
+                toast({
+                    variant: 'destructive',
+                    title: 'Erreur de chat',
+                    description: "Impossible de démarrer la conversation."
+                });
+            }
         };
         
         let unsubEstablishment: (() => void) | undefined;
@@ -89,6 +101,7 @@ export default function MenuPage() {
                 const establishmentDoc = querySnapshot.docs[0];
                 const establishmentId = establishmentDoc.id;
 
+                // Set up listeners
                 const establishmentRef = doc(db, "establishments", establishmentId);
                 unsubEstablishment = onSnapshot(establishmentRef, (doc) => {
                     setEstablishment({ id: doc.id, ...doc.data() } as Establishment);
@@ -264,7 +277,11 @@ export default function MenuPage() {
                     </div>
                 </header>
                 <main className="container mx-auto p-4 pb-24">
-                    <Skeleton className="h-8 w-32 mb-4" />
+                    <div className="flex flex-wrap gap-2 mb-6">
+                        <Skeleton className="h-8 w-20" />
+                        <Skeleton className="h-8 w-24" />
+                        <Skeleton className="h-8 w-28" />
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         <Skeleton className="h-72 w-full" />
                         <Skeleton className="h-72 w-full" />
@@ -277,7 +294,7 @@ export default function MenuPage() {
 
     if (!establishment) {
         return (
-            <div className="flex items-center justify-center min-h-screen text-center p-4">
+            <div className="flex items-center justify-center min-h-screen text-center p-4 bg-background">
                 <div>
                     <h1 className="text-2xl font-bold mb-2">Oups! Établissement introuvable.</h1>
                     <p className="text-muted-foreground">Le lien est peut-être incorrect ou l'établissement n'existe plus. <br/>Veuillez vérifier auprès du commerçant.</p>
@@ -498,6 +515,5 @@ export default function MenuPage() {
         </div>
     );
 }
-
 
     
