@@ -278,3 +278,5 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         await batch.commit();
     }
 }
+
+    

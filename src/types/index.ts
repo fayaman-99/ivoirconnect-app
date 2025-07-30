@@ -31,3 +31,5 @@ export type Establishment = {
 
 
 export type OrderStatus = "En attente" | "Validée" | "Annulé";
+
+    
