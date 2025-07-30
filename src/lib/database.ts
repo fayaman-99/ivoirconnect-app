@@ -48,12 +48,10 @@ export async function saveProduct(
         if (productId) {
             // --- UPDATE LOGIC ---
             const productRef = doc(productsCollection, productId);
-            const dataToUpdate: Partial<Omit<ProductData, 'id'|'position'|'createdAt'>> = { ...productData };
+            const dataToUpdate: Partial<ProductData> = { ...productData };
             
             if (imageUrl !== undefined) {
                 dataToUpdate.imageUrl = imageUrl;
-            } else if ((productData as any).imageUrl === '') {
-                 dataToUpdate.imageUrl = deleteField() as any;
             }
 
             await updateDoc(productRef, dataToUpdate);
@@ -72,9 +70,10 @@ export async function saveProduct(
                 let maxPosition = -1;
                 
                 if (!snapshot.empty) {
-                    const lastProductDoc = await transaction.get(snapshot.docs[0].ref);
-                    if (lastProductDoc.exists()) {
-                         maxPosition = lastProductDoc.data().position;
+                    const lastProductDoc = snapshot.docs[0];
+                    const lastProductData = lastProductDoc.data();
+                    if(lastProductData){
+                         maxPosition = lastProductData.position;
                     }
                 }
                 const newPosition = maxPosition + 1;
@@ -254,54 +253,51 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
     }
 
     const productsRef = collection(db, "establishments", userId, "products");
+    
+    // Step 1: Get all products in the category, ordered by position.
     const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-    const snapshot = await getDocs(q); // Step 1: Get references outside transaction
+    const snapshot = await getDocs(q);
+    const categoryProducts: ProductType[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductType));
+
+    const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
+
+    if (currentIndex === -1) {
+        console.error(`Product with ID ${productIdToMove} not found.`);
+        throw new Error("Produit non trouvé.");
+    }
+
+    let otherIndex = -1;
+    if (direction === 'up' && currentIndex > 0) {
+        otherIndex = currentIndex - 1;
+    } else if (direction === 'down' && currentIndex < categoryProducts.length - 1) {
+        otherIndex = currentIndex + 1;
+    }
+
+    if (otherIndex === -1) {
+        return; // Already at the top or bottom
+    }
+
+    const productToMove = categoryProducts[currentIndex];
+    const productToSwapWith = categoryProducts[otherIndex];
 
     try {
+        // Step 2: Run the swap in a transaction.
         await runTransaction(db, async (transaction) => {
-            // Step 2: Read all necessary documents inside the transaction
-            const productDocs = await Promise.all(snapshot.docs.map(d => transaction.get(d.ref)));
+            const productToMoveRef = doc(productsRef, productToMove.id);
+            const productToSwapWithRef = doc(productsRef, productToSwapWith.id);
+
+            // We don't need to re-read the documents here as we have the positions.
+            // The crucial part is that the writes happen together.
             
-            const categoryProducts: ProductType[] = productDocs
-                .filter(doc => doc.exists())
-                .map(doc => ({ id: doc.id, ...doc.data() } as ProductType));
+            const position1 = productToMove.position;
+            const position2 = productToSwapWith.position;
 
-            // Sort based on the fresh data read inside the transaction.
-            categoryProducts.sort((a,b) => a.position - b.position);
-
-            const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
-            
-            if (currentIndex === -1) {
-                console.warn(`Product ${productIdToMove} not found in transaction.`);
-                return; // Exit if product was deleted mid-transaction.
-            }
-
-            const productToMove = categoryProducts[currentIndex];
-            let productToSwapWith: ProductType | undefined;
-
-            if (direction === 'up' && currentIndex > 0) {
-                productToSwapWith = categoryProducts[currentIndex - 1];
-            } else if (direction === 'down' && currentIndex < categoryProducts.length - 1) {
-                productToSwapWith = categoryProducts[currentIndex + 1];
-            }
-
-            if (!productToSwapWith) {
-                return; // Already at top or bottom, no swap needed.
-            }
-
-            // Step 3: Perform the swap and update the documents.
-            const productRef = doc(productsRef, productToMove.id);
-            const swapProductRef = doc(productsRef, productToSwapWith.id);
-
-            const originalPosition = productToMove.position;
-            const newPosition = productToSwapWith.position;
-            
-            transaction.update(productRef, { position: newPosition });
-            transaction.update(swapProductRef, { position: originalPosition });
+            transaction.update(productToMoveRef, { position: position2 });
+            transaction.update(productToSwapWithRef, { position: position1 });
         });
     } catch (error) {
         console.error("Move product transaction failed:", error);
-        throw new Error("Le déplacement du produit a échoué. " + (error as Error).message);
+        throw new Error("Impossible de déplacer l'élément.");
     }
 }
 
@@ -368,3 +364,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
+
+    
