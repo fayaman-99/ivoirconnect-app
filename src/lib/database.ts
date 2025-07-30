@@ -35,7 +35,7 @@ export async function saveProduct(
     // Step 1: Handle image upload first, if a new file is provided.
     if (imageFile) {
         try {
-            const uploadPath = `products/${userId}/`;
+            const uploadPath = `products/${userId}`;
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
@@ -48,10 +48,7 @@ export async function saveProduct(
         ...productData,
         imageUrl: finalImageUrl,
     };
-    // Remove the temporary imageUrl from the base productData if it was there
-    delete (dataToSave as Partial<ProductType>).imageUrl;
-
-
+    
     // Step 3: Save to Firestore.
     try {
         if (productId) {
@@ -93,7 +90,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     
     if (logoFile) {
          try {
-            const uploadPath = `logos/${userId}/`;
+            const uploadPath = `logos/${userId}`;
             dataToSave.logoUrl = await uploadFile(logoFile, uploadPath);
         } catch (error: any) {
             console.error("Logo upload failed:", error);
@@ -320,7 +317,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
 
             // Step 3: Swap the 'createdAt' timestamps to reorder
             transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
-            transaction.update(otherCategoryRef, { createdAt: otherCategoryTimestamp });
+            transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
         });
     } catch (error) {
         console.error("Move category transaction failed:", error);
