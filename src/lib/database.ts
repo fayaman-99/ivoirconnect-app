@@ -1,5 +1,5 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, orderBy, serverTimestamp, limit } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -111,22 +111,19 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
  */
 export async function addCategory(userId: string, categoryName: string): Promise<void> {
   if (!userId || !categoryName.trim()) {
-    throw new Error("User ID and category name are required.");
+    throw new Error("L'ID de l'utilisateur et le nom de la catégorie sont requis.");
   }
 
-  const categoriesRef = collection(db, "establishments", userId, "categories");
-  
   try {
-    const newCategoryData = {
+    const categoriesRef = collection(db, "establishments", userId, "categories");
+    await addDoc(categoriesRef, {
       name: categoryName,
       createdAt: serverTimestamp(),
-    };
-    
-    await addDoc(categoriesRef, newCategoryData);
-
+    });
   } catch (error) {
-    console.error("Error adding category:", error);
-    throw new Error("Failed to add new category.");
+    console.error("Erreur lors de l'ajout de la catégorie à Firestore:", error);
+    // Rethrow the error to be caught by the calling function
+    throw new Error("Impossible d'ajouter la catégorie à la base de données.");
   }
 }
 
@@ -286,5 +283,3 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         await batch.commit();
     }
 }
-
-    

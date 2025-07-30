@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -221,9 +221,13 @@ export default function DashboardProductsPage() {
         
         setNewCategoryName("");
         setIsAddCategoryOpen(false);
-    } catch (error) {
-        console.error("Error adding category:", error);
-        toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
+    } catch (error: any) {
+        console.error("Erreur détaillée lors de l'ajout de la catégorie :", error);
+        toast({ 
+            variant: "destructive", 
+            title: "Erreur lors de l'ajout", 
+            description: error.message || "Impossible d'ajouter la catégorie. Vérifiez les règles de sécurité Firestore ou la console du navigateur pour plus de détails." 
+        });
     } finally {
         setIsSubmitting(false);
     }
@@ -649,5 +653,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
