@@ -11,6 +11,7 @@ export type Product = {
     position: number;
     imageUrl?: string;
     isAvailable: boolean;
+    createdAt?: Timestamp;
 };
 
 export type Category = {
@@ -31,5 +32,3 @@ export type Establishment = {
 
 
 export type OrderStatus = "En attente" | "Validée" | "Annulé";
-
-    

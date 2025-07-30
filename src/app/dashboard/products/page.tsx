@@ -260,7 +260,7 @@ export default function DashboardProductsPage() {
         categoryName: category.name,
         isAvailable: productForm.isAvailable,
         imageUrl: editingProduct?.imageUrl,
-        position: position
+        position: position,
       };
 
       await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
@@ -684,5 +684,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    

@@ -1,5 +1,5 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -28,27 +28,23 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
  */
-export async function saveProduct(userId: string, productData: Omit<ProductData, 'id'>, imageFile: File | null, productId?: string) {
+export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl'> & { imageUrl?: string }, imageFile: File | null, productId?: string) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
-    
-    let imageUrl = productData.imageUrl || '';
+
+    const dataToSave: Omit<ProductData, 'id'> & { createdAt?: any } = { ...productData };
 
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
-            imageUrl = await uploadFile(imageFile, uploadPath);
+            const newImageUrl = await uploadFile(imageFile, uploadPath);
+            dataToSave.imageUrl = newImageUrl;
         } catch (error: any) {
             console.error("Image upload failed:", error);
             throw new Error(error.message || "Le téléversement de l'image a échoué. Veuillez réessayer.");
         }
     }
-    
-    const dataToSave = {
-        ...productData,
-        imageUrl: imageUrl,
-    };
 
     try {
         if (productId) {
@@ -56,7 +52,8 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
             await updateDoc(productRef, dataToSave);
         } else {
             const productsCollection = collection(db, "establishments", userId, "products");
-            await addDoc(productsCollection, { ...dataToSave, createdAt: serverTimestamp() });
+            dataToSave.createdAt = serverTimestamp();
+            await addDoc(productsCollection, dataToSave);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -278,5 +275,3 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         await batch.commit();
     }
 }
-
-    
