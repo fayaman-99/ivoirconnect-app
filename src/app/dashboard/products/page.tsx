@@ -57,7 +57,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
-import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, moveProduct } from "@/lib/database";
+import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions } from "@/lib/database";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -319,18 +319,50 @@ export default function DashboardProductsPage() {
     setImageFile(null);
     setIsProductDialogOpen(true);
   };
+  
+    const handleMoveProduct = async (
+        productsInCategory: Product[],
+        currentIndex: number,
+        direction: 'up' | 'down'
+    ) => {
+        if (!currentUser || movingItemId) return;
 
-  const handleMoveItem = async (id: string, direction: 'up' | 'down', type: 'product' | 'category', categoryId?: string) => {
-    if (!currentUser || movingItemId) return; // Prevent multiple moves at once
+        const productToMove = productsInCategory[currentIndex];
+        const otherIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+        
+        if (otherIndex < 0 || otherIndex >= productsInCategory.length) return;
+
+        const productToSwapWith = productsInCategory[otherIndex];
+
+        setMovingItemId(productToMove.id);
+        try {
+            await swapProductPositions(
+                currentUser.uid,
+                productToMove.id,
+                productToMove.position,
+                productToSwapWith.id,
+                productToSwapWith.position
+            );
+        } catch (error) {
+            console.error('Error moving product:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Erreur',
+                description: "Impossible de déplacer l'élément.",
+            });
+        } finally {
+            setMovingItemId(null);
+        }
+    };
+
+
+  const handleMoveCategory = async (id: string, direction: 'up' | 'down') => {
+    if (!currentUser || movingItemId) return;
     setMovingItemId(id);
     try {
-        if (type === 'product' && categoryId) {
-            await moveProduct(currentUser.uid, id, categoryId, direction);
-        } else if (type === 'category') {
-            await moveCategory(currentUser.uid, id, direction);
-        }
+        await moveCategory(currentUser.uid, id, direction);
     } catch (error) {
-        console.error(`Error moving ${type}:`, error);
+        console.error(`Error moving category:`, error);
         toast({ variant: "destructive", title: "Erreur", description: `Impossible de déplacer l'élément.` });
     } finally {
         setMovingItemId(null);
@@ -523,7 +555,7 @@ export default function DashboardProductsPage() {
                         <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleMoveItem(category.id, 'up', 'category')}
+                            onClick={() => handleMoveCategory(category.id, 'up')}
                             disabled={catIndex === 0 || movingItemId === category.id}
                             className="h-7 w-7"
                         >
@@ -532,7 +564,7 @@ export default function DashboardProductsPage() {
                         <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleMoveItem(category.id, 'down', 'category')}
+                            onClick={() => handleMoveCategory(category.id, 'down')}
                             disabled={catIndex === sortedCategories.length - 1 || movingItemId === category.id}
                             className="h-7 w-7"
                         >
@@ -609,7 +641,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveItem(product.id, 'up', 'product', product.categoryId)}
+                                            onClick={() => handleMoveProduct(productsInCategory, index, 'up')}
                                             disabled={index === 0 || movingItemId === product.id}
                                             className="h-7 w-7"
                                         >
@@ -618,7 +650,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveItem(product.id, 'down', 'product', product.categoryId)}
+                                            onClick={() => handleMoveProduct(productsInCategory, index, 'down')}
                                             disabled={index === productsInCategory.length - 1 || movingItemId === product.id}
                                             className="h-7 w-7"
                                         >
