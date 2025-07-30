@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -62,12 +62,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, doc, onSnapshot, query, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, moveProduct } from "@/lib/database";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { generateDescription } from "@/ai/flows/product-description-flow";
 
 type ProductFormState = {
   name: string;
@@ -96,6 +97,7 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
@@ -257,6 +259,36 @@ export default function DashboardProductsPage() {
         });
     } finally {
         setIsSubmitting(false);
+    }
+  };
+
+   const handleGenerateDescription = async () => {
+    if (!productForm.name) {
+      toast({
+        variant: 'destructive',
+        title: 'Nom du produit requis',
+        description: 'Veuillez entrer un nom de produit avant de générer une description.',
+      });
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      const result = await generateDescription({ productName: productForm.name });
+      if (result.description) {
+        setProductForm(prev => ({ ...prev, description: result.description }));
+        toast({ title: "Description générée!" });
+      } else {
+        throw new Error("La description retournée est vide.");
+      }
+    } catch (error) {
+      console.error('Error generating description:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Erreur de génération',
+        description: "Impossible de générer la description. Veuillez réessayer.",
+      });
+    } finally {
+      setIsGenerating(false);
     }
   };
   
@@ -467,6 +499,16 @@ export default function DashboardProductsPage() {
                              <div className="grid gap-2">
                                 <div className="flex items-center justify-between">
                                   <Label htmlFor="description">Description</Label>
+                                   <Button 
+                                      type="button" 
+                                      variant="outline" 
+                                      size="sm"
+                                      onClick={handleGenerateDescription}
+                                      disabled={isGenerating}
+                                    >
+                                      <Sparkles className={cn("mr-2 h-4 w-4", isGenerating && "animate-spin")} />
+                                      {isGenerating ? 'Génération...' : 'Générer'}
+                                    </Button>
                                 </div>
                                 <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" value={productForm.description} onChange={handleFormInputChange}/>
                             </div>
@@ -498,7 +540,9 @@ export default function DashboardProductsPage() {
                            <DialogClose asChild>
                                 <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
                             </DialogClose>
-                            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement...' : 'Enregistrer'}</Button>
+                            <Button type="submit" disabled={isSubmitting || isGenerating}>
+                              {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
+                            </Button>
                         </DialogFooter>
                        </form>
                     </DialogContent>
@@ -678,5 +722,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
