@@ -47,39 +47,26 @@ export default function MenuPage() {
     
     // Chat state
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const [isChatLoading, setIsChatLoading] = useState(true);
     const [chatSession, setChatSession] = useState<ChatSession | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
-    const [customerId, setCustomerId] = useState<string | null>(null);
+    const [customerId, setCustomerId] = useState<string>("");
 
     const params = useParams();
     const slug = params.id as string;
 
+    // Effect for getting customer ID, runs only once on client
     useEffect(() => {
-        const anonymousId = getAnonymousCustomerId();
-        setCustomerId(anonymousId);
+        setCustomerId(getAnonymousCustomerId());
     }, []);
 
+    // Effect for fetching establishment data
     useEffect(() => {
         if (!slug) {
             setLoading(false);
             return;
         }
-        
-        const initChat = async (establishmentId: string) => {
-            if (!customerId) return;
-            try {
-                const session = await getChatSession(establishmentId, customerId);
-                setChatSession(session);
-            } catch (error) {
-                console.error("Error initializing chat session:", error);
-                toast({
-                    variant: 'destructive',
-                    title: 'Erreur de chat',
-                    description: "Impossible de démarrer la conversation."
-                });
-            }
-        };
         
         let unsubEstablishment: (() => void) | undefined;
         let unsubProducts: (() => void) | undefined;
@@ -99,28 +86,18 @@ export default function MenuPage() {
                 }
 
                 const establishmentDoc = querySnapshot.docs[0];
-                const establishmentId = establishmentDoc.id;
+                const establishmentData = { id: establishmentDoc.id, ...establishmentDoc.data() } as Establishment;
+
+                setEstablishment(establishmentData);
 
                 // Set up listeners
-                const establishmentRef = doc(db, "establishments", establishmentId);
-                unsubEstablishment = onSnapshot(establishmentRef, (doc) => {
-                    setEstablishment({ id: doc.id, ...doc.data() } as Establishment);
-                });
-
-                const productsRef = collection(db, "establishments", establishmentId, "products");
-                const productsQuery = query(productsRef, orderBy("position"));
-                unsubProducts = onSnapshot(productsQuery, (snapshot) => {
+                unsubProducts = onSnapshot(query(collection(db, "establishments", establishmentData.id, "products"), orderBy("position")), (snapshot) => {
                     setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
                 });
                 
-                const categoriesRef = collection(db, "establishments", establishmentId, "categories");
-                const categoriesQuery = query(categoriesRef, orderBy("createdAt", "asc"));
-                unsubCategories = onSnapshot(categoriesQuery, (snapshot) => {
-                    const fetchedCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
-                    setCategories(fetchedCategories);
+                unsubCategories = onSnapshot(query(collection(db, "establishments", establishmentData.id, "categories"), orderBy("createdAt", "asc")), (snapshot) => {
+                    setCategories(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category)));
                 });
-
-                await initChat(establishmentId);
 
             } catch (error) {
                 console.error("Error fetching establishment data:", error);
@@ -143,7 +120,29 @@ export default function MenuPage() {
             unsubCategories?.();
         }
         
-    }, [slug, customerId, toast]);
+    }, [slug, toast]);
+    
+    // Effect for initializing chat
+    useEffect(() => {
+        if (establishment?.id && customerId) {
+            setIsChatLoading(true);
+            getChatSession(establishment.id, customerId)
+                .then(session => {
+                    setChatSession(session);
+                })
+                .catch(error => {
+                    console.error("Error initializing chat session:", error);
+                    toast({
+                        variant: 'destructive',
+                        title: 'Erreur de chat',
+                        description: "Impossible de démarrer la conversation."
+                    });
+                })
+                .finally(() => {
+                    setIsChatLoading(false);
+                });
+        }
+    }, [establishment?.id, customerId, toast]);
 
     // Listen for new messages
     useEffect(() => {
@@ -406,13 +405,23 @@ export default function MenuPage() {
                             <SheetTitle>Discuter avec {establishment.name}</SheetTitle>
                         </SheetHeader>
                         <div className="flex-grow overflow-y-auto pr-6 -mr-6 space-y-4 my-4">
-                            {messages.map((msg) => (
+                            {isChatLoading ? (
+                                <div className="space-y-2">
+                                    <Skeleton className="h-10 w-3/4" />
+                                    <Skeleton className="h-10 w-1/2 ml-auto" />
+                                </div>
+                            ) : messages.length === 0 ? (
+                                <div className="text-center text-muted-foreground p-4">
+                                    <p>Posez votre première question ici.</p>
+                                </div>
+                            ) : (
+                                messages.map((msg) => (
                                 <div key={msg.id} className={`flex ${msg.senderId === customerId ? "justify-end" : "justify-start"}`}>
                                     <div className={`p-3 rounded-lg max-w-xs ${msg.senderId === customerId ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                                         <p>{msg.text}</p>
                                     </div>
                                 </div>
-                            ))}
+                            )))}
                         </div>
                         <SheetFooter className="mt-auto pt-4 border-t bg-background">
                             <form onSubmit={handleSendMessage} className="flex gap-2 w-full">
@@ -420,8 +429,9 @@ export default function MenuPage() {
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
                                     placeholder="Posez votre question..."
+                                    disabled={isChatLoading || !chatSession}
                                 />
-                                <Button type="submit" size="icon">
+                                <Button type="submit" size="icon" disabled={isChatLoading || !chatSession}>
                                     <Send className="h-4 w-4" />
                                 </Button>
                             </form>
