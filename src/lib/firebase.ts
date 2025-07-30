@@ -11,7 +11,7 @@ const firebaseConfig = {
   authDomain: "ivoirconnect-gan53.firebaseapp.com",
   messagingSenderId: "794925007591",
   projectId: "ivoirconnect-gan53",
-  storageBucket: "ivoirconnect-gan53.firebasestorage.app", // Corrected bucket name
+  storageBucket: "ivoirconnect-gan53.firebasestorage.app",
 };
 
 
