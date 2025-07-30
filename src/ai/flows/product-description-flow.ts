@@ -7,21 +7,8 @@
  * - GenerateDescriptionInput - The input type for the generateDescription function.
  * - GenerateDescriptionOutput - The return type for the generateDescription function.
  */
-import { genkit } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
+import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-
-// AI Initialization
-export const ai = genkit({
-  plugins: [
-    googleAI({
-      // The API key is read from the GOOGLE_API_KEY environment variable.
-    }),
-  ],
-  logLevel: 'debug',
-  enableTracingAndMetrics: true,
-});
-
 
 const GenerateDescriptionInputSchema = z.object({
   productName: z.string().describe('The name of the product.'),
