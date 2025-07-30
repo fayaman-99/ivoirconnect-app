@@ -101,7 +101,7 @@ export default function MenuPage() {
                 });
                 
                 const categoriesRef = collection(db, "establishments", establishmentId, "categories");
-                const categoriesQuery = query(categoriesRef, orderBy("position"));
+                const categoriesQuery = query(categoriesRef, orderBy("createdAt", "asc"));
                 unsubCategories = onSnapshot(categoriesQuery, (snapshot) => {
                     const fetchedCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
                     setCategories(fetchedCategories);
@@ -286,7 +286,7 @@ export default function MenuPage() {
         );
     }
     
-    const sortedCategories = [...categories].sort((a,b) => a.position - b.position);
+    const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
     return (
         <div className="min-h-screen bg-background">
@@ -498,5 +498,6 @@ export default function MenuPage() {
         </div>
     );
 }
+
 
     

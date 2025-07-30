@@ -44,3 +44,5 @@ export type ChatMessage = {
     senderId: string; // customerId or establishment owner's UID
     timestamp: Timestamp;
 };
+
+    
