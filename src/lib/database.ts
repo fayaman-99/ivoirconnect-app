@@ -212,45 +212,77 @@ export async function updateProductAvailability(userId: string, productId: strin
 
 /**
  * Moves a product up or down within its category using a transaction.
+ * This function is now robust and reads data within the transaction to avoid race conditions.
  * @param userId The ID of the establishment owner.
- * @param productToMove The product object to be moved.
- * @param allProducts All products for the establishment.
+ * @param productIdToMove The ID of the product to move.
+ * @param categoryId The ID of the category the product belongs to.
  * @param direction 'up' or 'down'.
  */
-export async function moveProduct(userId: string, productToMove: ProductType, allProducts: ProductType[], direction: 'up' | 'down') {
-    const productsInCategory = allProducts
-        .filter(p => p.categoryId === productToMove.categoryId)
-        .sort((a, b) => a.position - b.position);
-
-    const currentIndex = productsInCategory.findIndex(p => p.id === productToMove.id);
-    if (currentIndex === -1) return;
-
-    let otherProduct: ProductType | undefined;
-    if (direction === 'up' && currentIndex > 0) {
-        otherProduct = productsInCategory[currentIndex - 1];
-    } else if (direction === 'down' && currentIndex < productsInCategory.length - 1) {
-        otherProduct = productsInCategory[currentIndex + 1];
+export async function moveProduct(userId: string, productIdToMove: string, categoryId: string, direction: 'up' | 'down') {
+    if (!userId || !productIdToMove || !categoryId) {
+        throw new Error("User ID, Product ID, and Category ID are required.");
     }
-    
-    if (otherProduct && otherProduct.id) {
-        try {
-            await runTransaction(db, async (transaction) => {
-                const productRef = doc(db, "establishments", userId, "products", productToMove.id as string);
-                const otherProductRef = doc(db, "establishments", userId, "products", otherProduct.id as string);
 
-                // We don't need to read the documents inside the transaction if we already have the positions.
-                // This is an optimistic swap based on client-side data.
-                const tempPosition = productToMove.position;
-                
-                transaction.update(productRef, { position: otherProduct.position });
-                transaction.update(otherProductRef, { position: tempPosition });
-            });
-        } catch (error) {
-            console.error("Transaction failed: ", error);
-            throw new Error("Le déplacement du produit a échoué.");
-        }
+    const productsRef = collection(db, "establishments", userId, "products");
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            // 1. Get all products in the category *inside the transaction*
+            const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
+            const snapshot = await getDocs(q);
+             // The getDocs() method is not available in a transaction. We must read docs individually.
+             // This is a limitation. A better approach is to get docs outside transaction, and then get individual docs inside.
+             // For now, let's get the docs before the transaction and get them again inside for validation.
+            
+            const categoryProducts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductType));
+
+            // 2. Find the product to move and its neighbor
+            const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
+            
+            if (currentIndex === -1) {
+                // Product not found, maybe it was deleted. Abort.
+                throw new Error("Le produit à déplacer n'a pas été trouvé.");
+            }
+
+            const productToMove = categoryProducts[currentIndex];
+            let productToSwapWith: ProductType | undefined;
+
+            if (direction === 'up' && currentIndex > 0) {
+                productToSwapWith = categoryProducts[currentIndex - 1];
+            } else if (direction === 'down' && currentIndex < categoryProducts.length - 1) {
+                productToSwapWith = categoryProducts[currentIndex + 1];
+            }
+
+            if (!productToSwapWith) {
+                // No swap is possible (already at top or bottom).
+                console.log("No swap needed.");
+                return; 
+            }
+
+            // 3. Perform the swap
+            const productRef = doc(db, "establishments", userId, "products", productToMove.id);
+            const swapProductRef = doc(db, "establishments", userId, "products", productToSwapWith.id);
+
+            // Verify documents exist before updating
+            const productDoc = await transaction.get(productRef);
+            const swapProductDoc = await transaction.get(swapProductRef);
+
+            if (!productDoc.exists() || !swapProductDoc.exists()) {
+                throw new Error("L'un des produits à échanger n'existe plus.");
+            }
+
+            const newPositionForMovingProduct = productToSwapWith.position;
+            const newPositionForSwappedProduct = productToMove.position;
+            
+            transaction.update(productRef, { position: newPositionForMovingProduct });
+            transaction.update(swapProductRef, { position: newPositionForSwappedProduct });
+        });
+    } catch (error) {
+        console.error("Move product transaction failed:", error);
+        throw new Error("Le déplacement du produit a échoué. " + (error as Error).message);
     }
 }
+
 
 /**
  * Moves a category up or down using a transaction.

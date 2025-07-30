@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, FormEvent, useMemo, ChangeEvent } from "react";
+import { useState, useEffect, FormEvent, ChangeEvent } from "react";
 import Image from "next/image";
 import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -100,13 +100,11 @@ export default function DashboardProductsPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const sortedCategories = useMemo(() => {
-    return [...categories].sort((a, b) => {
-        const aTime = a.createdAt?.toMillis() || 0;
-        const bTime = b.createdAt?.toMillis() || 0;
-        return aTime - bTime;
-    });
-  }, [categories]);
+  const sortedCategories = [...categories].sort((a, b) => {
+    const aTime = a.createdAt?.toMillis() ?? 0;
+    const bTime = b.createdAt?.toMillis() ?? 0;
+    return aTime - bTime;
+  });
 
   // Auth listener
   useEffect(() => {
@@ -328,10 +326,10 @@ export default function DashboardProductsPage() {
     setIsProductDialogOpen(true);
   };
 
-  const handleMoveProductCallback = async (productToMove: Product, direction: 'up' | 'down') => {
+  const handleMoveProductCallback = async (productId: string, categoryId: string, direction: 'up' | 'down') => {
     if (!currentUser) return;
     try {
-        await moveProduct(currentUser.uid, productToMove, products, direction);
+        await moveProduct(currentUser.uid, productId, categoryId, direction);
     } catch (error) {
         console.error("Error moving product:", error);
         toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer le produit." });
@@ -620,7 +618,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProductCallback(product, 'up')}
+                                            onClick={() => handleMoveProductCallback(product.id, product.categoryId, 'up')}
                                             disabled={index === 0}
                                             className="h-7 w-7"
                                         >
@@ -629,7 +627,7 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProductCallback(product, 'down')}
+                                            onClick={() => handleMoveProductCallback(product.id, product.categoryId, 'down')}
                                             disabled={index === productsInCategory.length - 1}
                                             className="h-7 w-7"
                                         >
