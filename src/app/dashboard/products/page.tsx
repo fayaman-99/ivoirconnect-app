@@ -58,6 +58,7 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions } from "@/lib/database";
+import { uploadFile } from "@/lib/firebaseUpload";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -204,38 +205,47 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
-      return;
+        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
+        return;
     }
     if (!productForm.categoryId) {
-      toast({ variant: "destructive", title: "Catégorie requise", description: "Veuillez sélectionner une catégorie." });
-      return;
+        toast({ variant: "destructive", title: "Catégorie requise", description: "Veuillez sélectionner une catégorie." });
+        return;
     }
 
     setIsSubmitting(true);
-    
+    let finalImageUrl = editingProduct?.imageUrl || productForm.imageUrl || '';
+
     try {
-      const category = categories.find(c => c.id === productForm.categoryId);
-      if (!category) throw new Error("Catégorie non valide.");
+        // Step 1: Upload image if a new one is selected
+        if (imageFile) {
+            const uploadPath = `products/${currentUser.uid}/`;
+            finalImageUrl = await uploadFile(imageFile, uploadPath);
+        }
 
-      const productData = {
-        name: productForm.name,
-        description: productForm.description,
-        price: parseFloat(productForm.price) || 0,
-        categoryId: productForm.categoryId,
-        categoryName: category.name,
-        isAvailable: productForm.isAvailable,
-        imageUrl: productForm.imageUrl,
-      };
+        // Step 2: Prepare product data with the correct image URL
+        const category = categories.find(c => c.id === productForm.categoryId);
+        if (!category) throw new Error("Catégorie non valide.");
 
-      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
-      
-      toast({ 
-        title: editingProduct ? "Produit modifié" : "Produit ajouté", 
-        description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
-      });
-      
-      resetProductDialog();
+        const productData = {
+            name: productForm.name,
+            description: productForm.description,
+            price: parseFloat(productForm.price) || 0,
+            categoryId: productForm.categoryId,
+            categoryName: category.name,
+            isAvailable: productForm.isAvailable,
+            imageUrl: finalImageUrl,
+        };
+
+        // Step 3: Save product data to Firestore
+        await saveProduct(currentUser.uid, productData, editingProduct?.id);
+        
+        toast({ 
+            title: editingProduct ? "Produit modifié" : "Produit ajouté", 
+            description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
+        });
+        
+        resetProductDialog();
 
     } catch (e: any) {
         console.error("Error saving product:", e);
@@ -247,7 +257,8 @@ export default function DashboardProductsPage() {
     } finally {
         setIsSubmitting(false);
     }
-  };
+};
+
   
   const handleDeleteProduct = async (productId: string) => {
     if (!currentUser) return;
@@ -699,3 +710,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    

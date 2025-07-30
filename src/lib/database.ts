@@ -11,42 +11,20 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
 
 
 /**
- * Saves a product to Firestore, handling both creation and updates,
- * and correctly awaits for image upload before saving to the database.
+ * Saves a product to Firestore, handling both creation and updates.
+ * The image URL must be provided directly; this function does not handle the upload.
  * @param userId The ID of the user (establishment owner).
- * @param productData The product data to save.
- * @param imageFile The new image file to upload (optional).
+ * @param productData The product data to save, including the imageUrl.
  * @param productId The ID of the product to update (omit for new products).
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'> & { imageUrl?: string },
-    imageFile: File | null,
+    productData: Omit<ProductType, 'id' | 'position' | 'createdAt'>,
     productId?: string
 ) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
-
-    let finalImageUrl = productData.imageUrl || '';
-
-    // If a new image file is provided, upload it and get the new URL
-    if (imageFile) {
-        try {
-            const uploadPath = `products/${userId}/`;
-            // The uploadFile function will now correctly use the initialized storage instance
-            finalImageUrl = await uploadFile(imageFile, uploadPath);
-        } catch (error) {
-            console.error("Image upload failed:", error);
-            throw new Error(`Le téléversement de l'image a échoué. Erreur: ${(error as Error).message}`);
-        }
-    }
-
-    // Prepare the complete data object to be saved
-    const dataToSave: any = {
-        ...productData,
-        imageUrl: finalImageUrl,
-    };
 
     const productsCollection = collection(db, "establishments", userId, "products");
 
@@ -54,11 +32,11 @@ export async function saveProduct(
         if (productId) {
             // Update existing product
             const productRef = doc(productsCollection, productId);
-            await updateDoc(productRef, dataToSave);
+            await updateDoc(productRef, productData);
         } else {
             // Create new product
             const newProductData = {
-                ...dataToSave,
+                ...productData,
                 position: Date.now(),
                 createdAt: serverTimestamp() as Timestamp,
             };
