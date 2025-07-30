@@ -14,15 +14,17 @@ export async function uploadFile(file: File, path: string): Promise<string> {
   }
 
   // Create a safe file name to avoid issues with special characters
-  const safeFileName = file.name.replace(/[^a-zA-Z0-9.]/g, '_');
-  const storageRef = ref(storage, `${path}${Date.now()}_${safeFileName}`);
+  const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const fullPath = `${path}${Date.now()}_${safeFileName}`;
+  
+  const storageRef = ref(storage, fullPath);
 
   try {
     const snapshot = await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(snapshot.ref);
     return downloadURL;
   } catch (error: any) {
-    console.error("Error uploading file:", error);
+    console.error(`Error uploading file to path: ${fullPath}`, error);
     // Propagate the original Firebase Storage error message
     throw new Error(error.message || `Failed to upload file. Firebase Storage error: ${error.code}`);
   }
