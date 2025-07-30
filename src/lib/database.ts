@@ -21,7 +21,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl' | 'createdAt'>,
+    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'>,
     imageFile: File | null,
     productId?: string
 ) {
@@ -32,7 +32,14 @@ export async function saveProduct(
     const productsCollection = collection(db, "establishments", userId, "products");
     
     // Step 1: Handle image upload if a file is provided.
-    let imageUrl: string | undefined = (productData as any).imageUrl;
+    let imageUrl: string | undefined;
+     if (productId) {
+        const existingDoc = await getDoc(doc(productsCollection, productId));
+        if(existingDoc.exists()){
+            imageUrl = existingDoc.data().imageUrl;
+        }
+    }
+
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
@@ -43,51 +50,22 @@ export async function saveProduct(
         }
     }
 
-    // Step 2: Determine if it's an update or a new product and execute appropriate logic.
     try {
         if (productId) {
             // --- UPDATE LOGIC ---
             const productRef = doc(productsCollection, productId);
-            const dataToUpdate: Partial<ProductData> = { ...productData };
-            
-            if (imageUrl !== undefined) {
-                dataToUpdate.imageUrl = imageUrl;
-            }
-
+            const dataToUpdate = { ...productData, imageUrl: imageUrl || '' };
             await updateDoc(productRef, dataToUpdate);
         } else {
             // --- CREATE LOGIC ---
-            // Transaction to get the max position and add the new product atomically.
-            await runTransaction(db, async (transaction) => {
-                const q = query(
-                    productsCollection,
-                    where("categoryId", "==", productData.categoryId),
-                    orderBy("position", "desc"),
-                    limit(1)
-                );
-                
-                const snapshot = await getDocs(q);
-                let maxPosition = -1;
-                
-                if (!snapshot.empty) {
-                    const lastProductDoc = snapshot.docs[0];
-                    const lastProductData = lastProductDoc.data();
-                    if(lastProductData){
-                         maxPosition = lastProductData.position;
-                    }
-                }
-                const newPosition = maxPosition + 1;
-                
-                const newProductRef = doc(productsCollection);
-                const dataToCreate: Omit<ProductType, 'id'> = {
-                    ...productData,
-                    position: newPosition,
-                    imageUrl: imageUrl || '',
-                    createdAt: serverTimestamp() as Timestamp
-                };
-
-                transaction.set(newProductRef, dataToCreate);
-            });
+            // Use a simple timestamp for positioning. This is robust and avoids complex transactions.
+            const newProductData: Omit<ProductType, 'id'> = {
+                ...productData,
+                imageUrl: imageUrl || '',
+                position: Date.now(), // Use timestamp for ordering
+                createdAt: serverTimestamp() as Timestamp,
+            };
+            await addDoc(productsCollection, newProductData);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -244,35 +222,39 @@ export async function updateProductAvailability(userId: string, productId: strin
  * Swaps the positions of two products atomically.
  * @param userId The ID of the establishment owner.
  * @param product1Id The ID of the first product.
- * @param product1Position The current position of the first product.
  * @param product2Id The ID of the second product.
- * @param product2Position The current position of the second product.
  */
 export async function swapProductPositions(
     userId: string,
     product1Id: string,
-    product1Position: number,
     product2Id: string,
-    product2Position: number
 ) {
     if (!userId || !product1Id || !product2Id) {
-        throw new Error("User ID and Product IDs are required.");
+        throw new Error("User ID and Product IDs are required for swapping.");
     }
 
-    const productsRef = collection(db, "establishments", userId, "products");
-    const product1Ref = doc(productsRef, product1Id);
-    const product2Ref = doc(productsRef, product2Id);
+    const productsCollection = collection(db, "establishments", userId, "products");
+    const product1Ref = doc(productsCollection, product1Id);
+    const product2Ref = doc(productsCollection, product2Id);
 
     try {
         await runTransaction(db, async (transaction) => {
-            // No need to read, we just perform the swap.
-            // Firestore transactions ensure this is atomic.
+            const product1Doc = await transaction.get(product1Ref);
+            const product2Doc = await transaction.get(product2Ref);
+
+            if (!product1Doc.exists() || !product2Doc.exists()) {
+                throw new Error("L'un des produits à échanger n'a pas été trouvé.");
+            }
+            
+            const product1Position = product1Doc.data().position;
+            const product2Position = product2Doc.data().position;
+            
             transaction.update(product1Ref, { position: product2Position });
             transaction.update(product2Ref, { position: product1Position });
         });
     } catch (error) {
         console.error("Swap product positions transaction failed:", error);
-        throw new Error("Impossible d'échanger les positions des produits.");
+        throw new Error("Impossible d'échanger les positions des produits : " + (error as Error).message);
     }
 }
 
