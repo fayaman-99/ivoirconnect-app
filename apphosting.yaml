@@ -8,6 +8,8 @@ runConfig:
   maxInstances: 1
 experiments:
   buildpack-stack: ubuntu22
+  # Forcing adapter version to fix build issues
+  apphosting-adapter-version: 14.0.17
 headers:
   -
     source: "**"
