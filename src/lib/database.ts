@@ -1,4 +1,3 @@
-
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
@@ -50,7 +49,7 @@ export async function saveProduct(
 
 
 /**
- * Saves the establishment settings to Firestore.
+ * Saves the establishment settings to Firestore. This function handles the logo upload internally.
  * @param userId The ID of the user (establishment owner).
  * @param settingsData The establishment data to save.
  * @param logoFile The new logo file to upload (optional).
@@ -153,24 +152,6 @@ export async function deleteProduct(userId: string, productId: string) {
     } catch (error) {
         console.error("Error deleting product:", error);
         throw new Error("La suppression du produit a échoué.");
-    }
-}
-
-
-/**
- * Archives a chat session by setting its `isArchived` flag to true.
- * @param sessionId The ID of the chat session to archive.
- */
-export async function archiveChatSession(sessionId: string) {
-    if (!sessionId) {
-        throw new Error("Session ID is required.");
-    }
-    try {
-        const sessionRef = doc(db, "chats", sessionId);
-        await updateDoc(sessionRef, { isArchived: true });
-    } catch (error) {
-        console.error("Error archiving chat session:", error);
-        throw new Error("L'archivage de la conversation a échoué.");
     }
 }
 
@@ -282,5 +263,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
