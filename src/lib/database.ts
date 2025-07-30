@@ -31,41 +31,47 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // Step 1: Handle image upload if a file is provided.
-    let imageUrl: string | undefined;
-     if (productId) {
-        const existingDoc = await getDoc(doc(productsCollection, productId));
-        if(existingDoc.exists()){
-            imageUrl = existingDoc.data().imageUrl;
-        }
-    }
-
-    if (imageFile) {
-        try {
-            const uploadPath = `products/${userId}/`;
-            imageUrl = await uploadFile(imageFile, uploadPath);
-        } catch (error: any) {
-            console.error("Image upload failed:", error);
-            throw new Error(error.message || "Le téléversement de l'image a échoué. Veuillez réessayer.");
-        }
-    }
+    let finalProductData: Omit<ProductType, 'id'>;
 
     try {
         if (productId) {
             // --- UPDATE LOGIC ---
             const productRef = doc(productsCollection, productId);
-            const dataToUpdate = { ...productData, imageUrl: imageUrl || '' };
+            const productDoc = await getDoc(productRef);
+            if (!productDoc.exists()) {
+                throw new Error("Product to update not found.");
+            }
+
+            let existingImageUrl = productDoc.data().imageUrl || '';
+            
+            if (imageFile) {
+                const uploadPath = `products/${userId}/`;
+                existingImageUrl = await uploadFile(imageFile, uploadPath);
+            }
+
+            const dataToUpdate = {
+                ...productDoc.data(), // Preserve existing fields like position and createdAt
+                ...productData,       // Apply new changes from form
+                imageUrl: existingImageUrl,
+            };
+
             await updateDoc(productRef, dataToUpdate);
+
         } else {
             // --- CREATE LOGIC ---
-            // Use a simple timestamp for positioning. This is robust and avoids complex transactions.
-            const newProductData: Omit<ProductType, 'id'> = {
+            let imageUrl = '';
+            if (imageFile) {
+                const uploadPath = `products/${userId}/`;
+                imageUrl = await uploadFile(imageFile, uploadPath);
+            }
+            
+            finalProductData = {
                 ...productData,
-                imageUrl: imageUrl || '',
-                position: Date.now(), // Use timestamp for ordering
+                imageUrl: imageUrl,
+                position: Date.now(),
                 createdAt: serverTimestamp() as Timestamp,
             };
-            await addDoc(productsCollection, newProductData);
+            await addDoc(productsCollection, finalProductData);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -323,3 +329,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
+
+    
