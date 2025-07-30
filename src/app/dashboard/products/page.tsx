@@ -225,7 +225,6 @@ export default function DashboardProductsPage() {
       const category = categories.find(c => c.id === productForm.categoryId);
       if (!category) throw new Error("Catégorie non valide.");
 
-      // Prepare product data, omitting fields not directly edited in the form
       const productData = {
         name: productForm.name,
         description: productForm.description,

@@ -59,7 +59,7 @@ export async function saveProduct(
             // --- UPDATE LOGIC ---
             // Simple update, does not touch position.
             const productRef = doc(productsCollection, productId);
-            const dataToUpdate: Partial<ProductData> = { ...productData };
+            const dataToUpdate: Partial<Omit<ProductData, 'id'|'position'>> = { ...productData };
             if (imageUrl !== undefined) {
                 dataToUpdate.imageUrl = imageUrl;
             } else if (productData.imageUrl === '') {
@@ -385,5 +385,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
-
-    
