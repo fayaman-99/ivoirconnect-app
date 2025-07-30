@@ -211,7 +211,7 @@ export async function updateProductAvailability(userId: string, productId: strin
 }
 
 /**
- * Moves a product up or down within its category.
+ * Moves a product up or down within its category using a transaction.
  * @param userId The ID of the establishment owner.
  * @param productToMove The product object to be moved.
  * @param allProducts All products for the establishment.
@@ -232,22 +232,28 @@ export async function moveProduct(userId: string, productToMove: ProductType, al
         otherProduct = productsInCategory[currentIndex + 1];
     }
     
-    if (otherProduct) {
-        const batch = writeBatch(db);
-        const productRef = doc(db, "establishments", userId, "products", productToMove.id as string);
-        const otherProductRef = doc(db, "establishments", userId, "products", otherProduct.id as string);
+    if (otherProduct && otherProduct.id) {
+        try {
+            await runTransaction(db, async (transaction) => {
+                const productRef = doc(db, "establishments", userId, "products", productToMove.id as string);
+                const otherProductRef = doc(db, "establishments", userId, "products", otherProduct.id as string);
 
-        // Swap positions
-        const tempPosition = productToMove.position;
-        batch.update(productRef, { position: otherProduct.position });
-        batch.update(otherProductRef, { position: tempPosition });
-
-        await batch.commit();
+                // We don't need to read the documents inside the transaction if we already have the positions.
+                // This is an optimistic swap based on client-side data.
+                const tempPosition = productToMove.position;
+                
+                transaction.update(productRef, { position: otherProduct.position });
+                transaction.update(otherProductRef, { position: tempPosition });
+            });
+        } catch (error) {
+            console.error("Transaction failed: ", error);
+            throw new Error("Le déplacement du produit a échoué.");
+        }
     }
 }
 
 /**
- * Moves a category up or down.
+ * Moves a category up or down using a transaction.
  * @param userId The ID of the establishment owner.
  * @param categoryToMove The category object to move.
  * @param allCategories All categories for the establishment.
@@ -265,16 +271,28 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         otherCategory = sortedCategories[currentIndex + 1];
     }
 
-    if (otherCategory) {
-        const batch = writeBatch(db);
-        const categoryRef = doc(db, "establishments", userId, "categories", categoryToMove.id);
-        const otherCategoryRef = doc(db, "establishments", userId, "categories", otherCategory.id);
-        
-        // Swap createdAt timestamps to reorder
-        const tempTimestamp = categoryToMove.createdAt;
-        batch.update(categoryRef, { createdAt: otherCategory.createdAt });
-        batch.update(otherCategoryRef, { createdAt: tempTimestamp });
-        
-        await batch.commit();
+    if (otherCategory && otherCategory.id) {
+        try {
+            await runTransaction(db, async (transaction) => {
+                const categoryRef = doc(db, "establishments", userId, "categories", categoryToMove.id);
+                const otherCategoryRef = doc(db, "establishments", userId, "categories", otherCategory.id);
+                
+                // We need to read the documents inside the transaction to get the current server-side timestamps
+                const categoryDoc = await transaction.get(categoryRef);
+                const otherCategoryDoc = await transaction.get(otherCategoryRef);
+
+                if (!categoryDoc.exists() || !otherCategoryDoc.exists()) {
+                    throw "L'une des catégories n'existe plus.";
+                }
+
+                const tempTimestamp = categoryDoc.data().createdAt;
+                
+                transaction.update(categoryRef, { createdAt: otherCategoryDoc.data().createdAt });
+                transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
+            });
+        } catch (error) {
+            console.error("Transaction failed: ", error);
+            throw new Error("Le déplacement de la catégorie a échoué.");
+        }
     }
 }
