@@ -109,7 +109,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
  * @param userId The ID of the user (establishment owner)
  * @param categoryName The name of the new category
  */
-export async function addCategory(userId: string, categoryName: string): Promise<string> {
+export async function addCategory(userId: string, categoryName: string): Promise<void> {
   if (!userId || !categoryName.trim()) {
     throw new Error("User ID and category name are required.");
   }
@@ -122,8 +122,7 @@ export async function addCategory(userId: string, categoryName: string): Promise
       createdAt: serverTimestamp(),
     };
     
-    const newDocRef = await addDoc(categoriesRef, newCategoryData);
-    return newDocRef.id;
+    await addDoc(categoriesRef, newCategoryData);
 
   } catch (error) {
     console.error("Error adding category:", error);
