@@ -152,29 +152,6 @@ export default function DashboardProductsPage() {
   }, [currentUser, toast]);
 
 
-   useEffect(() => {
-    if (isProductDialogOpen) {
-        if (editingProduct) {
-          setProductForm({
-            name: editingProduct.name,
-            description: editingProduct.description,
-            price: String(editingProduct.price),
-            categoryId: editingProduct.categoryId,
-            isAvailable: editingProduct.isAvailable,
-          });
-          setImagePreview(editingProduct.imageUrl || null);
-        } else {
-          setProductForm({
-            ...initialFormState,
-            categoryId: sortedCategories.length > 0 ? sortedCategories[0].id : ''
-          });
-          setImagePreview(null);
-        }
-    } else {
-      resetProductDialog();
-    }
-  }, [editingProduct, isProductDialogOpen, sortedCategories]);
-  
   const handleFormInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setProductForm(prev => ({ ...prev, [name]: value }));
@@ -259,7 +236,6 @@ export default function DashboardProductsPage() {
         categoryId: productForm.categoryId,
         categoryName: category.name,
         isAvailable: productForm.isAvailable,
-        imageUrl: editingProduct?.imageUrl,
         position: position,
       };
 
@@ -320,9 +296,27 @@ export default function DashboardProductsPage() {
   }
 
   const handleOpenProductDialog = (product: Product | null) => {
-    setEditingProduct(product);
+    if (product) {
+      setEditingProduct(product);
+      setProductForm({
+        name: product.name,
+        description: product.description,
+        price: String(product.price),
+        categoryId: product.categoryId,
+        isAvailable: product.isAvailable,
+      });
+      setImagePreview(product.imageUrl || null);
+    } else {
+      setEditingProduct(null);
+      setProductForm({
+        ...initialFormState,
+        categoryId: sortedCategories.length > 0 ? sortedCategories[0].id : ''
+      });
+      setImagePreview(null);
+    }
+    setImageFile(null);
     setIsProductDialogOpen(true);
-  }
+  };
 
   const handleMoveProductCallback = async (productToMove: Product, direction: 'up' | 'down') => {
     if (!currentUser) return;
@@ -684,3 +678,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
