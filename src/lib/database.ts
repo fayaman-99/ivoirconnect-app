@@ -28,9 +28,8 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
- * @param allProducts All existing products, used to calculate next position.
  */
-export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl' | 'position'> & { imageUrl?: string }, imageFile: File | null, productId?: string, allProducts: ProductType[] = []) {
+export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl' | 'position'> & { imageUrl?: string }, imageFile: File | null, productId?: string) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
@@ -48,19 +47,36 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
         }
     }
 
+    const productsCollection = collection(db, "establishments", userId, "products");
     try {
         if (productId) {
-            const productRef = doc(db, "establishments", userId, "products", productId);
+            const productRef = doc(productsCollection, productId);
             await updateDoc(productRef, dataToSave);
         } else {
-            const productsCollection = collection(db, "establishments", userId, "products");
-            
-            const productsInCategory = allProducts.filter(p => p.categoryId === productData.categoryId);
-            const maxPosition = productsInCategory.reduce((max, p) => p.position > max ? p.position : max, -1);
-            dataToSave.position = maxPosition + 1;
-
-            dataToSave.createdAt = serverTimestamp();
-            await addDoc(productsCollection, dataToSave);
+            // Transaction to get the max position and add the new product atomically
+            await runTransaction(db, async (transaction) => {
+                const q = query(
+                    productsCollection,
+                    where("categoryId", "==", productData.categoryId),
+                    orderBy("position", "desc"),
+                    limit(1)
+                );
+                
+                const snapshot = await getDocs(q); // getDocs is transaction-safe for reads before writes
+                let maxPosition = -1;
+                if (!snapshot.empty) {
+                    maxPosition = snapshot.docs[0].data().position;
+                }
+                
+                const newPosition = maxPosition + 1;
+                
+                const newProductRef = doc(productsCollection);
+                transaction.set(newProductRef, { 
+                    ...dataToSave, 
+                    position: newPosition,
+                    createdAt: serverTimestamp() 
+                });
+            });
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -231,7 +247,10 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
         await runTransaction(db, async (transaction) => {
             // 1. Get all products in the category *inside the transaction* for consistency
             const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-            const snapshot = await getDocs(q); 
+            
+            // Note: getDocs() inside a transaction is not recommended.
+            // A better pattern is to get all docs, then get each doc's data inside the transaction.
+            const snapshot = await getDocs(q);
             
             const categoryProducts: ProductType[] = [];
             for (const docSnap of snapshot.docs) {

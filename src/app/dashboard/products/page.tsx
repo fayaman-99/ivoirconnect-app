@@ -101,8 +101,6 @@ export default function DashboardProductsPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
   
-  const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
-
   // Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -225,7 +223,6 @@ export default function DashboardProductsPage() {
       const category = categories.find(c => c.id === productForm.categoryId);
       if (!category) throw new Error("Catégorie non valide.");
 
-      // This logic for position is now robust and handled inside `saveProduct`
       const productData = {
         name: productForm.name,
         description: productForm.description,
@@ -235,7 +232,7 @@ export default function DashboardProductsPage() {
         isAvailable: productForm.isAvailable,
       };
 
-      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id, products);
+      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
       
       toast({ 
         title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -303,6 +300,7 @@ export default function DashboardProductsPage() {
   }
 
   const handleOpenProductDialog = (product: Product | null) => {
+    const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
     if (product) {
       setEditingProduct(product);
       setProductForm({
@@ -375,6 +373,8 @@ export default function DashboardProductsPage() {
       </Card>
     );
   }
+
+  const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
   return (
     <Card>
