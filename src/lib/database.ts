@@ -28,23 +28,22 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    // Start with the existing image URL, if any.
+    // Start with the existing image URL.
     let finalImageUrl = productData.imageUrl || '';
 
-    // Step 1: If a new image file is provided, UPLOAD and AWAIT the new URL.
+    // If a new image file is provided, upload it and wait for the new URL.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}`;
-            // The 'await' here is crucial. We wait for the upload to finish.
+            // Await the upload to finish and get the new URL.
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
-            // Propagate a user-friendly error message
             throw new Error(`Le téléversement de l'image a échoué. Erreur: ${(error as Error).message}`);
         }
     }
 
-    // Step 2: Prepare the final data object for Firestore, now with the correct imageUrl.
+    // Prepare the final data object for Firestore with the correct imageUrl.
     const dataToSave = {
         ...productData,
         imageUrl: finalImageUrl,
@@ -52,7 +51,7 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
 
-    // Step 3: Save to Firestore (update or create) only AFTER the image process is complete.
+    // Save to Firestore (update or create) only AFTER the image process is complete.
     try {
         if (productId) {
             // --- UPDATE an existing product ---
@@ -85,17 +84,22 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         throw new Error("User ID is required to save settings.");
     }
     
-    const dataToSave = { ...settingsData };
-    
+    let finalLogoUrl = settingsData.logoUrl || '';
+
     if (logoFile) {
          try {
             const uploadPath = `logos/${userId}`;
-            dataToSave.logoUrl = await uploadFile(logoFile, uploadPath);
+            finalLogoUrl = await uploadFile(logoFile, uploadPath);
         } catch (error: any) {
             console.error("Logo upload failed:", error);
             throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
         }
     }
+    
+    const dataToSave = { 
+        ...settingsData,
+        logoUrl: finalLogoUrl,
+     };
       
     // Ensure slug exists, generate from name if not.
     if (!dataToSave.slug && dataToSave.name) {
