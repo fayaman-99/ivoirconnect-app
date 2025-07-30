@@ -75,6 +75,7 @@ type ProductFormState = {
   price: string;
   categoryId: string;
   isAvailable: boolean;
+  imageUrl?: string;
 };
 
 const initialFormState: ProductFormState = {
@@ -83,6 +84,7 @@ const initialFormState: ProductFormState = {
   price: '',
   categoryId: '',
   isAvailable: true,
+  imageUrl: '',
 };
 
 export default function DashboardProductsPage() {
@@ -223,6 +225,7 @@ export default function DashboardProductsPage() {
       const category = categories.find(c => c.id === productForm.categoryId);
       if (!category) throw new Error("Catégorie non valide.");
 
+      // Prepare product data, omitting fields not directly edited in the form
       const productData = {
         name: productForm.name,
         description: productForm.description,
@@ -230,6 +233,7 @@ export default function DashboardProductsPage() {
         categoryId: productForm.categoryId,
         categoryName: category.name,
         isAvailable: productForm.isAvailable,
+        imageUrl: productForm.imageUrl
       };
 
       await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
@@ -309,6 +313,7 @@ export default function DashboardProductsPage() {
         price: String(product.price),
         categoryId: product.categoryId,
         isAvailable: product.isAvailable,
+        imageUrl: product.imageUrl,
       });
       setImagePreview(product.imageUrl || null);
     } else {
@@ -499,9 +504,7 @@ export default function DashboardProductsPage() {
                             </div>
                         </div>
                         <DialogFooter>
-                            <DialogClose asChild>
-                               <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
-                            </DialogClose>
+                           <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
                             <Button type="submit" disabled={isSubmitting}>
                               {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
                             </Button>

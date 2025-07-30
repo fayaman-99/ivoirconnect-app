@@ -23,37 +23,53 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
 
 /**
  * Saves a product to Firestore. Handles both creation of new products
- * and updates to existing ones.
+ * and updates to existing ones with clear, separate logic paths.
  * @param userId The ID of the user (establishment owner).
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
  */
-export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl' | 'position'> & { imageUrl?: string }, imageFile: File | null, productId?: string) {
+export async function saveProduct(
+    userId: string,
+    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl'> & { imageUrl?: string },
+    imageFile: File | null,
+    productId?: string
+) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
 
-    const dataToSave: Partial<ProductData> & { createdAt?: any } = { ...productData };
-
+    const productsCollection = collection(db, "establishments", userId, "products");
+    
+    // Step 1: Handle image upload if a file is provided.
+    let imageUrl: string | undefined = productData.imageUrl;
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
-            const newImageUrl = await uploadFile(imageFile, uploadPath);
-            dataToSave.imageUrl = newImageUrl;
+            imageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error: any) {
             console.error("Image upload failed:", error);
             throw new Error(error.message || "Le téléversement de l'image a échoué. Veuillez réessayer.");
         }
     }
 
-    const productsCollection = collection(db, "establishments", userId, "products");
+    // Step 2: Determine if it's an update or a new product and execute appropriate logic.
     try {
         if (productId) {
+            // --- UPDATE LOGIC ---
+            // Simple update, does not touch position.
             const productRef = doc(productsCollection, productId);
-            await updateDoc(productRef, dataToSave);
+            const dataToUpdate: Partial<ProductData> = { ...productData };
+            if (imageUrl !== undefined) {
+                dataToUpdate.imageUrl = imageUrl;
+            } else if (productData.imageUrl === '') {
+                 dataToUpdate.imageUrl = deleteField() as any;
+            }
+
+            await updateDoc(productRef, dataToUpdate);
         } else {
-            // Transaction to get the max position and add the new product atomically
+            // --- CREATE LOGIC ---
+            // Transaction to get the max position and add the new product atomically.
             await runTransaction(db, async (transaction) => {
                 const q = query(
                     productsCollection,
@@ -62,25 +78,24 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
                     limit(1)
                 );
                 
-                const snapshot = await getDocs(q); // getDocs is transaction-safe for reads before writes
-                let maxPosition = -1;
-                if (!snapshot.empty) {
-                    maxPosition = snapshot.docs[0].data().position;
-                }
-                
+                const snapshot = await getDocs(q);
+                const maxPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
                 const newPosition = maxPosition + 1;
                 
                 const newProductRef = doc(productsCollection);
-                transaction.set(newProductRef, { 
-                    ...dataToSave, 
+                const dataToCreate: ProductData = {
+                    ...productData,
                     position: newPosition,
-                    createdAt: serverTimestamp() 
-                });
+                    imageUrl: imageUrl || '',
+                    id: newProductRef.id, // Not strictly needed but good practice
+                };
+
+                transaction.set(newProductRef, { ...dataToCreate, createdAt: serverTimestamp() });
             });
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
-        throw new Error("L'enregistrement des informations du produit a échoué.");
+        throw new Error(`L'enregistrement des informations du produit a échoué. Erreur: ${(error as Error).message}`);
     }
 }
 
