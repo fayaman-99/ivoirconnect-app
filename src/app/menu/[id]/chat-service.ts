@@ -52,20 +52,17 @@ export const getChatSession = async (establishmentId: string, customerId: string
     const q = query(
         chatCollection, 
         where("establishmentId", "==", establishmentId), 
-        where("customerId", "==", customerId)
+        where("customerId", "==", customerId),
+        where("isArchived", "==", false),
+        orderBy("createdAt", "desc"),
+        limit(1)
     );
 
     const snapshot = await getDocs(q);
 
-    // Client-side filtering for non-archived sessions, sorted by most recent
-    const activeSessions = snapshot.docs
-        .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession))
-        .filter(session => !session.isArchived)
-        .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
-
-
-    if (activeSessions.length > 0) {
-        return activeSessions[0];
+    if (!snapshot.empty) {
+        const sessionDoc = snapshot.docs[0];
+        return { id: sessionDoc.id, ...sessionDoc.data() } as ChatSession;
     } else {
         const newSessionData = {
             establishmentId,
@@ -73,9 +70,10 @@ export const getChatSession = async (establishmentId: string, customerId: string
             createdAt: serverTimestamp(),
             lastMessage: "Nouvelle conversation",
             isReadByEstablishment: false,
-            isArchived: false, // Explicitly set isArchived to false
+            isArchived: false,
         };
         const docRef = await addDoc(chatCollection, newSessionData);
+        // We return a client-side version of the session immediately
         return { id: docRef.id, ...newSessionData, createdAt: Timestamp.now() } as ChatSession;
     }
 };
