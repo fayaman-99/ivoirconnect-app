@@ -495,9 +495,7 @@ export default function DashboardProductsPage() {
                             </div>
                         </div>
                         <DialogFooter>
-                           <DialogClose asChild>
-                                <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
-                            </DialogClose>
+                            <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
                             <Button type="submit" disabled={isSubmitting}>
                               {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
                             </Button>
@@ -680,3 +678,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
