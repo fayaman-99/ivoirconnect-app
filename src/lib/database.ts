@@ -1,6 +1,6 @@
 
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
-import { db, storageBucket } from "./firebase";
+import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
 
@@ -20,7 +20,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductType, 'id' | 'position' | 'createdAt'>,
+    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'> & { imageUrl?: string },
     imageFile: File | null,
     productId?: string
 ) {
@@ -28,14 +28,11 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    // Start with the existing image URL.
     let finalImageUrl = productData.imageUrl || '';
 
-    // If a new image file is provided, upload it and wait for the new URL.
     if (imageFile) {
         try {
-            const uploadPath = `products/${userId}`;
-            // Await the upload to finish and get the new URL.
+            const uploadPath = `products/${userId}/`;
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
@@ -43,7 +40,6 @@ export async function saveProduct(
         }
     }
 
-    // Prepare the final data object for Firestore with the correct imageUrl.
     const dataToSave = {
         ...productData,
         imageUrl: finalImageUrl,
@@ -51,17 +47,14 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
 
-    // Save to Firestore (update or create) only AFTER the image process is complete.
     try {
         if (productId) {
-            // --- UPDATE an existing product ---
             const productRef = doc(productsCollection, productId);
             await updateDoc(productRef, dataToSave);
         } else {
-            // --- CREATE a new product ---
             const newProductData = {
                 ...dataToSave,
-                position: Date.now(), // Use a timestamp for initial positioning
+                position: Date.now(),
                 createdAt: serverTimestamp() as Timestamp,
             };
             await addDoc(productsCollection, newProductData);
@@ -88,7 +81,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
 
     if (logoFile) {
          try {
-            const uploadPath = `logos/${userId}`;
+            const uploadPath = `logos/${userId}/`;
             finalLogoUrl = await uploadFile(logoFile, uploadPath);
         } catch (error: any) {
             console.error("Logo upload failed:", error);
@@ -101,7 +94,6 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         logoUrl: finalLogoUrl,
      };
       
-    // Ensure slug exists, generate from name if not.
     if (!dataToSave.slug && dataToSave.name) {
         const slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
         dataToSave.slug = slug;
@@ -109,7 +101,6 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
       
     try {
         const establishmentRef = doc(db, "establishments", userId);
-        // Use setDoc with merge:true to create or update the document.
         await setDoc(establishmentRef, dataToSave, { merge: true });
     } catch (error) {
          console.error("Firestore settings save failed:", error);
@@ -147,8 +138,6 @@ export async function deleteCategory(userId: string, categoryId: string) {
         throw new Error("User ID and category ID are required.");
     }
 
-    // It's safer to ensure the category is empty before deleting.
-    // This check should be primarily handled by the UI.
     const productsRef = collection(db, "establishments", userId, "products");
     const q = query(productsRef, where("categoryId", "==", categoryId), limit(1));
     const productSnapshot = await getDocs(q);
@@ -276,19 +265,16 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
     }
     const categoriesRef = collection(db, "establishments", userId, "categories");
     
-    // Step 1: Get all category document references, outside the transaction.
     const q = query(categoriesRef, orderBy("createdAt", "asc"));
     const snapshot = await getDocs(q); 
     const categoryDocs = snapshot.docs;
 
     try {
         await runTransaction(db, async (transaction) => {
-            // Step 2: Read all documents inside the transaction
             const categories = (
                 await Promise.all(categoryDocs.map(d => transaction.get(d.ref)))
             ).map(doc => ({ id: doc.id, ...doc.data() } as Category));
             
-            // Sort again based on fresh data, just to be sure
             categories.sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
             const currentIndex = categories.findIndex(c => c.id === categoryIdToMove);
@@ -305,7 +291,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
             }
 
             if (!otherCategory) {
-                return; // Already at the top or bottom
+                return;
             }
 
             const categoryToMoveRef = doc(categoriesRef, categoryIdToMove);
@@ -318,7 +304,6 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
                 throw new Error("Les dates de création des catégories sont manquantes pour l'échange.");
             }
 
-            // Step 3: Swap the 'createdAt' timestamps to reorder
             transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
             transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
         });

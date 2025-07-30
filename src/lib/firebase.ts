@@ -6,7 +6,6 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
-// IMPORTANT: Replace these values with the ones from your Firebase project console.
 const firebaseConfig = {
   apiKey: "AIzaSyDY9SIzAE-pwYR3KLQiqBOXhZEhCJ9ouDk",
   authDomain: "ivoirconnect-gan53.firebaseapp.com",
@@ -28,7 +27,5 @@ if (!getApps().length) {
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
-const storageBucket = firebaseConfig.storageBucket;
 
-
-export { app, auth, db, storage, storageBucket };
+export { app, auth, db, storage, firebaseConfig };
