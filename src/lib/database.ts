@@ -1,7 +1,7 @@
 
 
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
-import { db } from "./firebase";
+import { db, storageBucket } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
 
@@ -13,7 +13,8 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
 
 /**
  * Saves a product to Firestore. Handles both creation of new products
- * and updates to existing ones with clear, separate logic paths.
+ * and updates to existing ones. It ensures image upload is complete before
+ * saving data to Firestore.
  * @param userId The ID of the user (establishment owner).
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
@@ -30,8 +31,19 @@ export async function saveProduct(
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
-    
-    let finalProductData: Omit<ProductType, 'id'>;
+    let imageUrl: string | undefined = undefined;
+
+    // Step 1: Handle image upload first.
+    // If an image file is provided, upload it and get the URL.
+    if (imageFile) {
+        try {
+            const uploadPath = `products/${userId}/`;
+            imageUrl = await uploadFile(imageFile, uploadPath);
+        } catch (error) {
+            console.error("Image upload failed:", error);
+            throw new Error(`Le téléversement de l'image a échoué. Erreur: ${(error as Error).message}`);
+        }
+    }
 
     try {
         if (productId) {
@@ -42,32 +54,21 @@ export async function saveProduct(
                 throw new Error("Product to update not found.");
             }
 
-            let existingImageUrl = productDoc.data().imageUrl || '';
+            const dataToUpdate = { ...productData } as Partial<ProductType>;
             
-            if (imageFile) {
-                const uploadPath = `products/${userId}/`;
-                existingImageUrl = await uploadFile(imageFile, uploadPath);
+            // If a new image was uploaded, use its URL.
+            // Otherwise, we don't touch the imageUrl field, preserving the existing one.
+            if (imageUrl !== undefined) {
+                dataToUpdate.imageUrl = imageUrl;
             }
-
-            const dataToUpdate = {
-                ...productDoc.data(), // Preserve existing fields like position and createdAt
-                ...productData,       // Apply new changes from form
-                imageUrl: existingImageUrl,
-            };
 
             await updateDoc(productRef, dataToUpdate);
 
         } else {
             // --- CREATE LOGIC ---
-            let imageUrl = '';
-            if (imageFile) {
-                const uploadPath = `products/${userId}/`;
-                imageUrl = await uploadFile(imageFile, uploadPath);
-            }
-            
-            finalProductData = {
+            const finalProductData: Omit<ProductType, 'id'> = {
                 ...productData,
-                imageUrl: imageUrl,
+                imageUrl: imageUrl || '', // Use new URL or empty string
                 position: Date.now(),
                 createdAt: serverTimestamp() as Timestamp,
             };
@@ -329,5 +330,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
-
-    
