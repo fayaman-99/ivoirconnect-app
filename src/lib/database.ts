@@ -68,8 +68,18 @@ export async function saveProduct(
                     limit(1)
                 );
                 
+                // Firestore transactions require that queries are performed *before* the transaction starts.
+                // We get the snapshot first, then use the documents inside the transaction.
                 const snapshot = await getDocs(q);
-                const maxPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+                let maxPosition = -1;
+                if (!snapshot.empty) {
+                    // It's safe to read the data here because we will re-read it inside the transaction
+                    // to ensure it hasn't changed.
+                    const lastProductDoc = await transaction.get(snapshot.docs[0].ref);
+                    if (lastProductDoc.exists()) {
+                         maxPosition = lastProductDoc.data().position;
+                    }
+                }
                 const newPosition = maxPosition + 1;
                 
                 const newProductRef = doc(productsCollection);
@@ -247,23 +257,23 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
     }
 
     const productsRef = collection(db, "establishments", userId, "products");
+    
+    // Step 1: Query for the document references *outside* the transaction.
+    const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
+    const snapshot = await getDocs(q);
 
     try {
         await runTransaction(db, async (transaction) => {
-            const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-            
-            const snapshot = await getDocs(q); // Query outside, read inside transaction.
-            
+            // Step 2: Read all documents *inside* the transaction using the references.
             const categoryProducts: ProductType[] = [];
             for (const docSnap of snapshot.docs) {
-                // Perform a transactional read for each document.
                 const docInTransaction = await transaction.get(docSnap.ref);
                 if (docInTransaction.exists()) {
                    categoryProducts.push({ id: docInTransaction.id, ...docInTransaction.data() } as ProductType);
                 }
             }
              
-            // Sort based on the fresh data read inside the transaction.
+            // Sort based on the fresh data read inside the transaction to be absolutely sure.
             categoryProducts.sort((a,b) => a.position - b.position);
 
             const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
@@ -286,10 +296,10 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
                 return; // Already at top or bottom, no swap needed.
             }
 
+            // Step 3: Perform the swap and update the documents.
             const productRef = doc(productsRef, productToMove.id);
             const swapProductRef = doc(productsRef, productToSwapWith.id);
 
-            // Get the positions and swap them
             const originalPosition = productToMove.position;
             const newPosition = productToSwapWith.position;
             
@@ -315,12 +325,11 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("User and Category IDs are required.");
     }
     const categoriesRef = collection(db, "establishments", userId, "categories");
+    const q = query(categoriesRef, orderBy("createdAt", "asc"));
+    const snapshot = await getDocs(q); // Get doc references outside transaction
 
     try {
         await runTransaction(db, async (transaction) => {
-            const q = query(categoriesRef, orderBy("createdAt", "asc"));
-            const snapshot = await getDocs(q); // Get doc references
-            
             const allCategories: Category[] = [];
             // Transactionally read each document
             for (const docSnap of snapshot.docs) {
