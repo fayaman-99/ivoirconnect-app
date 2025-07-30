@@ -24,11 +24,14 @@ const CUSTOMER_ID_KEY = 'anonymous_customer_id';
 
 /**
  * Gets or creates an anonymous customer ID and stores it in localStorage.
+ * IMPORTANT: This function should only be called on the client-side.
  */
 export const getAnonymousCustomerId = (): string => {
     if (typeof window === 'undefined') {
-        // Return a placeholder or handle server-side case appropriately
-        return `server-id-${Math.random()}`; 
+        // This function must not run on the server.
+        // Return an empty string or handle appropriately for SSR if needed,
+        // but the core logic relies on localStorage.
+        return ""; 
     }
     let customerId = localStorage.getItem(CUSTOMER_ID_KEY);
     if (!customerId) {
