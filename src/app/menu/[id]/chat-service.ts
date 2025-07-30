@@ -28,8 +28,7 @@ const CUSTOMER_ID_KEY = 'anonymous_customer_id';
  */
 export const getAnonymousCustomerId = (): string => {
     if (typeof window === 'undefined') {
-        // This function must not run on the server to prevent hydration mismatches.
-        // It will be called again on the client-side where window is available.
+        // This is a safeguard, but the main logic should prevent this from being called server-side.
         return ""; 
     }
     let customerId = localStorage.getItem(CUSTOMER_ID_KEY);

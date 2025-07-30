@@ -51,12 +51,12 @@ export default function MenuPage() {
     const [chatSession, setChatSession] = useState<ChatSession | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
-    const [customerId, setCustomerId] = useState<string>("");
+    const [customerId, setCustomerId] = useState<string | null>(null);
 
     const params = useParams();
     const slug = params.id as string;
 
-    // Effect for getting customer ID, runs only once on client
+    // Effect for getting customer ID, runs only once on client after mount.
     useEffect(() => {
         setCustomerId(getAnonymousCustomerId());
     }, []);
