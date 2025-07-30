@@ -1,4 +1,5 @@
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, orderBy, serverTimestamp } from "firebase/firestore";
+
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, where, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, orderBy, serverTimestamp, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
