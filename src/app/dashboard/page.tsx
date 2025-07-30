@@ -46,7 +46,8 @@ import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart, FileDown, Pr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { OrderStatusSelector } from "./OrderStatusSelector";
-import type { Order, OrderStatus } from "./types";
+import type { Order } from "./types";
+import type { OrderStatus } from "@/types";
 
 const OrderReceipt = ({ order }: { order: Order | null }) => {
     if (!order) return null;
@@ -255,8 +256,8 @@ export default function DashboardOrdersPage() {
                  <DropdownMenuItem className="sm:hidden" onClick={() => handleStatusChange(order.id, 'En attente')}>
                     <Clock className="mr-2 h-4 w-4 text-amber-600" />En attente
                 </DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onClick={() => handleStatusChange(order.id, 'Livré')}>
-                    <CheckCircle className="mr-2 h-4 w-4 text-green-600" />Livré
+                <DropdownMenuItem className="sm:hidden" onClick={() => handleStatusChange(order.id, 'Validée')}>
+                    <CheckCircle className="mr-2 h-4 w-4 text-green-600" />Validée
                 </DropdownMenuItem>
                 <DropdownMenuItem className="sm:hidden text-destructive" onClick={() => handleStatusChange(order.id, 'Annulé')}>
                     <XCircle className="mr-2 h-4 w-4" />Annulé
@@ -293,7 +294,7 @@ export default function DashboardOrdersPage() {
           <TabsList>
             <TabsTrigger value="all">Tout</TabsTrigger>
             <TabsTrigger value="pending">En attente</TabsTrigger>
-            <TabsTrigger value="delivered">Livré</TabsTrigger>
+            <TabsTrigger value="delivered">Validée</TabsTrigger>
             <TabsTrigger value="cancelled" className="hidden sm:flex">Annulé</TabsTrigger>
           </TabsList>
            <div className="ml-auto flex items-center gap-2">
@@ -328,7 +329,7 @@ export default function DashboardOrdersPage() {
             <TabsContent value="delivered">
               <Table>
                 {tableHeader}
-                {renderOrders(orders.filter(o => o.status === 'Livré'))}
+                {renderOrders(orders.filter(o => o.status === 'Validée'))}
               </Table>
             </TabsContent>
             <TabsContent value="cancelled">

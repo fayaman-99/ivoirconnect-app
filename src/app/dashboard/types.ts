@@ -1,4 +1,3 @@
-import type { Timestamp } from "firebase/firestore";
 import type { OrderStatus } from "@/types";
 
 export type OrderItem = {

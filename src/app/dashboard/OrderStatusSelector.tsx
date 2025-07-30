@@ -10,11 +10,11 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
-import type { OrderStatus } from "./types";
+import type { OrderStatus } from "@/types";
 
 export const statusConfig: Record<OrderStatus, { label: string; icon: React.FC<{className?: string}>; color: string }> = {
   "En attente": { label: "En attente", icon: Clock, color: "text-amber-600" },
-  "Livré": { label: "Livré", icon: CheckCircle, color: "text-green-600" },
+  "Validée": { label: "Validée", icon: CheckCircle, color: "text-green-600" },
   "Annulé": { label: "Annulé", icon: XCircle, color: "text-red-600" },
 };
 
