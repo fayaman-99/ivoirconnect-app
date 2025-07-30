@@ -1,3 +1,5 @@
+import { Timestamp } from "firebase/firestore";
+
 export type Product = {
     id: string;
     name: string;
@@ -14,6 +16,7 @@ export type Category = {
     id: string;
     name: string;
     position: number;
+    createdAt?: Timestamp;
 };
 
 export type Establishment = {

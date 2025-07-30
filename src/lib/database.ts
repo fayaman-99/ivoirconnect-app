@@ -105,7 +105,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
 }
 
 /**
- * Creates a new category for an establishment and calculates its position.
+ * Creates a new category for an establishment using a server timestamp.
  * @param userId The ID of the user (establishment owner)
  * @param categoryName The name of the new category
  */
@@ -115,16 +115,12 @@ export async function addCategory(userId: string, categoryName: string): Promise
   }
 
   const categoriesRef = collection(db, "establishments", userId, "categories");
-
+  
   try {
-    // 1. Get all existing categories to determine the new position
-    const querySnapshot = await getDocs(query(categoriesRef));
-    const newPosition = querySnapshot.size;
-
-    // 2. Add the new category with the calculated position
     const newCategoryData = {
       name: categoryName,
-      position: newPosition,
+      position: 0, // Default position, sorting is handled by createdAt
+      createdAt: serverTimestamp(),
     };
     
     const newDocRef = await addDoc(categoriesRef, newCategoryData);

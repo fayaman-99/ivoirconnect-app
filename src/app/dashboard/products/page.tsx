@@ -101,7 +101,12 @@ export default function DashboardProductsPage() {
   const { toast } = useToast();
 
   const sortedCategories = useMemo(() => {
-    return [...categories].sort((a, b) => a.position - b.position);
+    return [...categories].sort((a, b) => {
+        const aTime = a.createdAt?.toMillis() || 0;
+        const bTime = b.createdAt?.toMillis() || 0;
+        if (aTime !== bTime) return aTime - bTime;
+        return a.position - b.position;
+    });
   }, [categories]);
 
   // Auth listener
@@ -121,7 +126,7 @@ export default function DashboardProductsPage() {
       setIsLoadingData(true);
 
       const productsQuery = query(collection(db, "establishments", currentUser.uid, "products"), orderBy("position"));
-      const categoriesQuery = query(collection(db, "establishments", currentUser.uid, "categories"), orderBy("position"));
+      const categoriesQuery = query(collection(db, "establishments", currentUser.uid, "categories"), orderBy("createdAt", "asc"));
 
       const unsubscribeProducts = onSnapshot(productsQuery, (snapshot) => {
           const productsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
@@ -327,13 +332,15 @@ export default function DashboardProductsPage() {
   };
 
   const handleMoveCategoryCallback = async (categoryToMove: Category, direction: 'up' | 'down') => {
-    if (!currentUser) return;
-    try {
-        await moveCategory(currentUser.uid, categoryToMove, categories, direction);
-    } catch (error) {
-        console.error("Error moving category:", error);
-        toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
-    }
+    // Temporarily disabled to ensure stability
+    toast({ title: "Fonctionnalité désactivée", description: "Le tri des catégories est temporairement désactivé."})
+    // if (!currentUser) return;
+    // try {
+    //     await moveCategory(currentUser.uid, categoryToMove, categories, direction);
+    // } catch (error) {
+    //     console.error("Error moving category:", error);
+    //     toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
+    // }
   };
 
   const renderLoadingSkeleton = () => (
