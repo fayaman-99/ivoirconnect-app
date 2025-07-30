@@ -124,7 +124,7 @@ export async function addCategory(userId: string, categoryName: string): Promise
 /**
  * Deletes a category and all products within it.
  * @param userId The ID of the user (establishment owner).
- * @param categoryId The name of the category to delete.
+ * @param categoryId The ID of the category to delete.
  */
 export async function deleteCategory(userId: string, categoryId: string) {
     if (!userId || !categoryId) {

@@ -119,36 +119,39 @@ export default function DashboardProductsPage() {
     return () => unsubscribe();
   }, []);
   
-  // Data listeners
+  // Categories listener
   useEffect(() => {
       if (!currentUser) return;
+      
       setIsLoadingData(true);
+      const categoriesQuery = query(collection(db, "establishments", currentUser.uid, "categories"), orderBy("createdAt", "asc"));
+      const unsubscribeCategories = onSnapshot(categoriesQuery, (snapshot) => {
+          const categoriesList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+          setCategories(categoriesList);
+          setIsLoadingData(false); // Consider loading finished when categories are here
+      }, (error) => {
+          console.error("Error fetching categories:", error);
+          toast({ variant: "destructive", title: "Erreur", description: "Impossible de charger les catégories." });
+          setIsLoadingData(false);
+      });
+
+      return () => unsubscribeCategories();
+  }, [currentUser, toast]);
+  
+  // Products listener
+  useEffect(() => {
+      if (!currentUser) return;
 
       const productsQuery = query(collection(db, "establishments", currentUser.uid, "products"), orderBy("position"));
-      const categoriesQuery = query(collection(db, "establishments", currentUser.uid, "categories"), orderBy("createdAt", "asc"));
-
       const unsubscribeProducts = onSnapshot(productsQuery, (snapshot) => {
           const productsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
           setProducts(productsList);
-          if (isLoadingData) setIsLoadingData(false);
       }, (error) => {
           console.error("Error fetching products:", error);
           toast({ variant: "destructive", title: "Erreur", description: "Impossible de charger les produits." });
       });
-
-      const unsubscribeCategories = onSnapshot(categoriesQuery, (snapshot) => {
-          const categoriesList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
-          setCategories(categoriesList);
-          if (isLoadingData) setIsLoadingData(false);
-      }, (error) => {
-          console.error("Error fetching categories:", error);
-          toast({ variant: "destructive", title: "Erreur", description: "Impossible de charger les catégories." });
-      });
-
-      return () => {
-          unsubscribeProducts();
-          unsubscribeCategories();
-      };
+      
+      return () => unsubscribeProducts();
   }, [currentUser, toast]);
 
 
@@ -687,5 +690,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
