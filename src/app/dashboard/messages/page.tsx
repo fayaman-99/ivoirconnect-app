@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
+import { collection, query, where, onSnapshot, orderBy, Timestamp, doc, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, User as UserIcon, MessageSquare as MessageSquareIcon, Trash2 } from "lucide-react";
 import { onNewMessage, sendMessage, markSessionAsRead } from '@/app/menu/[id]/chat-service';
-import { archiveChatSession } from '@/lib/database';
 import type { ChatSession, ChatMessage } from '@/app/menu/[id]/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -27,6 +26,25 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+
+
+/**
+ * Archives a chat session by setting its `isArchived` flag to true.
+ * @param sessionId The ID of the chat session to archive.
+ */
+async function archiveChatSession(sessionId: string) {
+    if (!sessionId) {
+        throw new Error("Session ID is required.");
+    }
+    try {
+        const sessionRef = doc(db, "chats", sessionId);
+        await updateDoc(sessionRef, { isArchived: true });
+    } catch (error) {
+        console.error("Error archiving chat session:", error);
+        throw new Error("L'archivage de la conversation a échoué.");
+    }
+}
+
 
 export default function DashboardMessagesPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -262,3 +280,5 @@ export default function DashboardMessagesPage() {
         </div>
     );
 }
+
+    

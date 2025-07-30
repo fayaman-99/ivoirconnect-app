@@ -270,50 +270,39 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
     }
     const categoriesRef = collection(db, "establishments", userId, "categories");
     
-    const q = query(categoriesRef, orderBy("createdAt", "asc"));
-    const snapshot = await getDocs(q); 
-    const categoryDocs = snapshot.docs;
+    return runTransaction(db, async (transaction) => {
+        const q = query(categoriesRef, orderBy("createdAt", "asc"));
+        const snapshot = await getDocs(q); 
+        const categoryDocs = snapshot.docs;
+        
+        const categories = categoryDocs.map(d => ({ id: d.id, ...d.data() } as Category));
+        
+        const currentIndex = categories.findIndex(c => c.id === categoryIdToMove);
+        if (currentIndex === -1) {
+            throw new Error(`Category ${categoryIdToMove} not found.`);
+        }
 
-    try {
-        await runTransaction(db, async (transaction) => {
-            const categories = (
-                await Promise.all(categoryDocs.map(d => transaction.get(d.ref)))
-            ).map(doc => ({ id: doc.id, ...doc.data() } as Category));
-            
-            categories.sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
+        let otherIndex = -1;
+        if (direction === 'up') {
+            if (currentIndex > 0) otherIndex = currentIndex - 1;
+        } else {
+            if (currentIndex < categories.length - 1) otherIndex = currentIndex + 1;
+        }
 
-            const currentIndex = categories.findIndex(c => c.id === categoryIdToMove);
-            if (currentIndex === -1) {
-                console.warn(`Category ${categoryIdToMove} not found in transaction.`);
-                return;
-            }
+        if (otherIndex === -1) {
+            return; // Already at the top or bottom
+        }
+        
+        const categoryToMove = categories[currentIndex];
+        const otherCategory = categories[otherIndex];
 
-            let otherCategory: Category | undefined;
-            if (direction === 'up' && currentIndex > 0) {
-                otherCategory = categories[currentIndex - 1];
-            } else if (direction === 'down' && currentIndex < categories.length - 1) {
-                otherCategory = categories[currentIndex + 1];
-            }
+        const categoryToMoveRef = doc(categoriesRef, categoryToMove.id);
+        const otherCategoryRef = doc(categoriesRef, otherCategory.id);
 
-            if (!otherCategory) {
-                return;
-            }
-
-            const categoryToMoveRef = doc(categoriesRef, categoryIdToMove);
-            const otherCategoryRef = doc(categoriesRef, otherCategory.id);
-            
-            const categoryToMoveTimestamp = categories[currentIndex].createdAt;
-            const otherCategoryTimestamp = otherCategory.createdAt;
-
-            if (!categoryToMoveTimestamp || !otherCategoryTimestamp) {
-                throw new Error("Les dates de création des catégories sont manquantes pour l'échange.");
-            }
-
-            transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
-            transaction.update(otherCategoryRef, { createdAt: otherCategoryTimestamp });
-        });
-    } catch (error) {
-        console.error("Move category transaction failed:", error);
-        throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
-    }
+        const tempTimestamp = categoryToMove.createdAt;
+        transaction.update(categoryToMoveRef, { createdAt: otherCategory.createdAt });
+        transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
+    });
 }
+
+    
