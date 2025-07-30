@@ -227,7 +227,14 @@ export default function DashboardProductsPage() {
       const category = categories.find(c => c.id === productForm.categoryId);
       if (!category) throw new Error("Catégorie non valide.");
 
-      const position = editingProduct?.position ?? products.filter(p => p.categoryId === productForm.categoryId).length;
+      let position: number;
+      if (editingProduct) {
+        position = editingProduct.position;
+      } else {
+        const productsInCategory = products.filter(p => p.categoryId === productForm.categoryId);
+        const maxPosition = productsInCategory.reduce((max, p) => p.position > max ? p.position : max, -1);
+        position = maxPosition + 1;
+      }
 
       const productData = {
         name: productForm.name,
@@ -495,7 +502,9 @@ export default function DashboardProductsPage() {
                             </div>
                         </div>
                         <DialogFooter>
-                            <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
+                            <DialogClose asChild>
+                               <Button variant="outline" type="button" onClick={resetProductDialog} disabled={isSubmitting}>Annuler</Button>
+                            </DialogClose>
                             <Button type="submit" disabled={isSubmitting}>
                               {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
                             </Button>
