@@ -105,7 +105,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
 }
 
 /**
- * Creates a new category for an establishment
+ * Creates a new category for an establishment and calculates its position.
  * @param userId The ID of the user (establishment owner)
  * @param categoryName The name of the new category
  */
@@ -113,32 +113,27 @@ export async function addCategory(userId: string, categoryName: string): Promise
   if (!userId || !categoryName.trim()) {
     throw new Error("User ID and category name are required.");
   }
-  const categoriesRef = collection(db, "establishments", userId, "categories");
-  
-  // Transaction to get the count and add the new category atomically
-  const newCategoryId = await runTransaction(db, async (transaction) => {
-    const q = query(categoriesRef, orderBy("position", "desc"), limit(1));
-    // We get the documents inside the transaction
-    const querySnapshot = await getDocs(q); 
-    
-    let lastPosition = -1;
-    if (!querySnapshot.empty) {
-        // Since we query documents, we don't need to use transaction.get here
-        lastPosition = querySnapshot.docs[0].data().position;
-    }
 
+  const categoriesRef = collection(db, "establishments", userId, "categories");
+
+  try {
+    // 1. Get all existing categories to determine the new position
+    const querySnapshot = await getDocs(query(categoriesRef));
+    const newPosition = querySnapshot.size;
+
+    // 2. Add the new category with the calculated position
     const newCategoryData = {
       name: categoryName,
-      position: lastPosition + 1,
+      position: newPosition,
     };
     
-    const newCategoryRef = doc(collection(db, "establishments", userId, "categories"));
-    transaction.set(newCategoryRef, newCategoryData);
-    
-    return newCategoryRef.id;
-  });
+    const newDocRef = await addDoc(categoriesRef, newCategoryData);
+    return newDocRef.id;
 
-  return newCategoryId;
+  } catch (error) {
+    console.error("Error adding category:", error);
+    throw new Error("Failed to add new category.");
+  }
 }
 
 
@@ -295,5 +290,3 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         await batch.commit();
     }
 }
-
-    

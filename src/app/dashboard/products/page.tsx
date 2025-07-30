@@ -212,14 +212,11 @@ export default function DashboardProductsPage() {
     
     setIsSubmitting(true);
     try {
-        const newCatId = await addCategory(currentUser.uid, newCategoryName);
+        await addCategory(currentUser.uid, newCategoryName);
         toast({ title: "Catégorie ajoutée", description: `La catégorie "${newCategoryName}" est maintenant disponible.` });
         
         setNewCategoryName("");
         setIsAddCategoryOpen(false);
-        // We don't need to auto-select the category anymore, 
-        // as the form might be tied to an editing product.
-        // Let the user select it if they are adding a new product.
     } catch (error) {
         console.error("Error adding category:", error);
         toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
@@ -666,5 +663,3 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
-
-    
