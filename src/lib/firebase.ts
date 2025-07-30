@@ -7,12 +7,12 @@ import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyDY9SIzAE-pwYR3KLQiqBOXhZEhCJ9ouDk",
-  authDomain: "ivoirconnect-gan53.firebaseapp.com",
-  projectId: "ivoirconnect-gan53",
-  storageBucket: "ivoirconnect-gan53.appspot.com",
-  messagingSenderId: "794925007591",
-  appId: "1:794925007591:web:1844a603d92c777c8f5842"
+  "projectId": "ivoirconnect-gan53",
+  "appId": "1:794925007591:web:1844a603d92c777c8f5842",
+  "storageBucket": "ivoirconnect-gan53.appspot.com",
+  "apiKey": "AIzaSyDY9SIzAE-pwYR3KLQiqBOXhZEhCJ9ouDk",
+  "authDomain": "ivoirconnect-gan53.firebaseapp.com",
+  "messagingSenderId": "794925007591"
 };
 
 
