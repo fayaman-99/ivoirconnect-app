@@ -1,6 +1,5 @@
 
-
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
 import { db, storageBucket } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -12,8 +11,8 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
 
 
 /**
- * Saves a product to Firestore, following the user's specified architecture.
- * It now correctly waits for image upload before saving to Firestore.
+ * Saves a product to Firestore, handling both creation and updates,
+ * and correctly awaits for image upload before saving to the database.
  * @param userId The ID of the user (establishment owner).
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
@@ -21,7 +20,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'> & {imageUrl?: string},
+    productData: Omit<ProductType, 'id' | 'position' | 'createdAt'>,
     imageFile: File | null,
     productId?: string
 ) {
@@ -29,41 +28,40 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    const productsCollection = collection(db, "establishments", userId, "products");
-    let finalImageUrl = productData.imageUrl || ''; // Start with existing or empty URL
+    let finalImageUrl = productData.imageUrl || '';
 
-    // Step 1: Handle image upload first, if a new file is provided.
+    // Step 1: If a new image file is provided, upload it and get the URL.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}`;
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
+            // Propagate a user-friendly error message
             throw new Error(`Le téléversement de l'image a échoué. Erreur: ${(error as Error).message}`);
         }
     }
 
-    // Step 2: Prepare data for Firestore.
-    const dataToSave: Omit<ProductType, 'id' | 'createdAt' | 'position'> & { position?: number, createdAt?: FieldValue } = {
+    // Step 2: Prepare the final data object for Firestore.
+    // This includes the potentially new image URL.
+    const dataToSave = {
         ...productData,
         imageUrl: finalImageUrl,
     };
-    
-    // Step 3: Save to Firestore.
+
+    const productsCollection = collection(db, "establishments", userId, "products");
+
+    // Step 3: Save to Firestore (update or create).
     try {
         if (productId) {
-            // --- UPDATE LOGIC ---
+            // --- UPDATE an existing product ---
             const productRef = doc(productsCollection, productId);
-            await updateDoc(productRef, {
-                ...productData, // Contains name, desc, price, categoryId, etc.
-                imageUrl: finalImageUrl, // Explicitly set the final image URL
-            });
+            await updateDoc(productRef, dataToSave);
         } else {
-            // --- CREATE LOGIC ---
-            const newProductData: Omit<ProductType, 'id'> = {
-                ...productData,
-                imageUrl: finalImageUrl,
-                position: Date.now(),
+            // --- CREATE a new product ---
+            const newProductData = {
+                ...dataToSave,
+                position: Date.now(), // Use a timestamp for initial positioning
                 createdAt: serverTimestamp() as Timestamp,
             };
             await addDoc(productsCollection, newProductData);
