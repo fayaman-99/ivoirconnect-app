@@ -1,5 +1,6 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit } from "firebase/firestore";
+
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -236,8 +237,10 @@ export async function moveProduct(userId: string, productToMove: ProductType, al
         const productRef = doc(db, "establishments", userId, "products", productToMove.id as string);
         const otherProductRef = doc(db, "establishments", userId, "products", otherProduct.id as string);
 
+        // Swap positions
+        const tempPosition = productToMove.position;
         batch.update(productRef, { position: otherProduct.position });
-        batch.update(otherProductRef, { position: productToMove.position });
+        batch.update(otherProductRef, { position: tempPosition });
 
         await batch.commit();
     }
