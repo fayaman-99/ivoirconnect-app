@@ -28,12 +28,14 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
+    // Start with the existing image URL, if any.
     let finalImageUrl = productData.imageUrl || '';
 
-    // Step 1: If a new image file is provided, upload it and get the URL.
+    // Step 1: If a new image file is provided, UPLOAD and AWAIT the new URL.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}`;
+            // The 'await' here is crucial. We wait for the upload to finish.
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
@@ -42,8 +44,7 @@ export async function saveProduct(
         }
     }
 
-    // Step 2: Prepare the final data object for Firestore.
-    // This includes the potentially new image URL.
+    // Step 2: Prepare the final data object for Firestore, now with the correct imageUrl.
     const dataToSave = {
         ...productData,
         imageUrl: finalImageUrl,
@@ -51,7 +52,7 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
 
-    // Step 3: Save to Firestore (update or create).
+    // Step 3: Save to Firestore (update or create) only AFTER the image process is complete.
     try {
         if (productId) {
             // --- UPDATE an existing product ---
