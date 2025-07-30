@@ -30,9 +30,11 @@ export async function saveProduct(
 
     let finalImageUrl = productData.imageUrl || '';
 
+    // If a new image file is provided, upload it and get the new URL
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
+            // The uploadFile function will now correctly use the initialized storage instance
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
@@ -40,7 +42,8 @@ export async function saveProduct(
         }
     }
 
-    const dataToSave = {
+    // Prepare the complete data object to be saved
+    const dataToSave: any = {
         ...productData,
         imageUrl: finalImageUrl,
     };
@@ -49,9 +52,11 @@ export async function saveProduct(
 
     try {
         if (productId) {
+            // Update existing product
             const productRef = doc(productsCollection, productId);
             await updateDoc(productRef, dataToSave);
         } else {
+            // Create new product
             const newProductData = {
                 ...dataToSave,
                 position: Date.now(),
@@ -89,7 +94,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         }
     }
     
-    const dataToSave = { 
+    const dataToSave: Partial<Establishment> = { 
         ...settingsData,
         logoUrl: finalLogoUrl,
      };
@@ -305,7 +310,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
             }
 
             transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
-            transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
+            transaction.update(otherCategoryRef, { createdAt: otherCategoryTimestamp });
         });
     } catch (error) {
         console.error("Move category transaction failed:", error);

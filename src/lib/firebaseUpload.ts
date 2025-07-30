@@ -25,6 +25,8 @@ export async function uploadFile(file: File, path: string): Promise<string> {
     return downloadURL;
   } catch (error: any) {
     console.error(`Erreur lors du téléversement du fichier vers: ${fullPath}`, error);
+    // You can inspect error.code here for more specific Firebase Storage errors
+    // e.g., 'storage/unauthorized', 'storage/canceled', 'storage/unknown'
     throw new Error(error.message || `Le téléversement du fichier a échoué. Erreur Firebase: ${error.code}`);
   }
 }
