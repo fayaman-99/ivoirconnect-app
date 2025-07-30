@@ -96,6 +96,7 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [movingItemId, setMovingItemId] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
@@ -228,15 +229,7 @@ export default function DashboardProductsPage() {
       const category = categories.find(c => c.id === productForm.categoryId);
       if (!category) throw new Error("Catégorie non valide.");
 
-      let position: number;
-      if (editingProduct) {
-        position = editingProduct.position;
-      } else {
-        const productsInCategory = products.filter(p => p.categoryId === productForm.categoryId);
-        const maxPosition = productsInCategory.reduce((max, p) => p.position > max ? p.position : max, -1);
-        position = maxPosition + 1;
-      }
-
+      // This logic for position is now robust and handled inside `saveProduct`
       const productData = {
         name: productForm.name,
         description: productForm.description,
@@ -244,10 +237,9 @@ export default function DashboardProductsPage() {
         categoryId: productForm.categoryId,
         categoryName: category.name,
         isAvailable: productForm.isAvailable,
-        position: position,
       };
 
-      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);
+      await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id, products);
       
       toast({ 
         title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -286,9 +278,20 @@ export default function DashboardProductsPage() {
   const handleDeleteCategory = async (categoryId: string) => {
     if (!currentUser) return;
 
+    // Check if category has products
+     const productsInCategory = products.filter(p => p.categoryId === categoryId);
+     if (productsInCategory.length > 0) {
+        toast({
+            variant: "destructive",
+            title: "Suppression impossible",
+            description: "Veuillez d'abord supprimer tous les produits de cette catégorie."
+        });
+        return;
+     }
+
     try {
       await dbDeleteCategory(currentUser.uid, categoryId);
-      toast({ title: "Catégorie supprimée", description: "La catégorie et ses produits ont été supprimés." });
+      toast({ title: "Catégorie supprimée", description: "La catégorie a été supprimée." });
     } catch (error: any) {
         console.error("Error deleting category:", error);
         toast({ variant: "destructive", title: "Erreur", description: error.message || "Impossible de supprimer la catégorie." });
@@ -326,23 +329,20 @@ export default function DashboardProductsPage() {
     setIsProductDialogOpen(true);
   };
 
-  const handleMoveProductCallback = async (productId: string, categoryId: string, direction: 'up' | 'down') => {
+  const handleMoveItem = async (id: string, direction: 'up' | 'down', type: 'product' | 'category', categoryId?: string) => {
     if (!currentUser) return;
+    setMovingItemId(id);
     try {
-        await moveProduct(currentUser.uid, productId, categoryId, direction);
+        if (type === 'product' && categoryId) {
+            await moveProduct(currentUser.uid, id, categoryId, direction);
+        } else if (type === 'category') {
+            await moveCategory(currentUser.uid, id, direction);
+        }
     } catch (error) {
-        console.error("Error moving product:", error);
-        toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer le produit." });
-    }
-  };
-  
-  const handleMoveCategoryCallback = async (categoryToMove: Category, direction: 'up' | 'down') => {
-    if (!currentUser) return;
-    try {
-        await moveCategory(currentUser.uid, categoryToMove, categories, direction);
-    } catch (error) {
-        console.error("Error moving category:", error);
-        toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
+        console.error(`Error moving ${type}:`, error);
+        toast({ variant: "destructive", title: "Erreur", description: `Impossible de déplacer l'élément.` });
+    } finally {
+        setMovingItemId(null);
     }
   };
 
@@ -532,8 +532,8 @@ export default function DashboardProductsPage() {
                         <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleMoveCategoryCallback(category, 'up')}
-                            disabled={catIndex === 0}
+                            onClick={() => handleMoveItem(category.id, 'up', 'category')}
+                            disabled={catIndex === 0 || movingItemId === category.id}
                             className="h-7 w-7"
                         >
                             <ArrowUp className="h-4 w-4" />
@@ -541,8 +541,8 @@ export default function DashboardProductsPage() {
                         <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleMoveCategoryCallback(category, 'down')}
-                            disabled={catIndex === sortedCategories.length - 1}
+                            onClick={() => handleMoveItem(category.id, 'down', 'category')}
+                            disabled={catIndex === sortedCategories.length - 1 || movingItemId === category.id}
                             className="h-7 w-7"
                         >
                             <ArrowDown className="h-4 w-4" />
@@ -558,7 +558,7 @@ export default function DashboardProductsPage() {
                             <AlertDialogHeader>
                             <AlertDialogTitle>Supprimer la catégorie "{category.name}" ?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Cette action est irréversible. Tous les produits de cette catégorie seront également supprimés.
+                                Cette action est irréversible. La catégorie sera définitivement supprimée.
                             </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -618,8 +618,8 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProductCallback(product.id, product.categoryId, 'up')}
-                                            disabled={index === 0}
+                                            onClick={() => handleMoveItem(product.id, 'up', 'product', product.categoryId)}
+                                            disabled={index === 0 || movingItemId === product.id}
                                             className="h-7 w-7"
                                         >
                                             <ArrowUp className="h-4 w-4" />
@@ -627,8 +627,8 @@ export default function DashboardProductsPage() {
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => handleMoveProductCallback(product.id, product.categoryId, 'down')}
-                                            disabled={index === productsInCategory.length - 1}
+                                            onClick={() => handleMoveItem(product.id, 'down', 'product', product.categoryId)}
+                                            disabled={index === productsInCategory.length - 1 || movingItemId === product.id}
                                             className="h-7 w-7"
                                         >
                                             <ArrowDown className="h-4 w-4" />

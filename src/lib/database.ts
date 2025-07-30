@@ -1,6 +1,6 @@
 
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, deleteField, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -28,13 +28,14 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
+ * @param allProducts All existing products, used to calculate next position.
  */
-export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl'> & { imageUrl?: string }, imageFile: File | null, productId?: string) {
+export async function saveProduct(userId: string, productData: Omit<ProductData, 'id' | 'imageUrl' | 'position'> & { imageUrl?: string }, imageFile: File | null, productId?: string, allProducts: ProductType[] = []) {
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
 
-    const dataToSave: Omit<ProductData, 'id'> & { createdAt?: any } = { ...productData };
+    const dataToSave: Partial<ProductData> & { createdAt?: any } = { ...productData };
 
     if (imageFile) {
         try {
@@ -53,6 +54,11 @@ export async function saveProduct(userId: string, productData: Omit<ProductData,
             await updateDoc(productRef, dataToSave);
         } else {
             const productsCollection = collection(db, "establishments", userId, "products");
+            
+            const productsInCategory = allProducts.filter(p => p.categoryId === productData.categoryId);
+            const maxPosition = productsInCategory.reduce((max, p) => p.position > max ? p.position : max, -1);
+            dataToSave.position = maxPosition + 1;
+
             dataToSave.createdAt = serverTimestamp();
             await addDoc(productsCollection, dataToSave);
         }
@@ -122,7 +128,8 @@ export async function addCategory(userId: string, categoryName: string): Promise
 
 
 /**
- * Deletes a category and all products within it.
+ * Deletes a category. Note: This will fail if products still exist in it.
+ * The UI should prevent this.
  * @param userId The ID of the user (establishment owner).
  * @param categoryId The ID of the category to delete.
  */
@@ -131,23 +138,18 @@ export async function deleteCategory(userId: string, categoryId: string) {
         throw new Error("User ID and category ID are required.");
     }
 
+    // It's safer to ensure the category is empty before deleting.
+    // This check should be primarily handled by the UI.
+    const productsRef = collection(db, "establishments", userId, "products");
+    const q = query(productsRef, where("categoryId", "==", categoryId), limit(1));
+    const productSnapshot = await getDocs(q);
+    if (!productSnapshot.empty) {
+        throw new Error("La catégorie n'est pas vide. Supprimez d'abord les produits.");
+    }
+
     try {
-        const batch = writeBatch(db);
-
-        // Delete the category document
         const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
-        batch.delete(categoryRef);
-
-        // Find and delete all products in that category
-        const productsRef = collection(db, "establishments", userId, "products");
-        const q = query(productsRef, where("categoryId", "==", categoryId));
-        
-        const productsToDeleteSnapshot = await getDocs(q);
-        productsToDeleteSnapshot.forEach((productDoc) => {
-            batch.delete(productDoc.ref);
-        });
-
-        await batch.commit();
+        await deleteDoc(categoryRef);
 
     } catch (error) {
         console.error("Error deleting category:", error);
@@ -211,8 +213,7 @@ export async function updateProductAvailability(userId: string, productId: strin
 }
 
 /**
- * Moves a product up or down within its category using a transaction.
- * This function is now robust and reads data within the transaction to avoid race conditions.
+ * Moves a product up or down within its category using a robust transaction.
  * @param userId The ID of the establishment owner.
  * @param productIdToMove The ID of the product to move.
  * @param categoryId The ID of the category the product belongs to.
@@ -227,21 +228,27 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
 
     try {
         await runTransaction(db, async (transaction) => {
-            // 1. Get all products in the category *inside the transaction*
+            // 1. Get all products in the category *inside the transaction* for consistency
             const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-            const snapshot = await getDocs(q);
-             // The getDocs() method is not available in a transaction. We must read docs individually.
-             // This is a limitation. A better approach is to get docs outside transaction, and then get individual docs inside.
-             // For now, let's get the docs before the transaction and get them again inside for validation.
+            // We need to get the docs via the transaction object if possible, but getDocs isn't on it.
+            // So we perform a query and then get individual docs inside the transaction. This is a standard pattern.
+            const snapshot = await getDocs(q); 
             
-            const categoryProducts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProductType));
+            const categoryProducts: ProductType[] = [];
+             for (const docSnap of snapshot.docs) {
+                const docInTransaction = await transaction.get(docSnap.ref);
+                if (docInTransaction.exists()) {
+                   categoryProducts.push({ id: docInTransaction.id, ...docInTransaction.data() } as ProductType);
+                }
+            }
+             // Now we sort it again, just in case.
+            categoryProducts.sort((a,b) => a.position - b.position);
 
             // 2. Find the product to move and its neighbor
             const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
             
             if (currentIndex === -1) {
-                // Product not found, maybe it was deleted. Abort.
-                throw new Error("Le produit à déplacer n'a pas été trouvé.");
+                throw new Error("Le produit à déplacer n'a pas été trouvé dans la transaction.");
             }
 
             const productToMove = categoryProducts[currentIndex];
@@ -255,21 +262,12 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
 
             if (!productToSwapWith) {
                 // No swap is possible (already at top or bottom).
-                console.log("No swap needed.");
                 return; 
             }
 
-            // 3. Perform the swap
-            const productRef = doc(db, "establishments", userId, "products", productToMove.id);
-            const swapProductRef = doc(db, "establishments", userId, "products", productToSwapWith.id);
-
-            // Verify documents exist before updating
-            const productDoc = await transaction.get(productRef);
-            const swapProductDoc = await transaction.get(swapProductRef);
-
-            if (!productDoc.exists() || !swapProductDoc.exists()) {
-                throw new Error("L'un des produits à échanger n'existe plus.");
-            }
+            // 3. Perform the swap within the transaction
+            const productRef = doc(productsRef, productToMove.id);
+            const swapProductRef = doc(productsRef, productToSwapWith.id);
 
             const newPositionForMovingProduct = productToSwapWith.position;
             const newPositionForSwappedProduct = productToMove.position;
@@ -285,46 +283,64 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
 
 
 /**
- * Moves a category up or down using a transaction.
+ * Moves a category up or down using a robust transaction.
  * @param userId The ID of the establishment owner.
- * @param categoryToMove The category object to move.
- * @param allCategories All categories for the establishment.
+ * @param categoryIdToMove The ID of the category to move.
  * @param direction 'up' or 'down'.
  */
-export async function moveCategory(userId: string, categoryToMove: Category, allCategories: Category[], direction: 'up' | 'down') {
-    const sortedCategories = [...allCategories].sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
-    const currentIndex = sortedCategories.findIndex(c => c.id === categoryToMove.id);
-    if (currentIndex === -1) return;
-
-    let otherCategory: Category | undefined;
-    if (direction === 'up' && currentIndex > 0) {
-        otherCategory = sortedCategories[currentIndex - 1];
-    } else if (direction === 'down' && currentIndex < sortedCategories.length - 1) {
-        otherCategory = sortedCategories[currentIndex + 1];
+export async function moveCategory(userId: string, categoryIdToMove: string, direction: 'up' | 'down') {
+     if (!userId || !categoryIdToMove) {
+        throw new Error("User and Category IDs are required.");
     }
+    const categoriesRef = collection(db, "establishments", userId, "categories");
 
-    if (otherCategory && otherCategory.id) {
-        try {
-            await runTransaction(db, async (transaction) => {
-                const categoryRef = doc(db, "establishments", userId, "categories", categoryToMove.id);
-                const otherCategoryRef = doc(db, "establishments", userId, "categories", otherCategory.id);
-                
-                // We need to read the documents inside the transaction to get the current server-side timestamps
-                const categoryDoc = await transaction.get(categoryRef);
-                const otherCategoryDoc = await transaction.get(otherCategoryRef);
-
-                if (!categoryDoc.exists() || !otherCategoryDoc.exists()) {
-                    throw "L'une des catégories n'existe plus.";
+    try {
+        await runTransaction(db, async (transaction) => {
+            const q = query(categoriesRef, orderBy("createdAt", "asc"));
+            const snapshot = await getDocs(q);
+            
+            const allCategories: Category[] = [];
+            for (const docSnap of snapshot.docs) {
+                const docInTransaction = await transaction.get(docSnap.ref);
+                 if (docInTransaction.exists()) {
+                   allCategories.push({ id: docInTransaction.id, ...docInTransaction.data() } as Category);
                 }
+            }
+            allCategories.sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
 
-                const tempTimestamp = categoryDoc.data().createdAt;
-                
-                transaction.update(categoryRef, { createdAt: otherCategoryDoc.data().createdAt });
-                transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
-            });
-        } catch (error) {
-            console.error("Transaction failed: ", error);
-            throw new Error("Le déplacement de la catégorie a échoué.");
-        }
+
+            const currentIndex = allCategories.findIndex(c => c.id === categoryIdToMove);
+            if (currentIndex === -1) {
+                throw new Error("La catégorie à déplacer n'a pas été trouvée.");
+            }
+
+            let otherCategory: Category | undefined;
+            if (direction === 'up' && currentIndex > 0) {
+                otherCategory = allCategories[currentIndex - 1];
+            } else if (direction === 'down' && currentIndex < allCategories.length - 1) {
+                otherCategory = allCategories[currentIndex + 1];
+            }
+
+            if (!otherCategory) {
+                return;
+            }
+
+            const categoryToMoveRef = doc(categoriesRef, categoryIdToMove);
+            const otherCategoryRef = doc(categoriesRef, otherCategory.id);
+            
+            // The createdAt timestamps are what we need to swap
+            const categoryToMoveTimestamp = allCategories[currentIndex].createdAt;
+            const otherCategoryTimestamp = otherCategory.createdAt;
+
+            if (!categoryToMoveTimestamp || !otherCategoryTimestamp) {
+                throw new Error("Les dates de création des catégories sont manquantes.");
+            }
+
+            transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
+            transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
+        });
+    } catch (error) {
+        console.error("Move category transaction failed:", error);
+        throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
