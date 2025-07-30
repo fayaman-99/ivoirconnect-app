@@ -6,17 +6,7 @@ import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
 
 // Define a more specific type for product data for clarity
-export type ProductData = {
-    id?: string;
-    name: string;
-    description: string;
-    price: number;
-    categoryId: string;
-    categoryName: string; // Denormalized for easier display
-    position: number;
-    isAvailable: boolean;
-    imageUrl?: string;
-};
+export type ProductData = Omit<ProductType, 'id'>;
 
 export type EstablishmentData = Omit<Establishment, 'id'>;
 
@@ -31,7 +21,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl'> & { imageUrl?: string },
+    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl' | 'createdAt'> & { imageUrl?: string },
     imageFile: File | null,
     productId?: string
 ) {
@@ -57,9 +47,9 @@ export async function saveProduct(
     try {
         if (productId) {
             // --- UPDATE LOGIC ---
-            // Simple update, does not touch position.
             const productRef = doc(productsCollection, productId);
-            const dataToUpdate: Partial<Omit<ProductData, 'id'|'position'>> = { ...productData };
+            const dataToUpdate: Partial<Omit<ProductData, 'id'|'position'|'createdAt'>> = { ...productData };
+            
             if (imageUrl !== undefined) {
                 dataToUpdate.imageUrl = imageUrl;
             } else if (productData.imageUrl === '') {
@@ -83,14 +73,14 @@ export async function saveProduct(
                 const newPosition = maxPosition + 1;
                 
                 const newProductRef = doc(productsCollection);
-                const dataToCreate: ProductData = {
+                const dataToCreate: Omit<ProductType, 'id'> = {
                     ...productData,
                     position: newPosition,
                     imageUrl: imageUrl || '',
-                    id: newProductRef.id, // Not strictly needed but good practice
+                    createdAt: serverTimestamp() as Timestamp
                 };
 
-                transaction.set(newProductRef, { ...dataToCreate, createdAt: serverTimestamp() });
+                transaction.set(newProductRef, dataToCreate);
             });
         }
     } catch (error) {
@@ -260,31 +250,27 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
 
     try {
         await runTransaction(db, async (transaction) => {
-            // 1. Get all products in the category *inside the transaction* for consistency
             const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
             
-            // Note: getDocs() inside a transaction is not recommended.
-            // A better pattern is to get all docs, then get each doc's data inside the transaction.
-            const snapshot = await getDocs(q);
+            const snapshot = await getDocs(q); // Query outside, read inside transaction.
             
             const categoryProducts: ProductType[] = [];
             for (const docSnap of snapshot.docs) {
+                // Perform a transactional read for each document.
                 const docInTransaction = await transaction.get(docSnap.ref);
                 if (docInTransaction.exists()) {
                    categoryProducts.push({ id: docInTransaction.id, ...docInTransaction.data() } as ProductType);
                 }
             }
              
-            // Re-sort, just to be safe, based on the positions from the transaction read.
+            // Sort based on the fresh data read inside the transaction.
             categoryProducts.sort((a,b) => a.position - b.position);
 
-            // 2. Find the product to move and its neighbor
             const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
             
             if (currentIndex === -1) {
-                // This can happen in a rare race condition if product was deleted. Silently exit.
                 console.warn(`Product ${productIdToMove} not found in transaction.`);
-                return;
+                return; // Exit if product was deleted mid-transaction.
             }
 
             const productToMove = categoryProducts[currentIndex];
@@ -296,12 +282,10 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
                 productToSwapWith = categoryProducts[currentIndex + 1];
             }
 
-            // If no swap is possible (already at top or bottom), exit transaction.
             if (!productToSwapWith) {
-                return; 
+                return; // Already at top or bottom, no swap needed.
             }
 
-            // 3. Perform the swap within the transaction
             const productRef = doc(productsRef, productToMove.id);
             const swapProductRef = doc(productsRef, productToSwapWith.id);
 
@@ -335,10 +319,10 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
     try {
         await runTransaction(db, async (transaction) => {
             const q = query(categoriesRef, orderBy("createdAt", "asc"));
-            // We get the docs outside, but get each doc's data *inside* the transaction
-            const snapshot = await getDocs(q);
+            const snapshot = await getDocs(q); // Get doc references
             
             const allCategories: Category[] = [];
+            // Transactionally read each document
             for (const docSnap of snapshot.docs) {
                 const docInTransaction = await transaction.get(docSnap.ref);
                 if (docInTransaction.exists()) {
@@ -346,7 +330,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
                 }
             }
             
-            // Re-sort based on fresh data, just to be sure
+            // Sort based on fresh data, just to be sure
             allCategories.sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
             const currentIndex = allCategories.findIndex(c => c.id === categoryIdToMove);
