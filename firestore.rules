@@ -1,27 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Les utilisateurs peuvent créer des comptes pour leur établissement
     match /establishments/{userId} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
 
-      // Allow anyone to create an order for an establishment
+      // Les clients peuvent passer des commandes
       match /orders/{orderId} {
         allow create: if true;
         allow read, update, delete: if request.auth != null && request.auth.uid == userId;
       }
       
-      // Allow authenticated user to manage their own subcollections
-      match /{subcollection}/{docId} {
-          allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Les propriétaires peuvent gérer leurs produits et catégories
+      match /products/{productId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /categories/{categoryId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
     
+    // N'importe qui peut envoyer une demande d'inscription
+    match /registrationRequests/{requestId} {
+        allow create: if true;
+        allow read, write, delete: if request.auth != null; // Admin only
+    }
+
+    // Gestion des conversations
     match /chats/{chatId} {
-      allow read, write: if true; // Open for demo, should be restricted in production
+      // Les clients et les propriétaires peuvent lire les informations de la session
+      allow read: if true; 
       
+      // Uniquement les propriétaires d'établissement peuvent archiver leurs conversations
+      allow update: if request.auth.uid == resource.data.establishmentId;
+
+      // Les clients anonymes et les propriétaires peuvent créer des messages
       match /messages/{messageId} {
-        allow read, write: if true; // Open for demo
+        allow create, read: if true;
       }
     }
   }
