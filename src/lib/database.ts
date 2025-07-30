@@ -21,7 +21,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl' | 'createdAt'> & { imageUrl?: string },
+    productData: Omit<ProductData, 'id' | 'position' | 'imageUrl' | 'createdAt'>,
     imageFile: File | null,
     productId?: string
 ) {
@@ -32,7 +32,7 @@ export async function saveProduct(
     const productsCollection = collection(db, "establishments", userId, "products");
     
     // Step 1: Handle image upload if a file is provided.
-    let imageUrl: string | undefined = productData.imageUrl;
+    let imageUrl: string | undefined = (productData as any).imageUrl;
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
@@ -52,7 +52,7 @@ export async function saveProduct(
             
             if (imageUrl !== undefined) {
                 dataToUpdate.imageUrl = imageUrl;
-            } else if (productData.imageUrl === '') {
+            } else if ((productData as any).imageUrl === '') {
                  dataToUpdate.imageUrl = deleteField() as any;
             }
 
@@ -68,13 +68,10 @@ export async function saveProduct(
                     limit(1)
                 );
                 
-                // Firestore transactions require that queries are performed *before* the transaction starts.
-                // We get the snapshot first, then use the documents inside the transaction.
                 const snapshot = await getDocs(q);
                 let maxPosition = -1;
+                
                 if (!snapshot.empty) {
-                    // It's safe to read the data here because we will re-read it inside the transaction
-                    // to ensure it hasn't changed.
                     const lastProductDoc = await transaction.get(snapshot.docs[0].ref);
                     if (lastProductDoc.exists()) {
                          maxPosition = lastProductDoc.data().position;
@@ -257,23 +254,19 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
     }
 
     const productsRef = collection(db, "establishments", userId, "products");
-    
-    // Step 1: Query for the document references *outside* the transaction.
     const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-    const snapshot = await getDocs(q);
+    const snapshot = await getDocs(q); // Step 1: Get references outside transaction
 
     try {
         await runTransaction(db, async (transaction) => {
-            // Step 2: Read all documents *inside* the transaction using the references.
-            const categoryProducts: ProductType[] = [];
-            for (const docSnap of snapshot.docs) {
-                const docInTransaction = await transaction.get(docSnap.ref);
-                if (docInTransaction.exists()) {
-                   categoryProducts.push({ id: docInTransaction.id, ...docInTransaction.data() } as ProductType);
-                }
-            }
-             
-            // Sort based on the fresh data read inside the transaction to be absolutely sure.
+            // Step 2: Read all necessary documents inside the transaction
+            const productDocs = await Promise.all(snapshot.docs.map(d => transaction.get(d.ref)));
+            
+            const categoryProducts: ProductType[] = productDocs
+                .filter(doc => doc.exists())
+                .map(doc => ({ id: doc.id, ...doc.data() } as ProductType));
+
+            // Sort based on the fresh data read inside the transaction.
             categoryProducts.sort((a,b) => a.position - b.position);
 
             const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
@@ -330,14 +323,11 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
 
     try {
         await runTransaction(db, async (transaction) => {
-            const allCategories: Category[] = [];
-            // Transactionally read each document
-            for (const docSnap of snapshot.docs) {
-                const docInTransaction = await transaction.get(docSnap.ref);
-                if (docInTransaction.exists()) {
-                   allCategories.push({ id: docInTransaction.id, ...docInTransaction.data() } as Category);
-                }
-            }
+            const categoryDocs = await Promise.all(snapshot.docs.map(d => transaction.get(d.ref)));
+
+            const allCategories: Category[] = categoryDocs
+                .filter(doc => doc.exists())
+                .map(doc => ({ id: doc.id, ...doc.data() } as Category));
             
             // Sort based on fresh data, just to be sure
             allCategories.sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));

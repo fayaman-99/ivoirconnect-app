@@ -35,13 +35,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Table,
   TableBody,
   TableCell,
@@ -303,7 +296,7 @@ export default function DashboardProductsPage() {
   }
 
   const handleOpenProductDialog = (product: Product | null) => {
-    const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
+    const sortedCats = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
     if (product) {
       setEditingProduct(product);
       setProductForm({
@@ -319,7 +312,7 @@ export default function DashboardProductsPage() {
       setEditingProduct(null);
       setProductForm({
         ...initialFormState,
-        categoryId: sortedCategories.length > 0 ? sortedCategories[0].id : ''
+        categoryId: sortedCats.length > 0 ? sortedCats[0].id : ''
       });
       setImagePreview(null);
     }
@@ -377,8 +370,8 @@ export default function DashboardProductsPage() {
       </Card>
     );
   }
-
-  const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
+  
+  const sortedCategories = [...categories].sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
   return (
     <Card>
