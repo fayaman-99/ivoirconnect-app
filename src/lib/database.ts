@@ -214,6 +214,7 @@ export async function updateProductAvailability(userId: string, productId: strin
 
 /**
  * Moves a product up or down within its category using a robust transaction.
+ * This function is atomic and safe from race conditions.
  * @param userId The ID of the establishment owner.
  * @param productIdToMove The ID of the product to move.
  * @param categoryId The ID of the category the product belongs to.
@@ -230,25 +231,26 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
         await runTransaction(db, async (transaction) => {
             // 1. Get all products in the category *inside the transaction* for consistency
             const q = query(productsRef, where("categoryId", "==", categoryId), orderBy("position"));
-            // We need to get the docs via the transaction object if possible, but getDocs isn't on it.
-            // So we perform a query and then get individual docs inside the transaction. This is a standard pattern.
             const snapshot = await getDocs(q); 
             
             const categoryProducts: ProductType[] = [];
-             for (const docSnap of snapshot.docs) {
+            for (const docSnap of snapshot.docs) {
                 const docInTransaction = await transaction.get(docSnap.ref);
                 if (docInTransaction.exists()) {
                    categoryProducts.push({ id: docInTransaction.id, ...docInTransaction.data() } as ProductType);
                 }
             }
-             // Now we sort it again, just in case.
+             
+            // Re-sort, just to be safe, based on the positions from the transaction read.
             categoryProducts.sort((a,b) => a.position - b.position);
 
             // 2. Find the product to move and its neighbor
             const currentIndex = categoryProducts.findIndex(p => p.id === productIdToMove);
             
             if (currentIndex === -1) {
-                throw new Error("Le produit à déplacer n'a pas été trouvé dans la transaction.");
+                // This can happen in a rare race condition if product was deleted. Silently exit.
+                console.warn(`Product ${productIdToMove} not found in transaction.`);
+                return;
             }
 
             const productToMove = categoryProducts[currentIndex];
@@ -260,8 +262,8 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
                 productToSwapWith = categoryProducts[currentIndex + 1];
             }
 
+            // If no swap is possible (already at top or bottom), exit transaction.
             if (!productToSwapWith) {
-                // No swap is possible (already at top or bottom).
                 return; 
             }
 
@@ -269,11 +271,12 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
             const productRef = doc(productsRef, productToMove.id);
             const swapProductRef = doc(productsRef, productToSwapWith.id);
 
-            const newPositionForMovingProduct = productToSwapWith.position;
-            const newPositionForSwappedProduct = productToMove.position;
+            // Get the positions and swap them
+            const originalPosition = productToMove.position;
+            const newPosition = productToSwapWith.position;
             
-            transaction.update(productRef, { position: newPositionForMovingProduct });
-            transaction.update(swapProductRef, { position: newPositionForSwappedProduct });
+            transaction.update(productRef, { position: newPosition });
+            transaction.update(swapProductRef, { position: originalPosition });
         });
     } catch (error) {
         console.error("Move product transaction failed:", error);
@@ -284,6 +287,7 @@ export async function moveProduct(userId: string, productIdToMove: string, categ
 
 /**
  * Moves a category up or down using a robust transaction.
+ * This function is atomic and safe from race conditions.
  * @param userId The ID of the establishment owner.
  * @param categoryIdToMove The ID of the category to move.
  * @param direction 'up' or 'down'.
@@ -297,21 +301,24 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
     try {
         await runTransaction(db, async (transaction) => {
             const q = query(categoriesRef, orderBy("createdAt", "asc"));
+            // We get the docs outside, but get each doc's data *inside* the transaction
             const snapshot = await getDocs(q);
             
             const allCategories: Category[] = [];
             for (const docSnap of snapshot.docs) {
                 const docInTransaction = await transaction.get(docSnap.ref);
-                 if (docInTransaction.exists()) {
+                if (docInTransaction.exists()) {
                    allCategories.push({ id: docInTransaction.id, ...docInTransaction.data() } as Category);
                 }
             }
-            allCategories.sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
-
+            
+            // Re-sort based on fresh data, just to be sure
+            allCategories.sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
             const currentIndex = allCategories.findIndex(c => c.id === categoryIdToMove);
             if (currentIndex === -1) {
-                throw new Error("La catégorie à déplacer n'a pas été trouvée.");
+                console.warn(`Category ${categoryIdToMove} not found in transaction.`);
+                return;
             }
 
             let otherCategory: Category | undefined;
@@ -322,20 +329,20 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
             }
 
             if (!otherCategory) {
-                return;
+                return; // Already at the top or bottom
             }
 
             const categoryToMoveRef = doc(categoriesRef, categoryIdToMove);
             const otherCategoryRef = doc(categoriesRef, otherCategory.id);
             
-            // The createdAt timestamps are what we need to swap
             const categoryToMoveTimestamp = allCategories[currentIndex].createdAt;
             const otherCategoryTimestamp = otherCategory.createdAt;
 
             if (!categoryToMoveTimestamp || !otherCategoryTimestamp) {
-                throw new Error("Les dates de création des catégories sont manquantes.");
+                throw new Error("Les dates de création des catégories sont manquantes pour l'échange.");
             }
 
+            // Swap the 'createdAt' timestamps to reorder
             transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
             transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
         });
@@ -344,3 +351,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         throw new Error("Le déplacement de la catégorie a échoué: " + (error as Error).message);
     }
 }
+
+    

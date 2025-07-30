@@ -100,12 +100,8 @@ export default function DashboardProductsPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
-
-  const sortedCategories = [...categories].sort((a, b) => {
-    const aTime = a.createdAt?.toMillis() ?? 0;
-    const bTime = b.createdAt?.toMillis() ?? 0;
-    return aTime - bTime;
-  });
+  
+  const sortedCategories = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
 
   // Auth listener
   useEffect(() => {
@@ -330,7 +326,7 @@ export default function DashboardProductsPage() {
   };
 
   const handleMoveItem = async (id: string, direction: 'up' | 'down', type: 'product' | 'category', categoryId?: string) => {
-    if (!currentUser) return;
+    if (!currentUser || movingItemId) return; // Prevent multiple moves at once
     setMovingItemId(id);
     try {
         if (type === 'product' && categoryId) {
@@ -671,7 +667,8 @@ export default function DashboardProductsPage() {
                     </Table>
                 </div>
               </div>
-            )})}
+              )
+            })}
           </div>
         ) : (
           <div className="text-center text-muted-foreground py-12">
@@ -688,3 +685,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    
