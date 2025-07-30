@@ -110,22 +110,35 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
  * @param categoryName The name of the new category
  */
 export async function addCategory(userId: string, categoryName: string): Promise<string> {
-  if (!userId || !categoryName) {
+  if (!userId || !categoryName.trim()) {
     throw new Error("User ID and category name are required.");
   }
   const categoriesRef = collection(db, "establishments", userId, "categories");
   
-  // Get current categories to determine position
-  const q = query(categoriesRef, orderBy("position", "desc"), limit(1));
-  const querySnapshot = await getDocs(q);
-  const lastPosition = querySnapshot.empty ? -1 : querySnapshot.docs[0].data().position;
+  // Transaction to get the count and add the new category atomically
+  const newCategoryId = await runTransaction(db, async (transaction) => {
+    const q = query(categoriesRef, orderBy("position", "desc"), limit(1));
+    // We get the documents inside the transaction
+    const querySnapshot = await getDocs(q); 
+    
+    let lastPosition = -1;
+    if (!querySnapshot.empty) {
+        // Since we query documents, we don't need to use transaction.get here
+        lastPosition = querySnapshot.docs[0].data().position;
+    }
 
-  const newCategory = {
-    name: categoryName,
-    position: lastPosition + 1,
-  };
-  const docRef = await addDoc(categoriesRef, newCategory);
-  return docRef.id;
+    const newCategoryData = {
+      name: categoryName,
+      position: lastPosition + 1,
+    };
+    
+    const newCategoryRef = doc(collection(db, "establishments", userId, "categories"));
+    transaction.set(newCategoryRef, newCategoryData);
+    
+    return newCategoryRef.id;
+  });
+
+  return newCategoryId;
 }
 
 
@@ -282,3 +295,5 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         await batch.commit();
     }
 }
+
+    

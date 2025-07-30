@@ -217,7 +217,9 @@ export default function DashboardProductsPage() {
         
         setNewCategoryName("");
         setIsAddCategoryOpen(false);
-        setProductForm(prev => ({ ...prev, categoryId: newCatId })); // auto-select new category
+        // We don't need to auto-select the category anymore, 
+        // as the form might be tied to an editing product.
+        // Let the user select it if they are adding a new product.
     } catch (error) {
         console.error("Error adding category:", error);
         toast({ variant: "destructive", title: "Erreur", description: "Impossible d'ajouter la catégorie." });
