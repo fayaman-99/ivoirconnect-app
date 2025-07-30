@@ -36,7 +36,7 @@ export function Logo(props: HTMLAttributes<HTMLDivElement>) {
           strokeLinecap="round"
         />
       </svg>
-      <span className="font-bold text-xl text-primary">IvoirConnec<span className="text-accent">T</span></span>
+      <span className="font-bold text-xl text-primary"><span className="text-accent">I</span>voir<span className="text-accent">C</span>onnec<span className="text-accent">T</span></span>
     </div>
   );
 }
