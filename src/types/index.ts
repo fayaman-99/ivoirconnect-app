@@ -1,3 +1,4 @@
+
 import { Timestamp } from "firebase/firestore";
 
 export type Product = {
@@ -15,7 +16,6 @@ export type Product = {
 export type Category = {
     id: string;
     name: string;
-    position: number;
     createdAt?: Timestamp;
 };
 
@@ -31,3 +31,5 @@ export type Establishment = {
 
 
 export type OrderStatus = "En attente" | "Validée" | "Annulé";
+
+    

@@ -104,8 +104,7 @@ export default function DashboardProductsPage() {
     return [...categories].sort((a, b) => {
         const aTime = a.createdAt?.toMillis() || 0;
         const bTime = b.createdAt?.toMillis() || 0;
-        if (aTime !== bTime) return aTime - bTime;
-        return a.position - b.position;
+        return aTime - bTime;
     });
   }, [categories]);
 
@@ -331,18 +330,6 @@ export default function DashboardProductsPage() {
     }
   };
 
-  const handleMoveCategoryCallback = async (categoryToMove: Category, direction: 'up' | 'down') => {
-    // Temporarily disabled to ensure stability
-    toast({ title: "Fonctionnalité désactivée", description: "Le tri des catégories est temporairement désactivé."})
-    // if (!currentUser) return;
-    // try {
-    //     await moveCategory(currentUser.uid, categoryToMove, categories, direction);
-    // } catch (error) {
-    //     console.error("Error moving category:", error);
-    //     toast({ variant: "destructive", title: "Erreur", description: "Impossible de déplacer la catégorie." });
-    // }
-  };
-
   const renderLoadingSkeleton = () => (
       <Card>
           <CardHeader>
@@ -522,14 +509,6 @@ export default function DashboardProductsPage() {
               <div key={category.id}>
                 <div className="flex items-center gap-4 mb-4">
                     <h3 className="text-lg font-semibold">{category.name}</h3>
-                    <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategoryCallback(category, 'up')} disabled={catIndex === 0} className="h-7 w-7">
-                            <ArrowUp className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleMoveCategoryCallback(category, 'down')} disabled={catIndex === sortedCategories.length - 1} className="h-7 w-7">
-                            <ArrowDown className="h-4 w-4" />
-                        </Button>
-                    </div>
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive">
@@ -670,3 +649,5 @@ export default function DashboardProductsPage() {
     </Card>
   );
 }
+
+    

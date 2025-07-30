@@ -105,7 +105,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
 }
 
 /**
- * Creates a new category for an establishment using a server timestamp.
+ * Creates a new category for an establishment using a server timestamp for ordering.
  * @param userId The ID of the user (establishment owner)
  * @param categoryName The name of the new category
  */
@@ -119,7 +119,6 @@ export async function addCategory(userId: string, categoryName: string): Promise
   try {
     const newCategoryData = {
       name: categoryName,
-      position: 0, // Default position, sorting is handled by createdAt
       createdAt: serverTimestamp(),
     };
     
@@ -264,7 +263,7 @@ export async function moveProduct(userId: string, productToMove: ProductType, al
  * @param direction 'up' or 'down'.
  */
 export async function moveCategory(userId: string, categoryToMove: Category, allCategories: Category[], direction: 'up' | 'down') {
-    const sortedCategories = [...allCategories].sort((a, b) => a.position - b.position);
+    const sortedCategories = [...allCategories].sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
     const currentIndex = sortedCategories.findIndex(c => c.id === categoryToMove.id);
     if (currentIndex === -1) return;
 
@@ -279,10 +278,14 @@ export async function moveCategory(userId: string, categoryToMove: Category, all
         const batch = writeBatch(db);
         const categoryRef = doc(db, "establishments", userId, "categories", categoryToMove.id);
         const otherCategoryRef = doc(db, "establishments", userId, "categories", otherCategory.id);
-
-        batch.update(categoryRef, { position: otherCategory.position });
-        batch.update(otherCategoryRef, { position: categoryToMove.position });
+        
+        // Swap createdAt timestamps to reorder
+        const tempTimestamp = categoryToMove.createdAt;
+        batch.update(categoryRef, { createdAt: otherCategory.createdAt });
+        batch.update(otherCategoryRef, { createdAt: tempTimestamp });
         
         await batch.commit();
     }
 }
+
+    
