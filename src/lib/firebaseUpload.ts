@@ -1,8 +1,6 @@
 
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { app } from "./firebase";
-
-const storage = getStorage(app);
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { storage } from "./firebase"; // Import the initialized storage instance
 
 /**
  * Uploads a file to Firebase Storage and returns the download URL.
