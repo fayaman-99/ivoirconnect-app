@@ -15,13 +15,13 @@ const nextConfig = {
         port: "",
         pathname: "/**",
       },
-       {
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ? {
         protocol: "https",
-        hostname: "ivoirconnect-gan53.appspot.com",
+        hostname: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
         port: "",
         pathname: "/**",
-      }
-    ],
+      } : null,
+    ].filter(Boolean), // This will remove null entries if the env var is not set
   },
 };
 
