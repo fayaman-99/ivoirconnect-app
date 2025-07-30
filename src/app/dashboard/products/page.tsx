@@ -225,6 +225,7 @@ export default function DashboardProductsPage() {
         categoryId: productForm.categoryId,
         categoryName: category.name,
         isAvailable: productForm.isAvailable,
+        imageUrl: productForm.imageUrl,
       };
 
       await saveProduct(currentUser.uid, productData, imageFile, editingProduct?.id);

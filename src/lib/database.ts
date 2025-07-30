@@ -12,9 +12,8 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
 
 
 /**
- * Saves a product to Firestore. Handles both creation of new products
- * and updates to existing ones. It ensures image upload is complete before
- * saving data to Firestore.
+ * Saves a product to Firestore, following the user's specified architecture.
+ * It now correctly waits for image upload before saving to Firestore.
  * @param userId The ID of the user (establishment owner).
  * @param productData The product data to save.
  * @param imageFile The new image file to upload (optional).
@@ -22,7 +21,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'>,
+    productData: Omit<ProductType, 'id' | 'position' | 'createdAt' | 'imageUrl'> & {imageUrl?: string},
     imageFile: File | null,
     productId?: string
 ) {
@@ -31,48 +30,46 @@ export async function saveProduct(
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
-    let imageUrl: string | undefined = undefined;
+    let finalImageUrl = productData.imageUrl || ''; // Start with existing or empty URL
 
-    // Step 1: Handle image upload first.
-    // If an image file is provided, upload it and get the URL.
+    // Step 1: Handle image upload first, if a new file is provided.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
-            imageUrl = await uploadFile(imageFile, uploadPath);
+            finalImageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
             throw new Error(`Le téléversement de l'image a échoué. Erreur: ${(error as Error).message}`);
         }
     }
 
+    // Step 2: Prepare data for Firestore.
+    const dataToSave: Omit<ProductType, 'id' | 'createdAt' | 'position'> & { position?: number, createdAt?: FieldValue } = {
+        ...productData,
+        imageUrl: finalImageUrl,
+    };
+    // Remove the temporary imageUrl from the base productData if it was there
+    delete (dataToSave as Partial<ProductType>).imageUrl;
+
+
+    // Step 3: Save to Firestore.
     try {
         if (productId) {
             // --- UPDATE LOGIC ---
             const productRef = doc(productsCollection, productId);
-            const productDoc = await getDoc(productRef);
-            if (!productDoc.exists()) {
-                throw new Error("Product to update not found.");
-            }
-
-            const dataToUpdate = { ...productData } as Partial<ProductType>;
-            
-            // If a new image was uploaded, use its URL.
-            // Otherwise, we don't touch the imageUrl field, preserving the existing one.
-            if (imageUrl !== undefined) {
-                dataToUpdate.imageUrl = imageUrl;
-            }
-
-            await updateDoc(productRef, dataToUpdate);
-
+            await updateDoc(productRef, {
+                ...productData, // Contains name, desc, price, categoryId, etc.
+                imageUrl: finalImageUrl, // Explicitly set the final image URL
+            });
         } else {
             // --- CREATE LOGIC ---
-            const finalProductData: Omit<ProductType, 'id'> = {
+            const newProductData: Omit<ProductType, 'id'> = {
                 ...productData,
-                imageUrl: imageUrl || '', // Use new URL or empty string
+                imageUrl: finalImageUrl,
                 position: Date.now(),
                 createdAt: serverTimestamp() as Timestamp,
             };
-            await addDoc(productsCollection, finalProductData);
+            await addDoc(productsCollection, newProductData);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -323,7 +320,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
 
             // Step 3: Swap the 'createdAt' timestamps to reorder
             transaction.update(categoryToMoveRef, { createdAt: otherCategoryTimestamp });
-            transaction.update(otherCategoryRef, { createdAt: categoryToMoveTimestamp });
+            transaction.update(otherCategoryRef, { createdAt: otherCategoryTimestamp });
         });
     } catch (error) {
         console.error("Move category transaction failed:", error);
