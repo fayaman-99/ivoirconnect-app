@@ -110,21 +110,16 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
  * @param categoryName The name of the new category
  */
 export async function addCategory(userId: string, categoryName: string): Promise<void> {
-  if (!userId || !categoryName.trim()) {
-    throw new Error("L'ID de l'utilisateur et le nom de la catégorie sont requis.");
+  if (!userId) throw new Error("L'ID de l'utilisateur est requis.");
+  if (!categoryName || !categoryName.trim()) {
+    throw new Error("Le nom de la catégorie est requis.");
   }
-
-  try {
-    const categoriesRef = collection(db, "establishments", userId, "categories");
-    await addDoc(categoriesRef, {
-      name: categoryName,
-      createdAt: serverTimestamp(),
-    });
-  } catch (error) {
-    console.error("Erreur lors de l'ajout de la catégorie à Firestore:", error);
-    // Rethrow the error to be caught by the calling function
-    throw new Error("Impossible d'ajouter la catégorie à la base de données.");
-  }
+  
+  const categoriesRef = collection(db, "establishments", userId, "categories");
+  await addDoc(categoriesRef, {
+    name: categoryName.trim(),
+    createdAt: serverTimestamp(),
+  });
 }
 
 
