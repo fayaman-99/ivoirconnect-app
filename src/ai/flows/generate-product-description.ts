@@ -10,7 +10,6 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {googleAI} from '@genkit-ai/googleai';
 import {z} from 'zod';
 
 const GenerateDescriptionInputSchema = z.object({
@@ -38,7 +37,6 @@ const prompt = ai.definePrompt({
     name: 'generateDescriptionPrompt',
     input: {schema: GenerateDescriptionInputSchema},
     output: {schema: GenerateDescriptionOutputSchema},
-    model: googleAI.model('gemini-1.5-flash'),
     prompt: `Tu es un expert en marketing pour les restaurants et commerces en Côte d'Ivoire.
     
     Génère une description de produit courte, percutante et appétissante (maximum 2-3 phrases) pour le produit suivant.
