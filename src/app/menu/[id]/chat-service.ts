@@ -1,4 +1,5 @@
 
+'use client';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
@@ -32,7 +33,7 @@ export async function getChatSession(establishmentId: string, customerId: string
             establishmentId,
             customerId,
             lastMessage: 'Conversation démarrée',
-            lastMessageAt: new Date() as any, // Changed from serverTimestamp()
+            lastMessageAt: new Date() as any,
             isArchived: false,
         };
         await setDoc(newSessionRef, newSession);
