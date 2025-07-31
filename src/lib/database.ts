@@ -24,49 +24,34 @@ export async function saveProduct(
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
+    const dataToSave: Partial<Product> = { ...productData };
     
     // Étape 1 : Gérer le téléversement de l'image si un nouveau fichier est fourni.
-    // C'est la première chose à faire pour obtenir l'URL et le chemin avant d'écrire en base de données.
-    let newImageData: { url: string; path: string } | null = null;
     if (imageFile) {
-        // S'il s'agit d'une mise à jour et qu'une image existait, on la supprime.
-        // On le fait seulement si on est sûr de la remplacer.
+        // S'il s'agit d'une mise à jour et qu'une image existait, on supprime l'ancienne.
         if (productId && productData.imagePath) {
             await deleteImage(productData.imagePath).catch(err => {
                 console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
             });
         }
         
-        // Téléverser la nouvelle image
-        newImageData = await uploadProductImage(imageFile, userId);
+        // Téléverser la nouvelle image et attendre le résultat
+        const { url, path } = await uploadProductImage(imageFile, userId);
+        dataToSave.imageUrl = url;
+        dataToSave.imagePath = path;
     }
     
-    // Étape 2 : Préparer les données à enregistrer dans Firestore
-    const dataToSave: Partial<Product> = {
-        name: productData.name,
-        description: productData.description,
-        price: Number(productData.price) || 0,
-        categoryId: productData.categoryId,
-        isAvailable: productData.isAvailable,
-        updatedAt: serverTimestamp(),
-    };
-    
-    // Ajouter les informations de la nouvelle image si elle a été téléversée
-    if (newImageData) {
-        dataToSave.imageUrl = newImageData.url;
-        dataToSave.imagePath = newImageData.path;
-    } else {
-        // Sinon, on conserve les informations de l'ancienne image
-        dataToSave.imageUrl = productData.imageUrl || '';
-        dataToSave.imagePath = productData.imagePath || '';
-    }
+    // Étape 2 : Préparer les données finales pour Firestore
+    delete (dataToSave as any).id; // Ne pas sauvegarder l'ID dans le document lui-même
+    dataToSave.updatedAt = serverTimestamp();
 
-    // Ajouter le nom de la catégorie pour la recherche/l'affichage
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
+    
+    dataToSave.price = Number(dataToSave.price) || 0;
 
     // Étape 3: Exécuter l'écriture dans Firestore
     if (productId) {
@@ -75,7 +60,6 @@ export async function saveProduct(
         await updateDoc(productRef, dataToSave);
     } else {
         // Création d'un nouveau produit
-        // Déterminer la position du nouveau produit
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
@@ -102,14 +86,9 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     const dataToSave: Partial<Establishment> = { ...settingsData };
     
     if (logoFile) {
-         try {
-            const { url, path } = await uploadLogoImage(logoFile, userId);
-            dataToSave.logoUrl = url;
-            // Note: We don't store logo path, assuming it's always overwritten.
-        } catch (error: any) {
-            console.error("Logo upload failed:", error);
-            throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
-        }
+        // S'il y a un ancien logo (même si nous ne stockons pas son chemin), le nouveau le remplacera.
+        const { url, path } = await uploadLogoImage(logoFile, userId);
+        dataToSave.logoUrl = url;
     }
       
     if (!dataToSave.slug && dataToSave.name) {
@@ -117,13 +96,8 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         dataToSave.slug = slug;
     }
       
-    try {
-        const establishmentRef = doc(db, "establishments", userId);
-        await setDoc(establishmentRef, dataToSave, { merge: true });
-    } catch (error) {
-         console.error("Firestore settings save failed:", error);
-        throw new Error("L'enregistrement des paramètres a échoué.");
-    }
+    const establishmentRef = doc(db, "establishments", userId);
+    await setDoc(establishmentRef, dataToSave, { merge: true });
 }
 
 /**
@@ -163,14 +137,8 @@ export async function deleteCategory(userId: string, categoryId: string) {
         throw new Error("La catégorie n'est pas vide. Supprimez d'abord les produits.");
     }
 
-    try {
-        const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
-        await deleteDoc(categoryRef);
-
-    } catch (error) {
-        console.error("Error deleting category:", error);
-        throw new Error("La suppression de la catégorie a échoué.");
-    }
+    const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
+    await deleteDoc(categoryRef);
 }
 
 /**
@@ -198,12 +166,7 @@ export async function updateCategoryName(userId: string, categoryId: string, new
         batch.update(productDoc.ref, { categoryName: newName.trim() });
     });
 
-    try {
-        await batch.commit();
-    } catch (error) {
-        console.error("Error updating category name and products:", error);
-        throw new Error("La mise à jour de la catégorie a échoué.");
-    }
+    await batch.commit();
 }
 
 
@@ -216,17 +179,17 @@ export async function deleteProduct(userId: string, product: Product) {
     if (!userId || !product.id) {
         throw new Error("User ID and Product ID are required.");
     }
-    try {
-        if (product.imagePath) {
-            await deleteImage(product.imagePath);
-        }
-        
-        const productRef = doc(db, "establishments", userId, "products", product.id);
-        await deleteDoc(productRef);
-    } catch (error) {
-        console.error("Error deleting product:", error);
-        throw new Error("La suppression du produit a échoué.");
+
+    // D'abord, supprimer l'image si elle existe
+    if (product.imagePath) {
+        await deleteImage(product.imagePath).catch(err => {
+             console.warn("Échec de la suppression de l'image, mais suppression du document poursuivie.", err);
+        });
     }
+    
+    // Ensuite, supprimer le document produit
+    const productRef = doc(db, "establishments", userId, "products", product.id);
+    await deleteDoc(productRef);
 }
 
 /**
@@ -239,13 +202,8 @@ export async function updateProductAvailability(userId: string, productId: strin
     if (!userId || !productId) {
         throw new Error("User ID and Product ID are required.");
     }
-    try {
-        const productRef = doc(db, "establishments", userId, "products", productId);
-        await updateDoc(productRef, { isAvailable });
-    } catch (error) {
-        console.error("Error updating product availability:", error);
-        throw new Error("La mise à jour de la disponibilité du produit a échoué.");
-    }
+    const productRef = doc(db, "establishments", userId, "products", productId);
+    await updateDoc(productRef, { isAvailable });
 }
 
 
@@ -337,5 +295,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
