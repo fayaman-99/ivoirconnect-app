@@ -7,7 +7,7 @@ import type { Category, Product, Establishment } from "@/types";
 
 /**
  * Enregistre un produit dans Firestore. Gère la création et la mise à jour,
- * ainsi que le téléversement et la suppression d'images dans Storage.
+ * ainsi que le téléversement et la suppression d'images dans Storage, en suivant un flux robuste.
  * @param userId ID de l'utilisateur (établissement).
  * @param productData Données du produit depuis le formulaire.
  * @param imageFile Fichier image optionnel à téléverser.
@@ -22,70 +22,66 @@ export async function saveProduct(
     if (!userId) {
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
-    
-    let imageUrl = productData.imageUrl;
-    let imagePath = productData.imagePath;
 
-    // Étape 1 : Si un nouveau fichier image est fourni, le téléverser.
+    const productsCollection = collection(db, "establishments", userId, "products");
+    let finalData: Partial<Product> = { ...productData };
+    
+    console.log("[DB] Starting save process for product. ID:", productId);
+    
+    // Étape 1 : Gérer le téléversement de l'image s'il y a un nouveau fichier
     if (imageFile) {
-        console.log("[DB] Image file is present, starting upload...");
-        // S'il s'agit d'une mise à jour et qu'une ancienne image existait, on la supprime.
-        if (productId && imagePath) {
-            console.log("[DB] Deleting old image:", imagePath);
+        console.log("[DB] New image file provided, starting upload process...");
+        
+        // S'il s'agit d'une mise à jour et qu'une image existait, la supprimer
+        if (productId && productData.imagePath) {
+            console.log(`[DB] Deleting old image at path: ${productData.imagePath}`);
             try {
-                await deleteImage(imagePath);
-            } catch(err) {
-                console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
+                await deleteImage(productData.imagePath);
+            } catch (err) {
+                console.warn("Échec de la suppression de l'ancienne image, mais poursuite du processus.", err);
             }
         }
         
-        // Téléverser la nouvelle image.
-        const uploadResult = await uploadProductImage(imageFile, userId);
-        console.log("[DB] Upload successful. URL:", uploadResult.url, "Path:", uploadResult.path);
-        imageUrl = uploadResult.url;
-        imagePath = uploadResult.path;
+        // Téléverser la nouvelle image
+        const { url, path } = await uploadProductImage(imageFile, userId);
+        finalData.imageUrl = url;
+        finalData.imagePath = path;
+        console.log(`[DB] Image uploaded. URL: ${url}, Path: ${path}`);
     }
-    
-    // Étape 2 : Préparer les données pour Firestore.
-    const productsCollection = collection(db, "establishments", userId, "products");
-    
-    const dataToSave: Partial<Product> = {
-        ...productData,
-        imageUrl,
-        imagePath,
-        price: Number(productData.price) || 0,
-        updatedAt: serverTimestamp(),
-    };
 
-    // Mettre à jour le nom de la catégorie pour la cohérence
-    if (dataToSave.categoryId) {
-        const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
+    // Étape 2 : Préparer les données finales pour Firestore
+    finalData.price = Number(finalData.price) || 0;
+    finalData.updatedAt = serverTimestamp();
+
+    // S'assurer que le nom de la catégorie est à jour
+    if (finalData.categoryId) {
+        const categoryRef = doc(db, "establishments", userId, "categories", finalData.categoryId);
         const categorySnap = await getDoc(categoryRef);
-        dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
+        if (categorySnap.exists()) {
+            finalData.categoryName = categorySnap.data().name;
+        }
     }
-
-    // Étape 3 : Exécuter l'écriture dans Firestore.
-    if (!productId) { // Création
+    
+    // Retirer l'ID des données pour éviter de l'écrire dans le document
+    delete (finalData as any).id;
+    
+    // Étape 3: Écrire dans Firestore
+    if (productId) { // Mise à jour
+        console.log(`[DB] Updating product ${productId} in Firestore.`);
+        const productRef = doc(productsCollection, productId);
+        await updateDoc(productRef, finalData);
+        console.log("[DB] Product updated successfully.");
+    } else { // Création
         console.log("[DB] Creating new product in Firestore.");
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
         
-        dataToSave.position = lastPosition + 1;
-        dataToSave.createdAt = serverTimestamp();
+        finalData.position = lastPosition + 1;
+        finalData.createdAt = serverTimestamp();
         
-        const docRef = await addDoc(productsCollection, dataToSave);
+        const docRef = await addDoc(productsCollection, finalData);
         console.log("[DB] New product created with ID:", docRef.id);
-
-    } else { // Mise à jour
-        console.log(`[DB] Updating product with ID: ${productId} in Firestore.`);
-        const productRef = doc(productsCollection, productId);
-        
-        // On ne veut pas sauvegarder l'ID dans le document lui-même
-        delete (dataToSave as any).id;
-
-        await updateDoc(productRef, dataToSave);
-        console.log("[DB] Product updated successfully.");
     }
 }
 

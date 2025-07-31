@@ -88,7 +88,7 @@ export default function DashboardProductsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [movingItemId, setMovingItemId] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreview, setPreviewURL] = useState<string | null>(null);
   const { toast } = useToast();
   
   // Auth listener
@@ -246,7 +246,11 @@ export default function DashboardProductsPage() {
       const productId = editingProduct ? editingProduct.id : null;
       const dataToSave = { ...productForm };
 
-      await saveProduct(currentUser.uid, dataToSave, imageFile, productId);
+      // Si nous éditons un produit, nous passons les données existantes
+      // pour que la fonction de sauvegarde puisse trouver l'ancien imagePath.
+      const existingProductData = editingProduct ? { ...editingProduct } : {};
+
+      await saveProduct(currentUser.uid, {...existingProductData, ...dataToSave }, imageFile, productId);
         
       toast({ 
           title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -310,7 +314,7 @@ export default function DashboardProductsPage() {
     setEditingProduct(null);
     setProductForm(initialFormState);
     setImageFile(null);
-    setImagePreview(null);
+    setPreviewURL(null);
     setIsProductDialogOpen(false);
   }
 
@@ -319,7 +323,7 @@ export default function DashboardProductsPage() {
       // Editing an existing product
       setEditingProduct(product);
       setProductForm(product);
-      setImagePreview(product.imageUrl || null);
+      setPreviewURL(product.imageUrl || null);
     } else {
       // Adding a new product
       const sortedCats = [...categories].sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
@@ -328,7 +332,7 @@ export default function DashboardProductsPage() {
         ...initialFormState,
         categoryId: sortedCats.length > 0 ? sortedCats[0].id : ''
       });
-      setImagePreview(null);
+      setPreviewURL(null);
     }
     setImageFile(null); // Reset file input on open
     setIsProductDialogOpen(true);
