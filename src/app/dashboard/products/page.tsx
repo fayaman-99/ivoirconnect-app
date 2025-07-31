@@ -244,30 +244,28 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
-    let finalImageUrl = productForm.imageUrl || '';
-
+    
     try {
-        if (imageFile) {
-            const uploadPath = `products/${currentUser.uid}/`;
-            finalImageUrl = await uploadFile(imageFile, uploadPath);
-        }
-
         const category = categories.find(c => c.id === productForm.categoryId);
         if (!category) {
             throw new Error("Catégorie sélectionnée non valide. Veuillez rafraîchir la page.");
         }
 
-        const productData: Partial<Product> = {
-            name: productForm.name,
-            description: productForm.description,
+        // Start with form data
+        const dataToSave: Partial<Product> = {
+            ...productForm,
             price: parseFloat(productForm.price) || 0,
-            categoryId: productForm.categoryId,
             categoryName: category.name,
-            isAvailable: productForm.isAvailable,
-            imageUrl: finalImageUrl,
         };
 
-        await saveProduct(currentUser.uid, productData, editingProduct?.id);
+        // Handle image upload if a new file is present
+        if (imageFile) {
+            const uploadPath = `products/${currentUser.uid}/`;
+            const newImageUrl = await uploadFile(imageFile, uploadPath);
+            dataToSave.imageUrl = newImageUrl;
+        }
+
+        await saveProduct(currentUser.uid, dataToSave, editingProduct?.id);
         
         toast({ 
             title: editingProduct ? "Produit modifié" : "Produit ajouté", 
