@@ -5,6 +5,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { AuthContext } from '@/lib/auth';
+import { getEstablishmentSettings } from '@/lib/database';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -13,41 +14,47 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
-      setLoading(false);
       
-      const isAuthPage = pathname === '/login';
+      const isAuthPage = pathname === '/login' || pathname === '/signup';
       const isHomePage = pathname === '/';
       const isPublicMenuPage = pathname.startsWith('/menu/');
 
       if (user) {
-        // If user is logged in, redirect from login page to dashboard
+        // C'est ici que nous créons le document si c'est la première connexion
+        try {
+            await getEstablishmentSettings(user.uid);
+        } catch (error) {
+            console.error("Erreur lors de la vérification/création des données utilisateur:", error);
+            // Gérer l'erreur, peut-être déconnecter l'utilisateur ou afficher un message
+        }
+
+        // Si l'utilisateur est connecté, le rediriger depuis les pages d'authentification vers le tableau de bord
         if (isAuthPage) {
           router.push('/dashboard');
         }
       } else {
-        // If user is not logged in, redirect from protected pages to login
-        // Allow access to public pages (home, login, public menus)
+        // Si l'utilisateur n'est pas connecté, le rediriger vers la page de connexion s'il est sur une page protégée
         if (!isAuthPage && !isHomePage && !isPublicMenuPage) {
           router.push('/login');
         }
       }
+       setLoading(false);
     });
 
     return () => unsubscribe();
   }, [router, pathname]);
 
-  // Prevent rendering of protected pages while loading auth state
   if (loading) {
     return <div>Chargement...</div>;
   }
   
-  const isAuthPage = pathname === '/login';
+  const isAuthPage = pathname === '/login' || pathname === '/signup';
   const isHomePage = pathname === '/';
   const isPublicMenuPage = pathname.startsWith('/menu/');
 
-  // If no user and not on a public page, don't render children to avoid flashes of content
+  // Si aucun utilisateur et pas sur une page publique, ne pas rendre les enfants pour éviter les flashs de contenu
   if (!user && !isAuthPage && !isHomePage && !isPublicMenuPage) {
       return <div>Redirection...</div>;
   }
