@@ -97,24 +97,24 @@ export default function DashboardSettingsPage() {
   const handleSaveChanges = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-      toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non trouvé." });
+      toast({ variant: 'destructive', title: 'Erreur', description: 'Utilisateur non trouvé.' });
       return;
     }
-    
+
     setIsSaving(true);
     try {
       await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
       setLogoFile(null); // Reset file input after successful save
       toast({
-          title: "Modifications enregistrées",
-          description: "Les informations de votre établissement ont été mises à jour."
+        title: 'Modifications enregistrées',
+        description: 'Les informations de votre établissement ont été mises à jour.',
       });
     } catch (error: any) {
-      console.error("Error during save process:", error);
+      console.error('Error during save process:', error);
       toast({
-          variant: "destructive",
-          title: "Échec de l'enregistrement",
-          description: error.message || "Une erreur inconnue est survenue.",
+        variant: 'destructive',
+        title: "Échec de l'enregistrement",
+        description: error.message || 'Une erreur inconnue est survenue.',
       });
     } finally {
       setIsSaving(false);

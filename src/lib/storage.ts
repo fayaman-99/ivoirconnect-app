@@ -19,8 +19,7 @@ async function uploadFile(file: File, path: string): Promise<{ url: string; path
     return { url: downloadURL, path: path };
   } catch (error: any) {
     console.error(`[STORAGE] Erreur critique lors du téléversement vers ${path}:`, error);
-    // Propagate a more user-friendly error
-    throw new Error(`Le téléversement du fichier a échoué. Vérifiez vos règles de sécurité Firebase Storage. Code: ${error.code || 'inconnu'}`);
+    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code || 'inconnu'}`);
   }
 }
 
@@ -64,10 +63,9 @@ export async function deleteImage(path: string): Promise<void> {
         await deleteObject(imageRef);
     } catch (error: any) {
         if (error.code === 'storage/object-not-found') {
-            console.warn(`[STORAGE] L'image à supprimer n'a pas été trouvée à : ${path}. Pas d'action requise.`);
+            console.warn(`[STORAGE] L'image à supprimer n'a pas été trouvée à : ${path}.`);
         } else {
             console.error(`[STORAGE] Erreur lors de la suppression de l'image à ${path}:`, error);
-            // Do not throw to avoid breaking the main flow (e.g., product update)
         }
     }
 }

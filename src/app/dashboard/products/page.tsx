@@ -223,37 +223,53 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-        toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Erreur',
+        description: 'Utilisateur non connecté.',
+      });
+      return;
     }
     if (!productForm.categoryId) {
-        toast({ variant: "destructive", title: "Catégorie requise", description: "Veuillez sélectionner une catégorie." });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Catégorie requise',
+        description: 'Veuillez sélectionner une catégorie.',
+      });
+      return;
     }
 
     setIsSubmitting(true);
     const productData = { ...productForm, price: Number(productForm.price) || 0 };
 
     try {
-        if (editingProduct && editingProduct.id) {
-            await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
-            toast({ title: "Produit modifié", description: "Le produit a été mis à jour." });
-        } else {
-            await createProduct(currentUser.uid, productData, imageFile);
-            toast({ title: "Produit ajouté", description: "Le produit a été créé." });
-        }
-        resetProductDialog();
-    } catch (error: any) {
-        console.error("Erreur lors de la soumission du formulaire produit:", error);
+      if (editingProduct && editingProduct.id) {
+        await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
         toast({
-            variant: "destructive",
-            title: "Échec de l'enregistrement",
-            description: error.message || "Une erreur est survenue."
+          title: 'Produit modifié',
+          description: 'Le produit a été mis à jour.',
         });
+      } else {
+        await createProduct(currentUser.uid, productData, imageFile);
+        toast({
+          title: 'Produit ajouté',
+          description: 'Le produit a été créé.',
+        });
+      }
+      resetProductDialog();
+    } catch (error: any) {
+      console.error('Erreur lors de la soumission du formulaire produit:', error);
+      toast({
+        variant: 'destructive',
+        title: "Échec de l'enregistrement",
+        description:
+          error.message ||
+          "Une erreur est survenue. Vérifiez la console pour plus de détails.",
+      });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
-};
+  };
   
   const handleDeleteProduct = async (product: Product) => {
     if (!currentUser) return;
