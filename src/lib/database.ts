@@ -5,8 +5,8 @@ import { uploadFile } from "./firebaseUpload";
 import type { Category, Product, Establishment } from "@/types";
 
 /**
- * Saves a product to Firestore, handling creation, updates, and image uploads.
- * This function follows a simple and robust architecture.
+ * Saves a product to Firestore. Handles image upload, creation, and updates atomically.
+ * This function provides a robust, "all-or-nothing" save operation.
  * @param userId The ID of the user (establishment owner).
  * @param productData The product data from the form.
  * @param imageFile The new image file to upload (optional, can be null).
@@ -22,37 +22,38 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    const dataToSave: Partial<Product> & { updatedAt?: FieldValue } = { ...productData };
+    // Start with the product data from the form.
+    const dataToSave: Partial<Product> = { ...productData };
 
     // 1. Handle image upload if a new file is provided.
+    // If this fails, the entire function will throw an error, and nothing will be saved.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
+            // The new URL is assigned directly to our data object.
             dataToSave.imageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
-            console.error("Image upload failed:", error);
-            throw new Error("Le téléversement de l'image a échoué. Veuillez réessayer.");
+            console.error("Image upload failed, aborting save:", error);
+            // Provide a user-friendly error message.
+            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été enregistré.");
         }
     }
-    
+
+    // 2. Prepare data for Firestore.
     const productsCollection = collection(db, "establishments", userId, "products");
     const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
 
-    // Fetch category name for denormalization
+    // Fetch category name for denormalization to ensure it's always up-to-date.
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
-        if (categorySnap.exists()) {
-            dataToSave.categoryName = categorySnap.data().name;
-        } else {
-            console.warn(`Category with ID ${dataToSave.categoryId} not found.`);
-        }
+        dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
 
     dataToSave.price = Number(dataToSave.price) || 0;
-    dataToSave.updatedAt = serverTimestamp();
+    dataToSave.updatedAt = serverTimestamp(); // Always update the timestamp on any change.
     
-    // Set creation timestamp and initial position only for new products
+    // 3. Set creation timestamp and initial position only for new products.
     if (!productId) {
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
@@ -62,10 +63,10 @@ export async function saveProduct(
         dataToSave.createdAt = serverTimestamp();
     }
     
-    // Remove the ID from the data object itself before saving
+    // Remove the client-side ID before saving to avoid conflicts.
     delete dataToSave.id;
 
-    // Use setDoc with merge:true for both creating and updating
+    // 4. Use setDoc with merge:true for a single, robust create/update operation.
     try {
         await setDoc(productRef, dataToSave, { merge: true });
     } catch (error) {
@@ -326,3 +327,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

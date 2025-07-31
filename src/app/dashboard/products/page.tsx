@@ -146,6 +146,7 @@ export default function DashboardProductsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setImageFile(file);
+      // Create a temporary URL for the preview
       setImagePreview(URL.createObjectURL(file));
     }
   };
@@ -236,26 +237,23 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        await saveProduct(
-          currentUser.uid,
-          productForm,
-          imageFile,
-          editingProduct?.id
-        );
+      // The saveProduct function now handles everything: upload, data preparation, and saving.
+      await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
         
-        toast({ 
-            title: editingProduct ? "Produit modifié" : "Produit ajouté", 
-            description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
-        });
-        
-        resetProductDialog();
+      toast({ 
+          title: editingProduct ? "Produit modifié" : "Produit ajouté", 
+          description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
+      });
+      
+      resetProductDialog();
 
     } catch (e: any) {
         console.error("Error saving product:", e);
+        // The error message from saveProduct will be specific (upload or save failed).
         toast({
             variant: "destructive",
-            title: "Erreur de sauvegarde",
-            description: e.message || "Impossible d'enregistrer le produit."
+            title: "Échec de l'enregistrement",
+            description: e.message
         });
     } finally {
         setIsSubmitting(false);
@@ -311,13 +309,12 @@ export default function DashboardProductsPage() {
 
   const handleOpenProductDialog = (product: Product | null) => {
     if (product) {
+      // Editing an existing product
       setEditingProduct(product);
-      setProductForm({
-        ...product,
-        price: product.price,
-      });
+      setProductForm(product);
       setImagePreview(product.imageUrl || null);
     } else {
+      // Adding a new product
       const sortedCats = [...categories].sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
       setEditingProduct(null);
       setProductForm({
@@ -326,7 +323,7 @@ export default function DashboardProductsPage() {
       });
       setImagePreview(null);
     }
-    setImageFile(null);
+    setImageFile(null); // Reset file input on open
     setIsProductDialogOpen(true);
   };
   
@@ -788,5 +785,6 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
 
     
