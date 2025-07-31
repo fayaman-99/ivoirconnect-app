@@ -1,4 +1,3 @@
-
 import {
   doc,
   addDoc,
@@ -21,6 +20,7 @@ import type { Category, Product, Establishment } from '@/types';
 
 /**
  * Creates a new product, handling image upload first.
+ * This function now mirrors the correct logic provided.
  */
 export async function createProduct(
   userId: string,
@@ -59,6 +59,7 @@ export async function createProduct(
 
 /**
  * Updates an existing product, handling image replacement.
+ * This function now mirrors the correct logic provided.
  */
 export async function updateProduct(
   userId: string,
