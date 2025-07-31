@@ -37,15 +37,16 @@ export const uploadProductImages = async (userId: string, files: File[]): Promis
 
     const uploadResults: { url: string, path: string }[] = [];
 
-    // Utilisation d'une boucle séquentielle for...of pour une robustesse maximale.
+    // Utilisation d'une boucle séquentielle for...of avec un index externe pour une robustesse maximale.
     // Chaque fichier est téléversé et son URL est récupérée avant de passer au suivant.
     let index = 0;
     for (const file of files) {
+        // Le nom de fichier combine la date et l'index pour garantir une unicité absolue.
         const path = `products/${userId}/${Date.now()}_${index}_${file.name}`;
         const storageRef = ref(storage, path);
         
         try {
-            // CORRECTION : Ajout des métadonnées `contentType` pour un téléversement fiable.
+            // Inclusion des métadonnées `contentType` pour un téléversement fiable.
             const metadata = {
                 contentType: file.type,
             };
@@ -60,8 +61,8 @@ export const uploadProductImages = async (userId: string, files: File[]): Promis
             uploadResults.push({ url, path });
         } catch (error) {
             console.error(`Erreur lors du téléversement du fichier ${file.name}:`, error);
-            // Si un seul téléversement échoue, on arrête tout et on lance une erreur.
-            throw new Error(`Le téléversement de l'image ${file.name} a échoué.`);
+            // Si un seul téléversement échoue, on arrête tout et on lance une erreur claire.
+            throw new Error(`Le téléversement de l'image "${file.name}" a échoué. Veuillez réessayer.`);
         }
         index++;
     }
