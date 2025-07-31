@@ -8,8 +8,8 @@ export default function Home() {
     <div className="flex flex-col min-h-screen bg-white">
       <header className="px-4 lg:px-6 h-14 flex items-center shadow-sm">
         <Link href="#" className="flex items-center justify-center" prefetch={false}>
-          <h1 className="text-2xl font-bold text-green-700">
-            Ivoir<span className="text-primary">ConnecT</span>
+          <h1 className="text-2xl font-bold">
+            <span className="text-primary">Ivoir</span><span className="text-accent">ConnecT</span>
           </h1>
         </Link>
         <nav className="ml-auto flex gap-4 sm:gap-6">

@@ -18,8 +18,8 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle className="text-2xl">
             <Link href="/">
-                <h1 className="text-2xl font-bold text-green-700">
-                    Ivoir<span className="text-primary">ConnecT</span>
+                <h1 className="text-2xl font-bold">
+                    <span className="text-primary">Ivoir</span><span className="text-accent">ConnecT</span>
                 </h1>
             </Link>
           </CardTitle>

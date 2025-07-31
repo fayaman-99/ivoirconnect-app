@@ -25,8 +25,8 @@ export default function DashboardLayout({
         <div className="flex h-full max-h-screen flex-col gap-2">
           <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
             <Link href="/" className="flex items-center gap-2 font-semibold">
-               <h1 className="text-xl font-bold text-green-700">
-                    Ivoir<span className="text-primary">ConnecT</span>
+               <h1 className="text-xl font-bold">
+                    <span className="text-primary">Ivoir</span><span className="text-accent">ConnecT</span>
                 </h1>
             </Link>
           </div>
