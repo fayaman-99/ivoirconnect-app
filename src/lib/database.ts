@@ -1,5 +1,5 @@
 
-import { doc, addDoc, updateDoc, collection, getDocs, query, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, getDocs, query, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadProductImage, uploadLogoImage, deleteImage } from "./storage";
 import type { Category, Product, Establishment } from "@/types";
@@ -49,16 +49,13 @@ export async function updateProduct(userId: string, productId: string, productDa
     const dataToUpdate: Partial<Product> = { ...productData };
     
     if (imageFile) {
-        // Get old image path before uploading new one
         const oldProductSnap = await getDoc(productRef);
         const oldImagePath = oldProductSnap.data()?.imagePath;
 
-        // Upload new image first
         const { url, path } = await uploadProductImage(imageFile, userId);
         dataToUpdate.imageUrl = url;
         dataToUpdate.imagePath = path;
 
-        // Then delete the old one if it existed
         if (oldImagePath) {
             await deleteImage(oldImagePath);
         }
@@ -66,7 +63,6 @@ export async function updateProduct(userId: string, productId: string, productDa
 
     dataToUpdate.updatedAt = serverTimestamp();
 
-    // Remove fields that should not be updated directly this way
     delete dataToUpdate.id; 
     delete dataToUpdate.createdAt;
 
@@ -86,15 +82,19 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     const dataToSave: Partial<Establishment> = { ...settingsData };
     
     if (logoFile) {
-        const establishmentDoc = await getDoc(establishmentRef);
-        const currentData = establishmentDoc.data() as Establishment | undefined;
+        const docSnap = await getDoc(establishmentRef);
+        const oldData = docSnap.data();
+        const oldLogoPath = oldData?.logoPath;
 
         // Upload new logo
         const { url, path } = await uploadLogoImage(logoFile, userId);
         dataToSave.logoUrl = url;
+        dataToSave.logoPath = path; // Save the new path
         
-        // Note: As we don't store the logo path, we can't delete the old one automatically.
-        // This is a known limitation for now.
+        // Delete the old one if it existed
+        if (oldLogoPath) {
+            await deleteImage(oldLogoPath);
+        }
     }
       
     // Auto-generate slug if it's empty and a name is provided
@@ -103,6 +103,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         dataToSave.slug = slug;
     }
       
+    // Use setDoc with merge to create or update the document.
     await setDoc(establishmentRef, dataToSave, { merge: true });
 }
 
@@ -121,21 +122,40 @@ export async function addCategory(userId: string, categoryName: string): Promise
 }
 
 /**
- * Deletes a category only if it's empty.
+ * Deletes a category and all products within it.
  */
 export async function deleteCategory(userId: string, categoryId: string) {
     if (!userId || !categoryId) throw new Error("User ID and category ID are required.");
 
     const productsRef = collection(db, "establishments", userId, "products");
-    const q = query(productsRef, where("categoryId", "==", categoryId), limit(1));
+    const q = query(productsRef, where("categoryId", "==", categoryId));
+    
+    // Use a transaction to delete all products and the category atomically
+    await runTransaction(db, async (transaction) => {
+        const productSnapshot = await getDocs(q);
+    
+        for (const productDoc of productSnapshot.docs) {
+            const productData = productDoc.data() as Product;
+            if (productData.imagePath) {
+                // Defer image deletion until after transaction, or handle separately
+                // For now, we just delete the doc reference.
+                // For a more robust solution, collect paths and delete after transaction.
+            }
+            transaction.delete(productDoc.ref);
+        }
+
+        const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
+        transaction.delete(categoryRef);
+    });
+
+     // Now, delete the images outside the transaction
     const productSnapshot = await getDocs(q);
-
-    if (!productSnapshot.empty) {
-        throw new Error("La catégorie n'est pas vide. Supprimez d'abord les produits.");
+    for (const productDoc of productSnapshot.docs) {
+       const productData = productDoc.data() as Product;
+       if (productData.imagePath) {
+           await deleteImage(productData.imagePath);
+       }
     }
-
-    const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
-    await deleteDoc(categoryRef);
 }
 
 /**

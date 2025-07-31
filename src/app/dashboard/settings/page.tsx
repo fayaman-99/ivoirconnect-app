@@ -32,6 +32,7 @@ const initialFormData: Partial<Establishment> = {
     slug: '',
     openingHours: '',
     logoUrl: '',
+    logoPath: '',
     whatsappNumber: '',
 };
 
@@ -56,7 +57,7 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
-             const defaultData: Partial<Establishment> = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: ''};
+             const defaultData: Partial<Establishment> = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', logoPath: ''};
              setFormData(defaultData);
           }
           setIsLoading(false);
@@ -103,7 +104,7 @@ export default function DashboardSettingsPage() {
     setIsSaving(true);
     try {
       await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
-      setLogoFile(null);
+      setLogoFile(null); // Reset file input after successful save
       toast({
           title: "Modifications enregistrées",
           description: "Les informations de votre établissement ont été mises à jour."
@@ -277,5 +278,3 @@ export default function DashboardSettingsPage() {
     </form>
   );
 }
-
-    

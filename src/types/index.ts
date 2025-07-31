@@ -10,7 +10,7 @@ export type Product = {
     description: string;
     position: number;
     imageUrl?: string;
-    imagePath?: string; // Ajout pour suivre le chemin de l'image dans Storage
+    imagePath?: string; 
     isAvailable: boolean;
     createdAt?: Timestamp;
     updatedAt?: Timestamp;
@@ -30,6 +30,7 @@ export type Establishment = {
     openingHours: string;
     whatsappNumber?: string;
     logoUrl?: string;
+    logoPath?: string;
 };
 
 export type OrderStatus = "En attente" | "Validée" | "Annulé";
