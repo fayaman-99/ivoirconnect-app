@@ -28,7 +28,7 @@ export default function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4">
+          <form className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -47,7 +47,7 @@ export default function LoginPage() {
             <Button type="submit" className="w-full">
               Se connecter
             </Button>
-          </div>
+          </form>
         </CardContent>
       </Card>
     </div>
