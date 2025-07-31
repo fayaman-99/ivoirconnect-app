@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, DocumentData } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadLogoImage, deleteFileByPath } from "./storage";
 
@@ -18,7 +18,7 @@ export const saveEstablishmentSettings = async (
 
     try {
         const docSnap = await getDoc(docRef);
-        const currentData = docSnap.exists() ? docSnap.data() as EstablishmentSettings : {};
+        const currentData = docSnap.exists() ? docSnap.data() as DocumentData : {};
         const oldLogoPath = currentData.logoPath;
 
         let newLogoUrl = currentData.logoUrl;
