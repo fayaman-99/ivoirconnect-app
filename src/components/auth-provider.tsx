@@ -19,6 +19,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       const isAuthPage = pathname === '/login';
       const isHomePage = pathname === '/';
+      const isPublicMenuPage = pathname.startsWith('/menu/');
 
       if (user) {
         // If user is logged in, redirect from login page to dashboard
@@ -27,7 +28,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       } else {
         // If user is not logged in, redirect from protected pages to login
-        if (!isAuthPage && !isHomePage) {
+        // Allow access to public pages (home, login, public menus)
+        if (!isAuthPage && !isHomePage && !isPublicMenuPage) {
           router.push('/login');
         }
       }
@@ -43,9 +45,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   
   const isAuthPage = pathname === '/login';
   const isHomePage = pathname === '/';
+  const isPublicMenuPage = pathname.startsWith('/menu/');
 
   // If no user and not on a public page, don't render children to avoid flashes of content
-  if (!user && !isAuthPage && !isHomePage) {
+  if (!user && !isAuthPage && !isHomePage && !isPublicMenuPage) {
       return <div>Redirection...</div>;
   }
 
