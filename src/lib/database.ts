@@ -18,7 +18,7 @@ export const saveEstablishmentSettings = async (
 
     try {
         const docSnap = await getDoc(docRef);
-        const currentData = docSnap.exists() ? docSnap.data() : null;
+        const currentData = docSnap.exists() ? docSnap.data() as DocumentData : null;
         
         const oldLogoPath = currentData?.logoPath;
 
