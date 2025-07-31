@@ -1,27 +1,8 @@
 {
-  "storage": {
-    "rules": "storage.rules"
-  },
   "firestore": {
     "rules": "firestore.rules"
-  }
-}
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    // Les images peuvent être lues par tout le monde (pour les afficher sur la page menu)
-    match /{allPaths=**} {
-      allow read;
-    }
-    
-    // Seul un utilisateur connecté peut écrire dans son propre dossier de produits
-    match /produits/{userId}/{allPaths=**} {
-      allow write: if request.auth != null && request.auth.uid == userId;
-    }
-    
-    // Seul un utilisateur connecté peut écrire dans son propre dossier de logos
-    match /logos/{userId}/{allPaths=**} {
-       allow write: if request.auth != null && request.auth.uid == userId;
-    }
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }
