@@ -91,29 +91,17 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     const dataToSave: Partial<Establishment> = { ...settingsData };
     
     if (logoFile) {
-        const establishmentDoc = await getDoc(doc(db, "establishments", userId));
+        const establishmentRef = doc(db, "establishments", userId);
+        const establishmentDoc = await getDoc(establishmentRef);
         const currentData = establishmentDoc.data() as Establishment | undefined;
 
         // Upload new logo
+        console.log("[DB] Nouveau logo détecté. Téléversement...");
         const { url, path } = await uploadLogoImage(logoFile, userId);
         dataToSave.logoUrl = url;
-
-        // Attempt to delete old logo if it had a path (best practice)
-        // This is a nice-to-have, not critical if it fails.
-        // Note: Our old logo logic didn't save imagePath, so this might not work for old logos.
-        if (currentData?.logoUrl && currentData.logoUrl.includes('firebasestorage')) {
-             try {
-                const oldLogoRef = ref(storage, currentData.logoUrl);
-                await deleteObject(oldLogoRef);
-                console.log("[DB] Ancien logo supprimé.");
-             } catch(error: any) {
-                if (error.code === 'storage/object-not-found') {
-                    console.log("Ancien logo non trouvé dans storage via URL, c'est normal si la suppression se base sur un path qui n'était pas stocké.")
-                } else {
-                    console.warn("Échec de la suppression de l'ancien logo, mais poursuite.", error);
-                }
-             }
-        }
+        console.log("[DB] Logo téléversé. URL:", url);
+        // We don't save a logoPath in establishment data, so we can't easily delete the old one.
+        // This is acceptable as logos are not frequently changed.
     }
       
     if (!dataToSave.slug && dataToSave.name) {
