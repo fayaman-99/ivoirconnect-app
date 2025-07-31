@@ -2,9 +2,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, storage } from "./firebase";
-import { doc, setDoc, serverTimestamp, getDoc, collection, deleteDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { db, storage } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
+import { serverTimestamp } from "firebase-admin/firestore";
 import { Product } from "./database";
 
 // Type pour les données venant du formulaire
@@ -22,7 +21,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
         return { error: "L'ID de l'utilisateur est manquant." };
     }
     
-    let productData: ProductFormData & { userId: string };
+    let productData: ProductFormData;
     try {
         productData = JSON.parse(productDataJSON);
     } catch(e) {
@@ -32,63 +31,57 @@ export async function saveProductAction(formData: FormData, userId: string) {
     const { id } = productData;
 
     try {
-        // IMPORTANT : On initialise avec les valeurs existantes ou des chaînes vides pour éviter `undefined`.
         let imageUrl = productData.imageUrl || "";
         let imagePath = productData.imagePath || "";
 
-        // --- GESTION DE L'IMAGE ---
         if (imageFile && imageFile instanceof File) {
-            // Valider le type MIME
             if (!imageFile.type.startsWith("image/")) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
             }
 
-            // Si c'est une mise à jour et qu'une nouvelle image est fournie, supprimer l'ancienne.
             if (id && imagePath) {
                  try {
-                    const oldImageRef = ref(storage, imagePath);
-                    await deleteObject(oldImageRef);
+                    await storage.bucket().file(imagePath).delete();
                 } catch (e: any) {
-                    // On ignore l'erreur si le fichier n'existe pas, mais on log les autres erreurs
-                    if(e.code !== 'storage/object-not-found') {
+                    if (e.code !== 404) { // 404 Not Found
                        console.warn("L'ancienne image n'a pas pu être supprimée :", e);
                     }
                 }
             }
             
-            // Crée un nom de fichier unique pour éviter les conflits
             const path = `products/${userId}/${Date.now()}_${imageFile.name}`;
-            const storageRef = ref(storage, path);
+            const bucketFile = storage.bucket().file(path);
             
-            // Ajout des métadonnées pour le type de contenu, crucial pour que le navigateur comprenne le fichier
-            const metadata = { contentType: imageFile.type };
+            const buffer = Buffer.from(await imageFile.arrayBuffer());
 
-            const snapshot = await uploadBytes(storageRef, imageFile, metadata);
-            imageUrl = await getDownloadURL(snapshot.ref);
+            await bucketFile.save(buffer, {
+                metadata: {
+                    contentType: imageFile.type,
+                },
+            });
+            
+            // On rend l'image publique
+            await bucketFile.makePublic();
+            imageUrl = bucketFile.publicUrl();
             imagePath = path;
         }
 
-        // --- PRÉPARATION DES DONNÉES FIRESTORE ---
-        const docId = id || doc(collection(db, `establishments/${userId}/products`)).id;
-        const docRef = doc(db, `establishments/${userId}/products`, docId);
+        const docId = id || db.collection(`establishments/${userId}/products`).doc().id;
+        const docRef = db.doc(`establishments/${userId}/products/${docId}`);
 
         const dataToSave: any = {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
             updatedAt: serverTimestamp(),
-            imageUrl: imageUrl, // Toujours une chaîne de caractères
-            imagePath: imagePath, // Toujours une chaîne de caractères
-            // Ajoute createdAt seulement si c'est un nouveau produit
+            imageUrl: imageUrl, 
+            imagePath: imagePath, 
             ...(!id && { createdAt: serverTimestamp() })
         };
         
-        // On enlève l'id du corps du document, il est déjà dans la référence
         delete dataToSave.id;
         
-
-        // --- SAUVEGARDE DANS FIRESTORE ---
-        await setDoc(docRef, dataToSave, { merge: true });
+        await docRef.set(dataToSave, { merge: true });
         
         revalidatePath('/dashboard/products');
 
@@ -107,29 +100,26 @@ export async function deleteProductAction(productId: string, userId: string) {
     }
 
     try {
-        const productRef = doc(db, `establishments/${userId}/products`, productId);
-        const productSnap = await getDoc(productRef);
+        const productRef = db.doc(`establishments/${userId}/products/${productId}`);
+        const productSnap = await productRef.get();
 
-        if (!productSnap.exists()) {
+        if (!productSnap.exists) {
              throw new Error("Le produit que vous essayez de supprimer n'existe pas.");
         }
 
         const product = productSnap.data() as Product;
 
-        // Supprimer l'image associée s'il y en a une
         if (product.imagePath) {
-            const imageRef = ref(storage, product.imagePath);
-             try {
-                await deleteObject(imageRef);
+            try {
+                await storage.bucket().file(product.imagePath).delete();
             } catch (e: any) {
-                 if (e.code !== 'storage/object-not-found') {
-                    console.warn("L'image à supprimer n'a pas été trouvée (peut-être déjà effacée) :", e);
+                 if (e.code !== 404) { // 404 Not Found
+                    console.warn("L'image à supprimer n'a pas été trouvée :", e);
                 }
             }
         }
 
-        // Supprimer le document Firestore
-        await deleteDoc(productRef);
+        await productRef.delete();
         
         revalidatePath('/dashboard/products');
         return { success: true };

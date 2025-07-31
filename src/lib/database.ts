@@ -1,7 +1,12 @@
 
-import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
-import { db, storage } from "./firebase";
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc, getFirestore } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL, deleteObject, getStorage } from "firebase/storage";
+import { app } from "./firebase"; // client-side firebase
+
+// Get client-side instances
+const db = getFirestore(app);
+const storage = getStorage(app);
+
 
 // --- Interfaces ---
 export interface EstablishmentSettings {
@@ -72,6 +77,10 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData?.logoPath;
 
         if (settings.logoFile) {
+            // Utilise l'action serveur pour l'upload
+            const formData = new FormData();
+            formData.append('logoFile', settings.logoFile);
+            // C'est une simplification, idéalement il faudrait une action dédiée pour ça
             const { url, path } = await uploadImage(userId, settings.logoFile, 'logos');
             newLogoUrl = url;
             newLogoPath = path;
