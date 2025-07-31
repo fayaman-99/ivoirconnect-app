@@ -1,10 +1,11 @@
+
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
 
 // Define a more specific type for product data for clarity
-export type ProductData = Omit<ProductType, 'id'>;
+export type ProductData = Partial<Omit<ProductType, 'id'>>;
 
 export type EstablishmentData = Omit<Establishment, 'id'>;
 
@@ -18,7 +19,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Partial<Omit<ProductType, 'id'>>,
+    productData: ProductData,
     productId?: string
 ) {
     if (!userId) {
