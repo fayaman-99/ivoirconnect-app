@@ -252,7 +252,7 @@ export default function DashboardProductsPage() {
         toast({
             variant: "destructive",
             title: "Échec de l'enregistrement",
-            description: e.message
+            description: e.message || "Une erreur est survenue."
         });
     } finally {
         setIsSubmitting(false);
@@ -784,5 +784,3 @@ export default function DashboardProductsPage() {
     </>
   );
 }
-
-    

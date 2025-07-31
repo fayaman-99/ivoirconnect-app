@@ -6,8 +6,8 @@ import type { Category, Product, Establishment } from "@/types";
 
 
 /**
- * Enregistre un produit dans Firestore en suivant l'architecture "infaillible".
- * Gère l'upload, la mise à jour de l'URL et la suppression de l'ancienne image.
+ * Enregistre un produit dans Firestore. Gère la création et la mise à jour,
+ * ainsi que le téléversement et la suppression d'images dans Storage.
  * @param userId ID de l'utilisateur (établissement).
  * @param productData Données du produit depuis le formulaire.
  * @param imageFile Fichier image optionnel à téléverser.
@@ -20,7 +20,7 @@ export async function saveProduct(
     productId?: string
 ) {
     if (!userId) {
-        throw new Error("User ID is required to save a product.");
+        throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
 
     const dataToSave: Partial<Product> = { ...productData };
@@ -28,25 +28,22 @@ export async function saveProduct(
     // Si une nouvelle image est fournie, la téléverser et gérer l'ancienne.
     if (imageFile) {
         // Supprimer l'ancienne image si elle existe et a un chemin enregistré
-        if (dataToSave.imagePath) {
-            await deleteImage(dataToSave.imagePath).catch(err => {
-                console.warn("Failed to delete old image, continuing with save...", err)
+        if (productData.imagePath) {
+            await deleteImage(productData.imagePath).catch(err => {
+                // Ne pas bloquer la sauvegarde si la suppression de l'ancienne image échoue
+                console.warn("La suppression de l'ancienne image a échoué, mais on continue la sauvegarde.", err);
             });
         }
 
-        try {
-            const { url, path } = await uploadProduitImage(imageFile, userId);
-            dataToSave.imageUrl = url;
-            dataToSave.imagePath = path;
-        } catch (error) {
-            console.error("Image upload failed, aborting save:", error);
-            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été enregistré.");
-        }
+        // Uploader la nouvelle image
+        const { url, path } = await uploadProduitImage(imageFile, userId);
+        dataToSave.imageUrl = url;
+        dataToSave.imagePath = path;
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // Si c'est un nouveau produit, on assigne une position
+    // Si c'est un nouveau produit, on assigne une position et une date de création
     if (!productId) {
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
@@ -71,12 +68,8 @@ export async function saveProduct(
     // Déterminer la référence du document (création ou mise à jour)
     const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
 
-    try {
-        await setDoc(productRef, dataToSave, { merge: true });
-    } catch (error) {
-        console.error("Firestore save failed:", error);
-        throw new Error(`L'enregistrement du produit a échoué. Erreur: ${(error as Error).message}`);
-    }
+    // Utiliser setDoc avec merge:true pour créer ou mettre à jour
+    await setDoc(productRef, dataToSave, { merge: true });
 }
 
 
@@ -332,5 +325,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
