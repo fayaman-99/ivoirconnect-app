@@ -3,16 +3,15 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { collection, query, where, onSnapshot, orderBy, doc, updateDoc, collectionGroup, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, doc, updateDoc, addDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Send, Archive, User as UserIcon } from 'lucide-react';
+import { Send, Archive, User as UserIcon, MessageCircle } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatSession, ChatMessage } from '@/types';
@@ -88,13 +87,13 @@ export default function DashboardMessagesPage() {
         try {
             await addDoc(messagesRef, {
                 text: newMessage.trim(),
-                isUser: false,
+                isUser: false, // Message from the business owner is not a 'user' in this context
                 timestamp: new Date(),
             });
             await updateDoc(chatRef, {
                 lastMessage: newMessage.trim(),
                 lastMessageAt: new Date(),
-                isArchived: false, // Re-open chat on reply
+                isArchived: false, 
             });
             setNewMessage('');
         } catch (error) {
@@ -125,7 +124,7 @@ export default function DashboardMessagesPage() {
              toast({
                 variant: 'destructive',
                 title: 'Erreur',
-                description: 'Impossible de supprimer la conversation.',
+                description: "Impossible d'archiver la conversation.",
             });
         }
     }
@@ -202,7 +201,7 @@ export default function DashboardMessagesPage() {
                                         <div key={msg.id} className={cn("flex", msg.isUser ? "justify-end" : "justify-start")}>
                                             <div className={cn(
                                                 "rounded-lg px-3 py-2 max-w-xs md:max-w-md",
-                                                msg.isUser ? "bg-muted" : "bg-primary text-primary-foreground"
+                                                msg.isUser ? "bg-primary text-primary-foreground" : "bg-muted"
                                             )}>
                                                 <p className="text-sm">{msg.text}</p>
                                                 <p className="text-xs text-right mt-1 opacity-70">{formatDate(msg.timestamp)}</p>
@@ -241,4 +240,3 @@ export default function DashboardMessagesPage() {
         </Card>
     );
 }
-
