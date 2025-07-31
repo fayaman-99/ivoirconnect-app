@@ -228,7 +228,7 @@ export default function DashboardSettingsPage() {
                     name="name"
                     type="text"
                     className="w-full"
-                    value={formData.name}
+                    value={formData.name || ''}
                     onChange={handleInputChange}
                     required
                     disabled={isSaving}
@@ -253,7 +253,7 @@ export default function DashboardSettingsPage() {
                   <Textarea
                   id="description"
                   name="description"
-                  value={formData.description}
+                  value={formData.description || ''}
                   onChange={handleInputChange}
                   className="min-h-32"
                   disabled={isSaving}
@@ -264,7 +264,7 @@ export default function DashboardSettingsPage() {
                   <Textarea
                   id="openingHours"
                   name="openingHours"
-                  value={formData.openingHours}
+                  value={formData.openingHours || ''}
                   onChange={handleInputChange}
                   className="min-h-24"
                   disabled={isSaving}

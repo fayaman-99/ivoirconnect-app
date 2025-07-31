@@ -15,8 +15,10 @@ async function uploadFile(file: File, path: string): Promise<{ url: string; path
   const storageRef = ref(storage, path);
   
   try {
+    console.log(`[STORAGE] Starting upload to: ${path}`);
     const snapshot = await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(snapshot.ref);
+    console.log(`[STORAGE] Upload successful. URL: ${downloadURL}`);
     return { url: downloadURL, path: path };
   } catch (error: any) {
     console.error(`[STORAGE] Erreur critique lors du téléversement vers ${path}:`, error);
@@ -64,7 +66,9 @@ export async function deleteImage(path: string): Promise<void> {
     }
     const imageRef = ref(storage, path);
     try {
+        console.log(`[STORAGE] Deleting image at: ${path}`);
         await deleteObject(imageRef);
+        console.log(`[STORAGE] Image deleted successfully.`);
     } catch (error: any) {
         if (error.code === 'storage/object-not-found') {
             console.warn(`[STORAGE] L'image à supprimer n'a pas été trouvée à : ${path}. Cela peut être normal si l'objet n'a jamais été téléversé ou a déjà été supprimé.`);
