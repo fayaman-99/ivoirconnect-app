@@ -19,7 +19,7 @@ export const uploadLogoImage = async (userId: string, file: File): Promise<{ url
 };
 
 /**
- * Téléverse plusieurs images de produit sur Firebase Storage.
+ * Téléverse plusieurs images de produit sur Firebase Storage de manière fiable.
  * @param userId - L'ID de l'utilisateur.
  * @param files - Une liste de fichiers (FileList) à téléverser.
  * @returns Une promesse qui se résout avec un tableau d'objets contenant les URLs et les chemins de chaque fichier.
@@ -31,20 +31,26 @@ export const uploadProductImages = async (userId: string, files: FileList): Prom
 
     const uploadPromises: Promise<{ url: string, path: string }>[] = [];
 
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        // CORRECTION: Ajout de l'index 'i' pour garantir un nom de fichier unique même lors de téléversements rapides.
-        const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;
+    // Crée une fonction asynchrone interne pour gérer le téléversement d'un seul fichier.
+    // C'est plus propre et plus sûr que d'utiliser .then() dans la boucle.
+    const uploadFile = async (file: File, index: number): Promise<{ url: string, path: string }> => {
+        const path = `products/${userId}/${Date.now()}_${index}_${file.name}`;
         const storageRef = ref(storage, path);
         
-        const uploadTask = uploadBytes(storageRef, file).then(async (snapshot) => {
-            const url = await getDownloadURL(snapshot.ref);
-            return { url, path };
-        });
+        // Attend la fin du téléversement
+        const snapshot = await uploadBytes(storageRef, file);
+        // Attend la récupération de l'URL
+        const url = await getDownloadURL(snapshot.ref);
+        
+        return { url, path };
+    };
 
-        uploadPromises.push(uploadTask);
+    for (let i = 0; i < files.length; i++) {
+        // Ajoute la promesse retournée par uploadFile au tableau.
+        uploadPromises.push(uploadFile(files[i], i));
     }
 
+    // Attend que toutes les promesses de téléversement dans le tableau soient résolues.
     return Promise.all(uploadPromises);
 };
 
