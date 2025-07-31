@@ -360,7 +360,7 @@ export default function MenuPage() {
         return (
             <div className="flex items-center justify-center min-h-screen text-center p-4 bg-background">
                 <div>
-                    <h1 className="text-2xl font-bold mb-2">Oups! Établissement introuvable.</h1>
+                    <h1 className="text-2xl font-bold mb-2">Oups ! Établissement introuvable.</h1>
                     <p className="text-muted-foreground">Le lien est peut-être incorrect ou l'établissement n'existe plus. <br/>Veuillez vérifier auprès du commerçant.</p>
                 </div>
             </div>
@@ -544,3 +544,5 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
