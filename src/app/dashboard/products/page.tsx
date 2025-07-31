@@ -23,14 +23,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-    addCategory,
-    addProduct,
     getCategoriesAndProducts,
     CategoryWithProducts,
-    ProductData,
-    Category
+    Category,
+    Product
 } from "@/lib/database"
-import { PlusCircle } from "lucide-react"
+import { saveProductAction, deleteProductAction } from "@/lib/actions"
+import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
 
 // --- Page principale des produits ---
@@ -44,16 +43,13 @@ export default function ProductsPage() {
     const [showCategoryForm, setShowCategoryForm] = useState(false)
     const [showProductForm, setShowProductForm] = useState(false)
 
-    // État du formulaire d'ajout de catégorie
+    // État du formulaire d'ajout de catégorie (simplifié pour cet exemple)
     const [categoryName, setCategoryName] = useState("")
     const [isSubmittingCategory, setIsSubmittingCategory] = useState(false)
 
-    // État du formulaire d'ajout de produit
-    const [productName, setProductName] = useState("")
-    const [productDescription, setProductDescription] = useState("")
-    const [productPrice, setProductPrice] = useState("")
-    const [productCategoryId, setProductCategoryId] = useState("")
-    const [productImage, setProductImage] = useState<File | null>(null)
+    // État pour le produit en cours d'édition/création
+    const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null)
+    const [productImageFile, setProductImageFile] = useState<File | null>(null)
     const [isSubmittingProduct, setIsSubmittingProduct] = useState(false)
 
     // --- Fonctions de données ---
@@ -77,72 +73,37 @@ export default function ProductsPage() {
          fetchData()
        }
     }, [user])
+    
+    // --- Gestionnaires de formulaires ---
 
-    // --- Gestionnaires de soumission ---
-    const handleCategorySubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!categoryName.trim() || !user) return
-        
-        setIsSubmittingCategory(true)
+    const handleOpenProductForm = (product: Partial<Product> | null = null) => {
+        if (product) {
+            setEditingProduct(product)
+        } else {
+            // Création d'un nouveau produit
+            setEditingProduct({ name: '', description: '', price: 0, categoryId: ''})
+        }
+        setShowProductForm(true)
+        setShowCategoryForm(false)
+        setProductImageFile(null)
         setError(null)
-        try {
-            await addCategory(user.uid, categoryName.trim())
-            await fetchData() // Rafraîchit les données
-            setCategoryName("") // Reset le champ
-            setShowCategoryForm(false) // Masque le formulaire
-            alert("Catégorie ajoutée avec succès !")
-        } catch (error) {
-            console.error("Erreur détaillée lors de l'ajout de la catégorie :", error)
-            setError("Une erreur est survenue lors de l'ajout de la catégorie. Vérifiez vos règles de sécurité Firestore et votre connexion.")
-        } finally {
-            setIsSubmittingCategory(false)
-        }
     }
 
-    const resetProductForm = () => {
-        setProductName("")
-        setProductDescription("")
-        setProductPrice("")
-        setProductCategoryId("")
-        setProductImage(null)
-        const fileInput = document.getElementById('product-image') as HTMLInputElement;
-        if (fileInput) fileInput.value = "";
+    const handleCloseProductForm = () => {
+        setShowProductForm(false)
+        setEditingProduct(null)
+        setProductImageFile(null)
     }
 
-    const handleProductSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!productName.trim() || !productPrice || !productCategoryId || !user) {
-            setError("Le nom, le prix et la catégorie du produit sont obligatoires.")
-            return
-        }
-
-        setIsSubmittingProduct(true)
-        setError(null)
-        try {
-            const productData: ProductData = {
-                name: productName.trim(),
-                description: productDescription.trim(),
-                price: parseFloat(productPrice),
-                categoryId: productCategoryId,
-                image: productImage
-            }
-
-            await addProduct(user.uid, productData)
-            
-            await fetchData() // Rafraîchit les données
-            
-            resetProductForm()
-            setShowProductForm(false) // Masque le formulaire
-            alert("Produit ajouté avec succès !")
-
-        } catch (error) {
-             console.error("Erreur détaillée lors de l'ajout du produit :", error)
-             const errorMessage = error instanceof Error ? error.message : "Une erreur est survenue lors de l'ajout du produit."
-             setError(errorMessage)
-        } finally {
-            setIsSubmittingProduct(false)
-        }
+    const handleProductFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+        if (!editingProduct) return
+        const { name, value } = e.target
+        setEditingProduct({ ...editingProduct, [name]: value })
     }
+     const handleProductCategoryChange = (value: string) => {
+        if (!editingProduct) return;
+        setEditingProduct({ ...editingProduct, categoryId: value });
+    };
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setError(null);
@@ -150,13 +111,61 @@ export default function ProductsPage() {
             const file = e.target.files[0];
             if (!file.type.startsWith("image/")) {
                 setError("Le fichier sélectionné n'est pas une image. Veuillez choisir un fichier image (ex: .jpg, .png).");
-                setProductImage(null);
-                e.target.value = ""; // Réinitialise le champ de fichier
+                setProductImageFile(null);
+                e.target.value = ""; 
                 return;
             }
-            setProductImage(file);
+            setProductImageFile(file);
         } else {
-            setProductImage(null);
+            setProductImageFile(null);
+        }
+    }
+    
+    const handleProductSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!editingProduct || !user) return
+
+        setIsSubmittingProduct(true)
+        setError(null)
+
+        const formData = new FormData()
+        // On ne peut pas mettre d'objet directement, on stringify
+        formData.append('productData', JSON.stringify({ ...editingProduct, userId: user.uid }))
+        if (productImageFile) {
+            formData.append('imageFile', productImageFile)
+        }
+
+        try {
+            const result = await saveProductAction(formData)
+            if (result.error) {
+                throw new Error(result.error)
+            }
+
+            await fetchData()
+            handleCloseProductForm()
+            alert("Produit enregistré avec succès !")
+        } catch (err: any) {
+             console.error("Erreur détaillée lors de l'enregistrement du produit :", err)
+             setError(err.message || "Une erreur est survenue lors de l'enregistrement.")
+        } finally {
+            setIsSubmittingProduct(false)
+        }
+    }
+
+    const handleDeleteProduct = async (productId: string) => {
+        if (!user || !window.confirm("Êtes-vous sûr de vouloir supprimer ce produit ? Cette action est irréversible.")) return
+
+        setError(null)
+        try {
+            const result = await deleteProductAction(productId, user.uid)
+             if (result.error) {
+                throw new Error(result.error)
+            }
+            await fetchData()
+            alert("Produit supprimé avec succès !")
+        } catch (err: any) {
+             console.error("Erreur détaillée lors de la suppression du produit :", err)
+             setError(err.message || "Une erreur est survenue lors de la suppression.")
         }
     }
 
@@ -168,13 +177,9 @@ export default function ProductsPage() {
             <div className="flex items-center justify-between">
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
                 <div className="flex gap-2">
-                     <Button onClick={() => { setShowCategoryForm(!showCategoryForm); setShowProductForm(false); }}>
+                     <Button onClick={() => handleOpenProductForm()} disabled={data.length === 0}>
                         <PlusCircle className="mr-2 h-4 w-4" /> 
-                        {showCategoryForm ? "Annuler" : "Catégorie"}
-                    </Button>
-                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> 
-                        {showProductForm ? "Annuler" : "Produit"}
+                        Ajouter un Produit
                     </Button>
                 </div>
             </div>
@@ -186,52 +191,25 @@ export default function ProductsPage() {
                     </CardContent>
                 </Card>
             )}
-
-            {/* --- Formulaire d'ajout de catégorie --- */}
-            {showCategoryForm && (
-                <form onSubmit={handleCategorySubmit}>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Nouvelle Catégorie</CardTitle>
-                            <CardDescription>Créez une nouvelle section dans votre menu.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="grid gap-2">
-                                <Label htmlFor="category-name">Nom de la catégorie</Label>
-                                <Input
-                                    id="category-name"
-                                    value={categoryName}
-                                    onChange={(e) => setCategoryName(e.target.value)}
-                                    placeholder="Ex: Boissons, Plats chauds..."
-                                    required
-                                    disabled={isSubmittingCategory}
-                                />
-                            </div>
-                        </CardContent>
-                        <CardFooter>
-                            <Button type="submit" disabled={isSubmittingCategory || !categoryName.trim()}>
-                                {isSubmittingCategory ? "Ajout en cours..." : "Ajouter la catégorie"}
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </form>
-            )}
             
-            {/* --- Formulaire d'ajout de produit --- */}
-            {showProductForm && (
+            {/* --- Formulaire d'ajout/modification de produit --- */}
+            {showProductForm && editingProduct && (
                  <form onSubmit={handleProductSubmit}>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Nouveau Produit</CardTitle>
-                            <CardDescription>Ajoutez un nouvel article à votre menu.</CardDescription>
+                            <CardTitle>{editingProduct.id ? "Modifier le Produit" : "Nouveau Produit"}</CardTitle>
+                            <CardDescription>
+                                {editingProduct.id ? "Modifiez les détails de cet article." : "Ajoutez un nouvel article à votre menu."}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent className="grid gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="product-name">Nom du produit</Label>
                                 <Input
                                     id="product-name"
-                                    value={productName}
-                                    onChange={e => setProductName(e.target.value)}
+                                    name="name"
+                                    value={editingProduct.name || ''}
+                                    onChange={handleProductFormChange}
                                     placeholder="Ex: Poulet braisé"
                                     required
                                     disabled={isSubmittingProduct}
@@ -240,8 +218,9 @@ export default function ProductsPage() {
                              <div className="grid gap-2">
                                 <Label htmlFor="product-category">Catégorie</Label>
                                 <Select
-                                    value={productCategoryId}
-                                    onValueChange={setProductCategoryId}
+                                    name="categoryId"
+                                    value={editingProduct.categoryId || ''}
+                                    onValueChange={handleProductCategoryChange}
                                     required
                                     disabled={isSubmittingProduct}
                                 >
@@ -259,8 +238,9 @@ export default function ProductsPage() {
                                 <Label htmlFor="product-description">Description (optionnel)</Label>
                                 <Textarea
                                     id="product-description"
-                                    value={productDescription}
-                                    onChange={e => setProductDescription(e.target.value)}
+                                    name="description"
+                                    value={editingProduct.description || ''}
+                                    onChange={handleProductFormChange}
                                     placeholder="Ex: Accompagné d'attiéké et d'une sauce piquante."
                                     disabled={isSubmittingProduct}
                                 />
@@ -269,9 +249,10 @@ export default function ProductsPage() {
                                 <Label htmlFor="product-price">Prix (FCFA)</Label>
                                 <Input
                                     id="product-price"
+                                    name="price"
                                     type="number"
-                                    value={productPrice}
-                                    onChange={e => setProductPrice(e.target.value)}
+                                    value={editingProduct.price || ''}
+                                    onChange={handleProductFormChange}
                                     placeholder="Ex: 3500"
                                     required
                                     disabled={isSubmittingProduct}
@@ -279,6 +260,9 @@ export default function ProductsPage() {
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="product-image">Image (optionnel)</Label>
+                                {editingProduct.imageUrl && !productImageFile && (
+                                     <Image src={editingProduct.imageUrl} alt="Aperçu actuel" width={100} height={100} className="rounded-md object-cover" />
+                                )}
                                 <Input
                                     id="product-image"
                                     type="file"
@@ -286,11 +270,15 @@ export default function ProductsPage() {
                                     onChange={handleImageChange}
                                     disabled={isSubmittingProduct}
                                 />
+                                <p className="text-sm text-muted-foreground">La nouvelle image remplacera l'ancienne.</p>
                             </div>
                         </CardContent>
-                        <CardFooter>
-                             <Button type="submit" disabled={isSubmittingProduct || !productName.trim() || !productPrice || !productCategoryId}>
-                                {isSubmittingProduct ? "Ajout en cours..." : "Ajouter le produit"}
+                        <CardFooter className="flex justify-between">
+                             <Button type="submit" disabled={isSubmittingProduct || !editingProduct.name?.trim() || !editingProduct.price || !editingProduct.categoryId}>
+                                {isSubmittingProduct ? "Enregistrement..." : "Enregistrer le produit"}
+                            </Button>
+                             <Button type="button" variant="ghost" onClick={handleCloseProductForm}>
+                                Annuler
                             </Button>
                         </CardFooter>
                     </Card>
@@ -305,7 +293,7 @@ export default function ProductsPage() {
                     <div className="flex flex-col items-center gap-1 text-center">
                         <h3 className="text-2xl font-bold tracking-tight">Vous n'avez aucun produit</h3>
                         <p className="text-sm text-muted-foreground">
-                            Commencez par ajouter une catégorie pour pouvoir ensuite ajouter vos produits.
+                            Commencez par ajouter une catégorie (non implémenté) pour pouvoir ensuite ajouter vos produits.
                         </p>
                     </div>
                 </div>
@@ -320,7 +308,7 @@ export default function ProductsPage() {
                                 {category.products.length > 0 ? (
                                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                                         {category.products.map(product => (
-                                            <Card key={product.id}>
+                                            <Card key={product.id} className="flex flex-col">
                                                 {product.imageUrl && (
                                                     <div className="relative w-full h-40">
                                                         <Image
@@ -331,15 +319,23 @@ export default function ProductsPage() {
                                                         />
                                                     </div>
                                                 )}
-                                                <CardHeader>
+                                                <CardHeader className="flex-grow">
                                                     <CardTitle className="text-lg">{product.name}</CardTitle>
+                                                     {product.description && (
+                                                         <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
+                                                    )}
                                                 </CardHeader>
                                                 <CardContent>
-                                                    {product.description && (
-                                                         <p className="text-sm text-muted-foreground mb-2">{product.description}</p>
-                                                    )}
                                                     <p className="font-semibold">{product.price} FCFA</p>
                                                 </CardContent>
+                                                <CardFooter className="flex gap-2 bg-muted/50 p-2">
+                                                    <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)}>
+                                                        <Edit className="mr-2 h-4 w-4" /> Modifier
+                                                    </Button>
+                                                    <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)}>
+                                                        <Trash2 className="mr-2 h-4 w-4" /> Supprimer
+                                                    </Button>
+                                                </CardFooter>
                                             </Card>
                                         ))}
                                     </div>

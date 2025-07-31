@@ -1,5 +1,5 @@
 
-import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadProductImage, deleteFileByPath } from "./storage";
 
@@ -27,6 +27,8 @@ export interface Product {
     imageUrl?: string;
     imagePath?: string;
     createdAt: any; // Firestore Timestamp
+    updatedAt?: any;
+    userId: string;
 }
 
 export interface CategoryWithProducts extends Category {
@@ -70,8 +72,6 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData?.logoPath;
 
         if (settings.logoFile) {
-            // Pour la simplicité, nous utilisons la même fonction que pour les produits,
-            // mais nous pourrions en créer une dédiée `uploadLogoImage` si les chemins doivent différer.
             const { url, path } = await uploadProductImage(userId, settings.logoFile, 'logos');
             newLogoUrl = url;
             newLogoPath = path;
@@ -130,74 +130,6 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 // --- Fonctions pour les Catégories et Produits ---
 
 /**
- * Ajoute une nouvelle catégorie pour un établissement.
- * Utilise un serverTimestamp pour trier par ordre de création.
- */
-export const addCategory = async (userId: string, name: string): Promise<string> => {
-    if (!userId || !name) throw new Error("User ID and category name are required.");
-    
-    const categoriesCol = collection(db, "establishments", userId, "categories");
-    
-    const dataToSave = {
-        name: name,
-        createdAt: serverTimestamp() // Utilise l'horodatage du serveur pour le tri
-    };
-
-    const docRef = await addDoc(categoriesCol, dataToSave);
-    return docRef.id;
-};
-
-// Type pour les données du formulaire produit
-export type ProductData = {
-    name: string;
-    description: string;
-    price: number;
-    categoryId: string;
-    image: File | null; // Changé pour n'accepter qu'un seul fichier ou null
-};
-
-/**
- * Orchestre l'ajout d'un nouveau produit.
- * 1. Si une image est fournie, la téléverse.
- * 2. Sauvegarde les informations du produit (avec l'URL de l'image si elle existe) dans Firestore.
- */
-export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
-    if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
-        throw new Error("User ID, category ID, name, and price are required for a product.");
-    }
-    
-    const productsCol = collection(db, "establishments", userId, "products");
-    
-    // Construire l'objet de base à sauvegarder.
-    const dataToSave: any = {
-        name: productData.name,
-        description: productData.description || "",
-        price: productData.price,
-        categoryId: productData.categoryId,
-        createdAt: serverTimestamp()
-    };
-    
-    // Si une image est fournie, la téléverser et ajouter ses infos à l'objet.
-    if (productData.image) {
-        try {
-            const { url, path } = await uploadProductImage(userId, productData.image, 'products');
-            // C'est l'étape clé : on ajoute les infos de l'image à l'objet qui sera sauvegardé.
-            dataToSave.imageUrl = url;
-            dataToSave.imagePath = path;
-        } catch (error) {
-             console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
-            // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
-            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été ajouté.");
-        }
-    }
-    
-    // Ajouter le document produit à Firestore, qu'il y ait une image ou non.
-    const docRef = await addDoc(productsCol, dataToSave);
-    return docRef.id;
-};
-
-
-/**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
  * Trie les catégories et les produits par date de création.
  */
@@ -232,4 +164,33 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     }));
 
     return result;
+};
+
+
+/**
+ * Récupère un seul produit par son ID.
+ */
+export const getProductById = async (userId: string, productId: string): Promise<Product | null> => {
+    const docRef = doc(db, "establishments", userId, "products", productId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as Product;
+    }
+    return null;
+};
+
+/**
+ * Supprime un produit et son image associée de Storage.
+ */
+export const deleteProduct = async (userId: string, productId: string): Promise<void> => {
+    const product = await getProductById(userId, productId);
+    
+    // Supprimer l'image si elle existe
+    if (product?.imagePath) {
+        await deleteFileByPath(product.imagePath);
+    }
+    
+    // Supprimer le document du produit
+    const docRef = doc(db, "establishments", userId, "products", productId);
+    await deleteDoc(docRef);
 };
