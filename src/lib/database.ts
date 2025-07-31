@@ -11,25 +11,26 @@ import type { Category, Product, Establishment } from "@/types";
  * @param userId ID de l'utilisateur (établissement).
  * @param productData Données du produit depuis le formulaire.
  * @param imageFile Fichier image optionnel à téléverser.
+ * @param productId ID du produit à mettre à jour, ou null pour une création.
  */
 export async function saveProduct(
     userId: string,
     productData: Partial<Product>,
-    imageFile: File | null
+    imageFile: File | null,
+    productId: string | null
 ) {
-    console.log("[DB] saveProduct called. File:", imageFile);
+    console.log("[DB] saveProduct called for", productId ? `product ${productId}` : "new product");
     if (!userId) {
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
     
-    const isNewProduct = !productData.id;
-    const dataToSave = { ...productData };
+    const dataToSave: Partial<Product> = { ...productData };
 
     // Étape 1 : Si un nouveau fichier image est fourni, le téléverser.
     if (imageFile && imageFile instanceof File) {
         console.log("[DB] Image file is present, starting upload...");
         // S'il s'agit d'une mise à jour et qu'une ancienne image existait, on la supprime.
-        if (!isNewProduct && productData.imagePath) {
+        if (productId && productData.imagePath) {
             console.log("[DB] Deleting old image:", productData.imagePath);
             await deleteImage(productData.imagePath).catch(err => {
                 console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
@@ -38,7 +39,7 @@ export async function saveProduct(
         
         // Téléverser la nouvelle image.
         const uploadResult = await uploadProductImage(imageFile, userId);
-        console.log("[DB] Upload successful. URL:", uploadResult.url);
+        console.log("[DB] Upload successful. URL:", uploadResult.url, "Path:", uploadResult.path);
         dataToSave.imageUrl = uploadResult.url;
         dataToSave.imagePath = uploadResult.path;
     }
@@ -57,8 +58,8 @@ export async function saveProduct(
     }
 
     // Étape 3 : Exécuter l'écriture dans Firestore.
-    if (isNewProduct) {
-        console.log("[DB] Creating new product.");
+    if (!productId) { // Création
+        console.log("[DB] Creating new product in Firestore.");
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
@@ -67,17 +68,16 @@ export async function saveProduct(
         dataToSave.createdAt = serverTimestamp();
         dataToSave.updatedAt = serverTimestamp();
         
-        delete (dataToSave as any).id; // Retirer l'ID temporaire s'il existe
-
         const docRef = await addDoc(productsCollection, dataToSave);
         console.log("[DB] New product created with ID:", docRef.id);
 
-    } else {
-        console.log(`[DB] Updating product with ID: ${productData.id}`);
-        const productRef = doc(productsCollection, productData.id);
+    } else { // Mise à jour
+        console.log(`[DB] Updating product with ID: ${productId} in Firestore.`);
+        const productRef = doc(productsCollection, productId);
         dataToSave.updatedAt = serverTimestamp();
         
-        delete (dataToSave as any).id; // Ne pas sauvegarder l'ID dans le document lui-même
+        // On ne veut pas sauvegarder l'ID dans le document lui-même
+        delete (dataToSave as any).id;
 
         await updateDoc(productRef, dataToSave);
         console.log("[DB] Product updated successfully.");

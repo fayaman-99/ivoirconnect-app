@@ -146,6 +146,7 @@ export default function DashboardProductsPage() {
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      console.log("[PAGE] Image file selected:", file);
       setImageFile(file);
       // Create a temporary URL for the preview
       setImagePreview(URL.createObjectURL(file));
@@ -243,9 +244,17 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      const productToSave = editingProduct ? { ...editingProduct, ...productForm } : productForm;
+      // Si on édite, on passe l'ID, sinon null
+      const productId = editingProduct ? editingProduct.id : null;
+      // Les données à sauvegarder sont celles du formulaire
+      const dataToSave = { ...productForm };
+
+      // Si c'est une mise à jour, on inclut le chemin de l'image existante pour une suppression éventuelle
+      if (editingProduct) {
+        dataToSave.imagePath = editingProduct.imagePath;
+      }
       
-      await saveProduct(currentUser.uid, productToSave, imageFile);
+      await saveProduct(currentUser.uid, dataToSave, imageFile, productId);
         
       toast({ 
           title: editingProduct ? "Produit modifié" : "Produit ajouté", 
