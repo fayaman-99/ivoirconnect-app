@@ -10,6 +10,7 @@ import { storage } from "./firebase";
  * @returns A promise that resolves with the download URL and the full path of the uploaded file.
  */
 export async function uploadFile(file: File, path: string): Promise<{ url: string; path: string }> {
+  console.log(`[UPLOAD] Attempting to upload file to: ${path}`);
   if (!file) {
     throw new Error("Aucun fichier fourni pour le téléversement.");
   }
@@ -18,11 +19,15 @@ export async function uploadFile(file: File, path: string): Promise<{ url: strin
 
   try {
     const snapshot = await uploadBytes(storageRef, file);
+    console.log("[UPLOAD] uploadBytes successful. Snapshot:", snapshot);
     const downloadURL = await getDownloadURL(snapshot.ref);
+    console.log(`[UPLOAD] getDownloadURL successful. URL: ${downloadURL}`);
     return { url: downloadURL, path: path };
   } catch (error: any) {
-    console.error(`Erreur lors du téléversement du fichier vers: ${path}`, error);
-    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code}`);
+    console.error(`[UPLOAD] Erreur lors du téléversement du fichier vers: ${path}`, error);
+    // Log the full error object to see more details in the console
+    console.error("[UPLOAD] Full error object:", error);
+    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code}. Message: ${error.message}`);
   }
 }
 

@@ -226,6 +226,11 @@ export default function DashboardProductsPage() {
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    console.log("[PAGE] Form submitted. Image file:", imageFile);
+    if(imageFile) {
+        console.log("[PAGE] Is imageFile a File instance?", imageFile instanceof File);
+    }
+
     if (!currentUser) {
         toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
         return;
@@ -238,8 +243,9 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      const productId = editingProduct ? editingProduct.id : undefined;
-      await saveProduct(currentUser.uid, productForm, imageFile, productId);
+      const productToSave = editingProduct ? { ...editingProduct, ...productForm } : productForm;
+      
+      await saveProduct(currentUser.uid, productToSave, imageFile);
         
       toast({ 
           title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -785,3 +791,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
