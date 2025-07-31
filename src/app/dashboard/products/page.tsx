@@ -99,6 +99,16 @@ export default function ProductsPage() {
         }
     }
 
+    const resetProductForm = () => {
+        setProductName("")
+        setProductDescription("")
+        setProductPrice("")
+        setProductCategoryId("")
+        setProductImage(null)
+        const fileInput = document.getElementById('product-image') as HTMLInputElement;
+        if (fileInput) fileInput.value = "";
+    }
+
     const handleProductSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!productName.trim() || !productPrice || !productCategoryId || !user) {
@@ -121,15 +131,7 @@ export default function ProductsPage() {
             
             await fetchData() // Rafraîchit les données
             
-            // Reset les champs
-            setProductName("")
-            setProductDescription("")
-            setProductPrice("")
-            setProductCategoryId("")
-            setProductImage(null)
-            const fileInput = document.getElementById('product-image') as HTMLInputElement;
-            if (fileInput) fileInput.value = "";
-
+            resetProductForm()
             setShowProductForm(false) // Masque le formulaire
             alert("Produit ajouté avec succès !")
 
@@ -316,8 +318,8 @@ export default function ProductsPage() {
                                                         <Image
                                                             src={product.imageUrl}
                                                             alt={`Image de ${product.name}`}
-                                                            layout="fill"
-                                                            objectFit="cover"
+                                                            fill={true}
+                                                            style={{objectFit: 'cover'}}
                                                         />
                                                     </div>
                                                 )}

@@ -80,7 +80,7 @@ export const saveEstablishmentSettings = async (
                 try {
                     await deleteFileByPath(oldLogoPath);
                 } catch (error) {
-                    console.error("Impossible de supprimer l'ancien logo :", error);
+                    console.warn("Impossible de supprimer l'ancien logo :", error);
                 }
             }
         }
@@ -120,7 +120,7 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
             const initialSettings = await createInitialEstablishment(userId);
             return initialSettings;
         } catch (error) {
-             console.error("Erreur lors de la création du document initial pour l'utilisateur:", error);
+            console.error("Erreur lors de la création du document initial pour l'utilisateur:", error);
             return null;
         }
     }
@@ -166,6 +166,8 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
     
+    const productsCol = collection(db, "establishments", userId, "products");
+    
     // Construire l'objet de base à sauvegarder.
     const dataToSave: any = {
         name: productData.name,
@@ -175,17 +177,13 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         createdAt: serverTimestamp()
     };
     
-    // Séquence pour l'image :
-    // 1. Vérifier si une image existe dans les données du formulaire.
+    // Si une image est fournie, la téléverser et ajouter ses infos à l'objet.
     if (productData.image) {
         try {
-            // 2. Si oui, appeler la fonction de téléversement et attendre le résultat.
-            const uploadResult = await uploadProductImage(userId, productData.image, 'products');
-            
-            // 3. Si le téléversement réussit, mettre à jour l'objet à sauvegarder.
-            dataToSave.imageUrl = uploadResult.url;
-            dataToSave.imagePath = uploadResult.path;
-
+            const { url, path } = await uploadProductImage(userId, productData.image, 'products');
+            // C'est l'étape clé : on ajoute les infos de l'image à l'objet qui sera sauvegardé.
+            dataToSave.imageUrl = url;
+            dataToSave.imagePath = path;
         } catch (error) {
              console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
             // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
@@ -193,8 +191,7 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         }
     }
     
-    // 4. Ajouter le document produit à Firestore, qu'il y ait une image ou non.
-    const productsCol = collection(db, "establishments", userId, "products");
+    // Ajouter le document produit à Firestore, qu'il y ait une image ou non.
     const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;
 };
