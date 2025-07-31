@@ -1,7 +1,7 @@
 /**
  * @fileOverview Centralized Genkit initialization.
  */
-import {genkit, type GenkitPlugin} from 'genkit';
+import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
 const plugins: any[] = [];
