@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, DocumentData } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadLogoImage, deleteFileByPath } from "./storage";
 
@@ -12,24 +12,24 @@ interface EstablishmentSettings {
 export const saveEstablishmentSettings = async (
     userId: string, 
     settings: { name: string; description: string; logoFile: File | null }
-) => {
+): Promise<{ newLogoUrl?: string }> => {
     const docRef = doc(db, "establishments", userId);
 
     try {
         const docSnap = await getDoc(docRef);
-        const currentData = docSnap.exists() ? docSnap.data() : {};
+        const currentData = docSnap.exists() ? docSnap.data() as DocumentData : {};
         const oldLogoPath = currentData.logoPath;
 
         let newLogoUrl = currentData.logoUrl;
         let newLogoPath = currentData.logoPath;
 
         if (settings.logoFile) {
-            // Supprimer l'ancien logo si il existe
+            // Si un ancien logo existe, le supprimer.
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
                 } catch (error) {
-                    console.error("Impossible de supprimer l'ancien logo, il n'existe peut-être pas :", error)
+                    console.error("Impossible de supprimer l'ancien logo (il n'existe peut-être pas ou les permissions sont insuffisantes):", error)
                 }
             }
             // Téléverser le nouveau logo
@@ -46,6 +46,8 @@ export const saveEstablishmentSettings = async (
         };
 
         await setDoc(docRef, dataToSave, { merge: true });
+        
+        return { newLogoUrl: settings.logoFile ? newLogoUrl : undefined };
 
     } catch (error) {
         console.error("Erreur lors de la sauvegarde des paramètres :", error);

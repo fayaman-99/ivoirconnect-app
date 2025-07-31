@@ -27,6 +27,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       const fetchSettings = async () => {
+        setInitialLoading(true);
         try {
           const settings = await getEstablishmentSettings(user.uid);
           if (settings) {
@@ -55,7 +56,11 @@ export default function SettingsPage() {
     }
     setIsLoading(true)
     try {
-      await saveEstablishmentSettings(user.uid, { name, description, logoFile: logo })
+      const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, logoFile: logo })
+      if(newLogoUrl) {
+        setLogoPreview(newLogoUrl);
+        setLogo(null);
+      }
       alert("Paramètres enregistrés avec succès !")
     } catch (error) {
       console.error("Erreur lors de l'enregistrement :", error)
