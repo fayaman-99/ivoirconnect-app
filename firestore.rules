@@ -3,54 +3,49 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Allow logged-in users to access their own establishment data
+    
+    // Allow public read of establishments, products, and categories,
+    // but only authenticated writes for the owner.
     match /establishments/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if true;
+      allow write: if request.auth.uid == userId;
 
-      // Allow anyone to read products, categories, but not write
       match /products/{productId} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth.uid == userId;
       }
+
       match /categories/{categoryId} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth.uid == userId;
       }
-
-      // Allow anyone to create an order.
-      // Only the establishment owner can read, update, or delete orders.
+      
       match /orders/{orderId} {
-        allow create: if true;
-        allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if request.auth.uid == userId;
+        // Allow unauthenticated users to create orders
+        allow create: if true; 
       }
-    }
-
-    // Allow anyone to see establishment slugs for routing
-    match /establishments/{establishmentId} {
-        allow get: if true;
     }
     
-    // Allow anyone to submit a registration request
+    // Secure chat data
+    match /chats/{chatId} {
+        // Only involved users (owner or anonymous customer) can read/write session info
+        allow read, write: if request.auth.uid == resource.data.establishmentId || request.auth.uid == resource.data.customerId;
+        // Allow unauthenticated customer to create a chat session
+        allow create: if true;
+
+        match /messages/{messageId} {
+             // Only involved users can read messages
+            allow read: if get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId == request.auth.uid || get(/databases/$(database)/documents/chats/$(chatId)).data.customerId == request.auth.uid;
+            // Allow anyone involved to post a message
+            allow create: if true;
+        }
+    }
+    
+     // Allow users to submit registration requests
     match /registrationRequests/{requestId} {
       allow create: if true;
-    }
-
-    // Chat rules
-    match /chats/{chatId} {
-      // Anyone can create a chat session
-      allow create: if true;
-      // Only the establishment owner can read or update (e.g., archive) a session
-      allow read, update: if request.auth != null && request.auth.uid == resource.data.establishmentId;
-
-      match /messages/{messageId} {
-        // Participants (customer or establishment) can read messages in their session
-        allow read: if resource.data.isUser == true || (request.auth != null && request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId);
-        // Anyone can create a message initially (customer side)
-        // Authenticated user (establishment owner) can also create messages
-        allow create: if true;
-      }
+      allow read, write, delete: if false; // Only backend should manage these
     }
   }
 }
-
