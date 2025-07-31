@@ -297,3 +297,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

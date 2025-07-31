@@ -244,7 +244,7 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
-    let finalImageUrl = editingProduct?.imageUrl || '';
+    let finalImageUrl = editingProduct?.imageUrl || productForm.imageUrl || '';
 
     try {
         if (imageFile) {
@@ -818,3 +818,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
