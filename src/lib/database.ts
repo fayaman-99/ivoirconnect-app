@@ -120,7 +120,7 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
             const initialSettings = await createInitialEstablishment(userId);
             return initialSettings;
         } catch (error) {
-            console.error("Erreur lors de la création du document initial pour l'utilisateur:", error);
+             console.error("Erreur lors de la création du document initial pour l'utilisateur:", error);
             return null;
         }
     }
@@ -245,3 +245,4 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
 
     return result;
 };
+
