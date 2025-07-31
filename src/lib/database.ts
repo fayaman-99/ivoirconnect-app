@@ -6,8 +6,8 @@ import type { Category, Product, Establishment } from "@/types";
 
 
 /**
- * Enregistre un produit dans Firestore, gérant la création ou la mise à jour.
- * Gère le téléversement d'une nouvelle image et la suppression de l'ancienne.
+ * Enregistre un produit dans Firestore en suivant l'architecture "infaillible".
+ * Gère l'upload, la mise à jour de l'URL et la suppression de l'ancienne image.
  * @param userId ID de l'utilisateur (établissement).
  * @param productData Données du produit depuis le formulaire.
  * @param imageFile Fichier image optionnel à téléverser.
@@ -27,9 +27,11 @@ export async function saveProduct(
 
     // Si une nouvelle image est fournie, la téléverser et gérer l'ancienne.
     if (imageFile) {
-        // Optionnel : Supprimer l'ancienne image si elle existe.
+        // Supprimer l'ancienne image si elle existe et a un chemin enregistré
         if (dataToSave.imagePath) {
-            await deleteImage(dataToSave.imagePath).catch(err => console.error("Failed to delete old image, continuing...", err));
+            await deleteImage(dataToSave.imagePath).catch(err => {
+                console.warn("Failed to delete old image, continuing with save...", err)
+            });
         }
 
         try {
@@ -43,27 +45,31 @@ export async function saveProduct(
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
-    const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
+    
+    // Si c'est un nouveau produit, on assigne une position
+    if (!productId) {
+        const q = query(productsCollection, orderBy("position", "desc"), limit(1));
+        const snapshot = await getDocs(q);
+        const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+        dataToSave.position = lastPosition + 1;
+        dataToSave.createdAt = serverTimestamp();
+    }
+    
+    // Toujours mettre à jour la date de modification
+    dataToSave.updatedAt = serverTimestamp();
+    
+    // Assurer que le prix est un nombre
+    dataToSave.price = Number(dataToSave.price) || 0;
 
-    // Mettre à jour le nom de la catégorie (dénormalisation)
+    // Dénormaliser le nom de la catégorie pour un accès facile
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
 
-    dataToSave.price = Number(dataToSave.price) || 0;
-    dataToSave.updatedAt = serverTimestamp();
-
-    if (!productId) {
-        dataToSave.createdAt = serverTimestamp();
-        const q = query(productsCollection, orderBy("position", "desc"), limit(1));
-        const snapshot = await getDocs(q);
-        const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        dataToSave.position = lastPosition + 1;
-    }
-    
-    delete dataToSave.id;
+    // Déterminer la référence du document (création ou mise à jour)
+    const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
 
     try {
         await setDoc(productRef, dataToSave, { merge: true });
@@ -85,22 +91,18 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
         throw new Error("User ID is required to save settings.");
     }
     
-    let finalLogoUrl = settingsData.logoUrl || '';
-
+    const dataToSave: Partial<Establishment> = { ...settingsData };
+    
     if (logoFile) {
          try {
-            const {url} = await uploadProduitImage(logoFile, `logos/${userId}`);
-            finalLogoUrl = url;
+            // Note: Logos might not need an imagePath for deletion if they are always overwritten.
+            const { url } = await uploadProduitImage(logoFile, `logos/${userId}`);
+            dataToSave.logoUrl = url;
         } catch (error: any) {
             console.error("Logo upload failed:", error);
             throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
         }
     }
-    
-    const dataToSave: Partial<Establishment> = { 
-        ...settingsData,
-        logoUrl: finalLogoUrl,
-     };
       
     if (!dataToSave.slug && dataToSave.name) {
         const slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -211,7 +213,7 @@ export async function deleteProduct(userId: string, product: Product) {
     try {
         // Delete image from storage if path exists
         if (product.imagePath) {
-            await deleteImage(product.imagePath).catch(err => console.error("Could not delete image, continuing with db deletion...", err));
+            await deleteImage(product.imagePath);
         }
         
         const productRef = doc(db, "establishments", userId, "products", product.id);
@@ -330,3 +332,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

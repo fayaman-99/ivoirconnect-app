@@ -70,6 +70,7 @@ const initialFormState: Partial<Product> = {
   categoryId: '',
   isAvailable: true,
   imageUrl: '',
+  imagePath: '',
 };
 
 export default function DashboardProductsPage() {
@@ -783,3 +784,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
