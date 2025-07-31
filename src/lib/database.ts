@@ -1,7 +1,8 @@
-import { doc, getDoc, setDoc, DocumentData } from "firebase/firestore";
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadLogoImage, deleteFileByPath } from "./storage";
 
+// --- Interfaces ---
 interface EstablishmentSettings {
     name: string;
     description: string;
@@ -9,6 +10,30 @@ interface EstablishmentSettings {
     logoUrl?: string;
     logoPath?: string;
 }
+
+interface Category {
+    id: string;
+    name: string;
+    order: number;
+}
+
+interface Product {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    categoryId: string;
+    imageUrl: string;
+    imagePath: string;
+    order: number;
+}
+
+export interface CategoryWithProducts extends Category {
+    products: Product[];
+}
+
+
+// --- Fonctions pour l'établissement ---
 
 /**
  * Crée un document initial pour un nouvel établissement.
@@ -80,15 +105,13 @@ export const saveEstablishmentSettings = async (
  * Si l'établissement n'existe pas dans Firestore, il est créé à la volée.
  */
 export const getEstablishmentSettings = async (userId: string): Promise<EstablishmentSettings | null> => {
+    if (!userId) return null
     const docRef = doc(db, "establishments", userId);
     const docSnap = await getDoc(docRef);
 
     if (docSnap.exists()) {
         return docSnap.data() as EstablishmentSettings;
     } else {
-        // L'utilisateur est authentifié mais n'a pas de document,
-        // c'est probablement sa première connexion après une création manuelle.
-        // On crée le document pour lui.
         try {
             console.log(`Création du document initial pour l'utilisateur ${userId}`);
             const initialSettings = await createInitialEstablishment(userId);
@@ -98,4 +121,64 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
             return null;
         }
     }
+};
+
+
+// --- Fonctions pour les Catégories et Produits ---
+
+/**
+ * Ajoute une nouvelle catégorie pour un établissement.
+ */
+export const addCategory = async (userId: string, name: string): Promise<void> => {
+    const categoriesCol = collection(db, "establishments", userId, "categories");
+    // Pour l'ordre, on compte simplement le nb de catégories existantes
+    const snapshot = await getDocs(categoriesCol);
+    await addDoc(categoriesCol, { name, order: snapshot.size });
+};
+
+type ProductData = Omit<Product, 'id' | 'order'>;
+
+/**
+ * Ajoute un nouveau produit pour un établissement.
+ */
+export const addProduct = async (userId: string, productData: ProductData): Promise<void> => {
+    const productsCol = collection(db, "establishments", userId, "products");
+    const q = query(productsCol, where("categoryId", "==", productData.categoryId));
+    const snapshot = await getDocs(q);
+    await addDoc(productsCol, { ...productData, order: snapshot.size });
+};
+
+
+/**
+ * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
+ */
+export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
+    // 1. Récupérer les catégories
+    const categoriesCol = collection(db, "establishments", userId, "categories");
+    const categoriesQuery = query(categoriesCol, orderBy("order"));
+    const categoriesSnapshot = await getDocs(categoriesQuery);
+    const categories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+
+    // 2. Récupérer les produits
+    const productsCol = collection(db, "establishments", userId, "products");
+    const productsQuery = query(productsCol, orderBy("order"));
+    const productsSnapshot = await getDocs(productsQuery);
+    const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+
+    // 3. Grouper les produits par catégorie
+    const categoryMap = new Map<string, Product[]>();
+    products.forEach(p => {
+        if (!categoryMap.has(p.categoryId)) {
+            categoryMap.set(p.categoryId, []);
+        }
+        categoryMap.get(p.categoryId)!.push(p);
+    });
+
+    // 4. Combiner les données
+    const result: CategoryWithProducts[] = categories.map(cat => ({
+        ...cat,
+        products: categoryMap.get(cat.id) || []
+    }));
+
+    return result;
 };

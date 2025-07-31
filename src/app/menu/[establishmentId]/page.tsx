@@ -1,7 +1,7 @@
 
-import { getEstablishmentSettings } from "@/lib/database"
+import { getEstablishmentSettings, getCategoriesAndProducts, CategoryWithProducts } from "@/lib/database"
 import Image from "next/image"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { notFound } from "next/navigation"
 import { Clock } from "lucide-react"
 
@@ -13,6 +13,7 @@ type MenuPageProps = {
 
 export default async function MenuPage({ params }: MenuPageProps) {
   const settings = await getEstablishmentSettings(params.establishmentId)
+  const categoriesAndProducts = await getCategoriesAndProducts(params.establishmentId)
 
   if (!settings) {
     notFound()
@@ -62,19 +63,42 @@ export default async function MenuPage({ params }: MenuPageProps) {
           </div>
           
           <div className="mt-12">
-            <h2 className="text-2xl font-bold mb-4">Notre Menu</h2>
-             <Card>
-                <CardContent className="pt-6">
-                    <div className="flex flex-col items-center gap-2 text-center">
-                    <h3 className="text-xl font-bold tracking-tight">
-                        Aucun produit disponible pour le moment
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                        Revenez bientôt pour découvrir nos offres.
-                    </p>
-                    </div>
-                </CardContent>
-             </Card>
+            <h2 className="text-2xl font-bold mb-6 text-center">Notre Menu</h2>
+            {categoriesAndProducts.length > 0 ? (
+                <div className="grid gap-8">
+                    {categoriesAndProducts.map(category => (
+                        <div key={category.id}>
+                            <h3 className="text-xl font-bold tracking-tight mb-4 border-b pb-2">{category.name}</h3>
+                            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                {category.products.map(product => (
+                                    <Card key={product.id}>
+                                        <CardHeader>
+                                            <CardTitle className="text-lg">{product.name}</CardTitle>
+                                             {product.description && <CardDescription>{product.description}</CardDescription>}
+                                        </CardHeader>
+                                        <CardContent>
+                                            <p className="text-lg font-semibold text-primary">{product.price} FCFA</p>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <Card>
+                    <CardContent className="pt-6">
+                        <div className="flex flex-col items-center gap-2 text-center">
+                        <h3 className="text-xl font-bold tracking-tight">
+                            Aucun produit disponible pour le moment
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                            Revenez bientôt pour découvrir nos offres.
+                        </p>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
           </div>
 
         </div>
