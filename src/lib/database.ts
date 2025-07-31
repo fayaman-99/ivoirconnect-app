@@ -22,7 +22,7 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    // Start with the product data from the form.
+    // Start with a copy of the product data from the form.
     const dataToSave: Partial<Product> = { ...productData };
 
     // 1. Handle image upload if a new file is provided.
@@ -327,5 +327,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
