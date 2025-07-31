@@ -21,11 +21,13 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
   const router = useRouter()
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
+    setLoading(true)
     try {
       await signInWithEmailAndPassword(auth, email, password)
       router.push("/dashboard")
@@ -36,6 +38,8 @@ export default function LoginPage() {
         setError("Une erreur est survenue. Veuillez réessayer.")
       }
       console.error(err)
+    } finally {
+        setLoading(false)
     }
   }
 
@@ -65,6 +69,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={loading}
               />
             </div>
             <div className="grid gap-2">
@@ -77,13 +82,20 @@ export default function LoginPage() {
                 required 
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                disabled={loading}
               />
             </div>
             {error && <p className="text-red-500 text-sm">{error}</p>}
-            <Button type="submit" className="w-full">
-              Se connecter
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Connexion..." : "Se connecter"}
             </Button>
           </form>
+           <div className="mt-4 text-center text-sm">
+            Vous n'avez pas de compte ?{" "}
+            <Link href="/signup" className="underline">
+              S'inscrire
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

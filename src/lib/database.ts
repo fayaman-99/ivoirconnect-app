@@ -10,6 +10,22 @@ interface EstablishmentSettings {
     logoPath?: string;
 }
 
+/**
+ * Crée un document initial pour un nouvel établissement lors de l'inscription.
+ */
+export const createInitialEstablishment = async (userId: string): Promise<void> => {
+    const docRef = doc(db, "establishments", userId);
+    const initialData: EstablishmentSettings = {
+        name: "Mon Établissement", // Nom par défaut
+        description: "",
+        hours: "",
+        logoUrl: "",
+        logoPath: "",
+    };
+    await setDoc(docRef, initialData);
+};
+
+
 export const saveEstablishmentSettings = async (
     userId: string, 
     settings: { name: string; description: string; hours: string; logoFile: File | null }
@@ -25,20 +41,16 @@ export const saveEstablishmentSettings = async (
         let newLogoUrl = currentData?.logoUrl;
         let newLogoPath = currentData?.logoPath;
 
-        // Si un nouveau fichier est fourni, on gère la logique d'upload et de suppression de l'ancien.
         if (settings.logoFile) {
-            // 1. Télécharger la nouvelle image D'ABORD.
             const { url, path } = await uploadLogoImage(userId, settings.logoFile);
             newLogoUrl = url;
             newLogoPath = path;
 
-            // 2. Si un ancien logo existait ET que le nouveau téléchargement a réussi, on le supprime.
-            if (oldLogoPath) {
+            if (oldLogoPath && oldLogoPath !== newLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
                 } catch (error) {
-                    console.error("Impossible de supprimer l'ancien logo (il n'existait peut-être pas ou l'accès est refusé):", error);
-                    // On ne bloque pas le processus si la suppression échoue, le plus important est que le nouveau logo soit enregistré.
+                    console.error("Impossible de supprimer l'ancien logo :", error);
                 }
             }
         }
@@ -51,14 +63,13 @@ export const saveEstablishmentSettings = async (
             logoPath: newLogoPath,
         };
         
-        // 3. Mettre à jour Firestore avec les informations finales (nouvelles ou anciennes).
         await setDoc(docRef, dataToSave, { merge: true });
         
         return { newLogoUrl: newLogoUrl };
 
     } catch (error) {
         console.error("Erreur lors de la sauvegarde des paramètres :", error);
-        throw error; // Fait remonter l'erreur pour que l'UI puisse réagir
+        throw error;
     }
 };
 
