@@ -144,12 +144,14 @@ export default function DashboardProductsPage() {
   };
   
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    if (file) {
       console.log("[PAGE] Image file selected:", file);
+      if (file instanceof File) {
+        console.log("[PAGE] Confirmed: imageFile is an instance of File.");
+      }
       setImageFile(file);
-      // Create a temporary URL for the preview
-      setImagePreview(URL.createObjectURL(file));
+      setPreviewURL(URL.createObjectURL(file));
     }
   };
 
@@ -228,10 +230,7 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     console.log("[PAGE] Form submitted. Image file:", imageFile);
-    if(imageFile) {
-        console.log("[PAGE] Is imageFile a File instance?", imageFile instanceof File);
-    }
-
+    
     if (!currentUser) {
         toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
         return;
@@ -244,16 +243,9 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      // Si on édite, on passe l'ID, sinon null
       const productId = editingProduct ? editingProduct.id : null;
-      // Les données à sauvegarder sont celles du formulaire
       const dataToSave = { ...productForm };
 
-      // Si c'est une mise à jour, on inclut le chemin de l'image existante pour une suppression éventuelle
-      if (editingProduct) {
-        dataToSave.imagePath = editingProduct.imagePath;
-      }
-      
       await saveProduct(currentUser.uid, dataToSave, imageFile, productId);
         
       toast({ 

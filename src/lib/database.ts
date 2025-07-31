@@ -19,38 +19,45 @@ export async function saveProduct(
     imageFile: File | null,
     productId: string | null
 ) {
-    console.log("[DB] saveProduct called for", productId ? `product ${productId}` : "new product");
     if (!userId) {
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
     
-    const dataToSave: Partial<Product> = { ...productData };
+    let imageUrl = productData.imageUrl;
+    let imagePath = productData.imagePath;
 
     // Étape 1 : Si un nouveau fichier image est fourni, le téléverser.
-    if (imageFile && imageFile instanceof File) {
+    if (imageFile) {
         console.log("[DB] Image file is present, starting upload...");
         // S'il s'agit d'une mise à jour et qu'une ancienne image existait, on la supprime.
-        if (productId && productData.imagePath) {
-            console.log("[DB] Deleting old image:", productData.imagePath);
-            await deleteImage(productData.imagePath).catch(err => {
+        if (productId && imagePath) {
+            console.log("[DB] Deleting old image:", imagePath);
+            try {
+                await deleteImage(imagePath);
+            } catch(err) {
                 console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
-            });
+            }
         }
         
         // Téléverser la nouvelle image.
         const uploadResult = await uploadProductImage(imageFile, userId);
         console.log("[DB] Upload successful. URL:", uploadResult.url, "Path:", uploadResult.path);
-        dataToSave.imageUrl = uploadResult.url;
-        dataToSave.imagePath = uploadResult.path;
+        imageUrl = uploadResult.url;
+        imagePath = uploadResult.path;
     }
     
-    // Étape 2 : Préparer les autres données pour Firestore.
+    // Étape 2 : Préparer les données pour Firestore.
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // Assurer que le prix est un nombre
-    dataToSave.price = Number(dataToSave.price) || 0;
-    
-    // Mettre à jour le nom de la catégorie
+    const dataToSave: Partial<Product> = {
+        ...productData,
+        imageUrl,
+        imagePath,
+        price: Number(productData.price) || 0,
+        updatedAt: serverTimestamp(),
+    };
+
+    // Mettre à jour le nom de la catégorie pour la cohérence
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
@@ -66,7 +73,6 @@ export async function saveProduct(
         
         dataToSave.position = lastPosition + 1;
         dataToSave.createdAt = serverTimestamp();
-        dataToSave.updatedAt = serverTimestamp();
         
         const docRef = await addDoc(productsCollection, dataToSave);
         console.log("[DB] New product created with ID:", docRef.id);
@@ -74,7 +80,6 @@ export async function saveProduct(
     } else { // Mise à jour
         console.log(`[DB] Updating product with ID: ${productId} in Firestore.`);
         const productRef = doc(productsCollection, productId);
-        dataToSave.updatedAt = serverTimestamp();
         
         // On ne veut pas sauvegarder l'ID dans le document lui-même
         delete (dataToSave as any).id;
