@@ -5,11 +5,7 @@ import { app } from "./firebase";
 const storage = getStorage(app);
 
 /**
- * Téléverse une image de produit sur Firebase Storage.
- * @param userId - L'ID de l'utilisateur/propriétaire.
- * @param file - Le fichier (File) à téléverser.
- * @param folder - Le dossier de destination ('products', 'logos', etc.).
- * @returns Une promesse qui se résout avec un objet contenant l'URL et le chemin du fichier.
+ * @deprecated Use uploadImage from lib/database.ts instead
  */
 export const uploadProductImage = async (userId: string, file: File, folder: 'products' | 'logos'): Promise<{ url: string, path: string }> => {
     if (!file) {
@@ -44,7 +40,7 @@ export const uploadProductImage = async (userId: string, file: File, folder: 'pr
 
 
 /**
- * Supprime un fichier de Firebase Storage en utilisant son chemin complet.
+ * @deprecated Use actions or direct calls with a ref instead.
  */
 export const deleteFileByPath = async (path: string) => {
     if (!path) return; 

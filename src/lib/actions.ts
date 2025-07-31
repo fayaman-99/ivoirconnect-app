@@ -2,9 +2,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "./firebase";
+import { db, storage } from "./firebase";
 import { doc, setDoc, serverTimestamp, getDoc, collection, deleteDoc } from "firebase/firestore";
-import { uploadProductImage, deleteFileByPath } from "./storage";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { Product } from "./database";
 
 // Type pour les données venant du formulaire
@@ -46,16 +46,23 @@ export async function saveProductAction(formData: FormData) {
             // Si c'est une mise à jour et qu'une nouvelle image est fournie, supprimer l'ancienne.
             if (id && imagePath) {
                  try {
-                    await deleteFileByPath(imagePath);
+                    const oldImageRef = ref(storage, imagePath);
+                    await deleteObject(oldImageRef);
                 } catch (e) {
                     console.warn("L'ancienne image n'a pas pu être supprimée (peut-être déjà effacée) :", e);
                 }
             }
+            
+            // Crée un nom de fichier unique pour éviter les conflits
+            const path = `products/${userId}/${Date.now()}_${file.name}`;
+            const storageRef = ref(storage, path);
+            
+            // Ajout des métadonnées pour le type de contenu, crucial pour que le navigateur comprenne le fichier
+            const metadata = { contentType: file.type };
 
-            // Téléverser la nouvelle image
-            const uploadResult = await uploadProductImage(userId, imageFile, 'products');
-            imageUrl = uploadResult.url;
-            imagePath = uploadResult.path;
+            const snapshot = await uploadBytes(storageRef, imageFile, metadata);
+            imageUrl = await getDownloadURL(snapshot.ref);
+            imagePath = path;
         }
 
         // --- PRÉPARATION DES DONNÉES FIRESTORE ---
@@ -116,7 +123,8 @@ export async function deleteProductAction(productId: string, userId: string) {
 
         // Supprimer l'image associée s'il y en a une
         if (product.imagePath) {
-            await deleteFileByPath(product.imagePath);
+            const imageRef = ref(storage, product.imagePath);
+            await deleteObject(imageRef);
         }
 
         // Supprimer le document Firestore

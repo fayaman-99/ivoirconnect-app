@@ -1,7 +1,7 @@
 
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc } from "firebase/firestore";
-import { db } from "./firebase";
-import { uploadProductImage, deleteFileByPath } from "./storage";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { db, storage } from "./firebase";
 
 // --- Interfaces ---
 export interface EstablishmentSettings {
@@ -72,13 +72,14 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData?.logoPath;
 
         if (settings.logoFile) {
-            const { url, path } = await uploadProductImage(userId, settings.logoFile, 'logos');
+            const { url, path } = await uploadImage(userId, settings.logoFile, 'logos');
             newLogoUrl = url;
             newLogoPath = path;
 
             if (oldLogoPath && oldLogoPath !== newLogoPath) {
                 try {
-                    await deleteFileByPath(oldLogoPath);
+                    const oldLogoRef = ref(storage, oldLogoPath);
+                    await deleteObject(oldLogoRef);
                 } catch (error) {
                     console.warn("Impossible de supprimer l'ancien logo :", error);
                 }
@@ -187,10 +188,35 @@ export const deleteProduct = async (userId: string, productId: string): Promise<
     
     // Supprimer l'image si elle existe
     if (product?.imagePath) {
-        await deleteFileByPath(product.imagePath);
+        const imageRef = ref(storage, product.imagePath);
+        await deleteObject(imageRef);
     }
     
     // Supprimer le document du produit
     const docRef = doc(db, "establishments", userId, "products", productId);
     await deleteDoc(docRef);
+};
+
+
+// --- Fonction générique pour le téléversement d'image ---
+export const uploadImage = async (userId: string, file: File, folder: 'products' | 'logos'): Promise<{ url: string, path: string }> => {
+    if (!file) {
+        throw new Error("Aucun fichier fourni pour le téléversement.");
+    }
+    if (!userId) {
+        throw new Error("L'ID utilisateur est requis pour le téléversement.");
+    }
+
+    const path = `${folder}/${userId}/${Date.now()}_${file.name}`;
+    const storageRef = ref(storage, path);
+    
+    try {
+        const metadata = { contentType: file.type };
+        const snapshot = await uploadBytes(storageRef, file, metadata);
+        const url = await getDownloadURL(snapshot.ref);
+        return { url, path };
+    } catch (error) {
+        console.error(`Erreur lors du téléversement du fichier ${file.name}:`, error);
+        throw new Error(`Le téléversement de l'image "${file.name}" a échoué.`);
+    }
 };
