@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useTransition } from "react"
 import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,36 +19,25 @@ import {
     addCategory,
     addProduct,
     getCategoriesAndProducts,
-    CategoryWithProducts
+    CategoryWithProducts,
+    ProductData
 } from "@/lib/database"
 import { PlusCircle } from "lucide-react"
 
-// --- Formulaire d'ajout de catégorie ---
-function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) => void }) {
-    const [name, setName] = useState("")
-    const [isLoading, setIsLoading] = useState(false)
-    const { user } = useAuth()
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!name.trim() || !user) return
-        
-        setIsLoading(true)
-        try {
-            await addCategory(user.uid, name.trim())
-            alert("Catégorie ajoutée !")
-            setName("") // Reset name after successful submission
-            onCategoryAdded(name.trim()) // Notifier le parent de rafraîchir
-        } catch (error) {
-            console.error(error)
-            alert("Erreur lors de l'ajout de la catégorie.")
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
+// --- Formulaire d'ajout de catégorie (Composant contrôlé) ---
+function AddCategoryForm({ 
+    onSubmit, 
+    isLoading,
+    name,
+    setName
+} : { 
+    onSubmit: (e: React.FormEvent) => Promise<void>, 
+    isLoading: boolean,
+    name: string,
+    setName: (name: string) => void
+}) {
     return (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={onSubmit}>
             <Card>
                 <CardHeader>
                     <CardTitle>Nouvelle Catégorie</CardTitle>
@@ -63,6 +52,7 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) 
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Ex: Boissons, Plats chauds..."
                             required
+                            disabled={isLoading}
                         />
                     </div>
                 </CardContent>
@@ -76,140 +66,58 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) 
     )
 }
 
-
-// --- Formulaire d'ajout de produit ---
-function AddProductForm({ categories, onProductAdded }: { categories: CategoryWithProducts[], onProductAdded: () => void }) {
-    const { user } = useAuth()
-    const [name, setName] = useState("")
-    const [description, setDescription] = useState("")
-    const [price, setPrice] = useState("")
-    const [categoryId, setCategoryId] = useState("")
-    const [isLoading, setIsLoading] = useState(false)
-
-    useEffect(() => {
-        if (categories.length > 0 && !categoryId) {
-            setCategoryId(categories[0].id)
-        }
-    }, [categories, categoryId])
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!user || !name.trim() || !price || !categoryId) {
-            alert("Veuillez remplir tous les champs obligatoires.")
-            return
-        }
-        setIsLoading(true)
-        try {
-            await addProduct(user.uid, {
-                name,
-                description,
-                price: parseFloat(price),
-                categoryId,
-                imageUrl: "",
-                imagePath: ""
-            })
-            alert("Produit ajouté !")
-            setName("")
-            setDescription("")
-            setPrice("")
-            onProductAdded()
-        } catch (error) {
-            console.error(error)
-            alert("Erreur lors de l'ajout du produit.")
-        } finally {
-            setIsLoading(false)
-        }
-    }
-    
-    if (categories.length === 0) {
-        return (
-             <Card>
-                <CardHeader>
-                    <CardTitle>Ajouter un Produit</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-sm text-muted-foreground">
-                        Vous devez d'abord créer au moins une catégorie avant de pouvoir ajouter un produit.
-                    </p>
-                </CardContent>
-            </Card>
-        )
-    }
-
-    return (
-        <form onSubmit={handleSubmit}>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Nouveau Produit</CardTitle>
-                    <CardDescription>Ajoutez un nouvel article à votre menu.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="product-category">Catégorie</Label>
-                        <select
-                            id="product-category"
-                            value={categoryId}
-                            onChange={(e) => setCategoryId(e.target.value)}
-                            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            required
-                        >
-                            {categories.map(cat => (
-                                <option key={cat.id} value={cat.id}>{cat.name}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="product-name">Nom du produit</Label>
-                        <Input id="product-name" value={name} onChange={(e) => setName(e.target.value)} required />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="product-price">Prix (en FCFA)</Label>
-                        <Input id="product-price" type="number" value={price} onChange={(e) => setPrice(e.target.value)} required />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="product-description">Description (facultatif)</Label>
-                        <Textarea id="product-description" value={description} onChange={(e) => setDescription(e.target.value)} />
-                    </div>
-                </CardContent>
-                <CardFooter>
-                     <Button type="submit" disabled={isLoading}>
-                        {isLoading ? "Ajout..." : "Ajouter le produit"}
-                    </Button>
-                </CardFooter>
-            </Card>
-        </form>
-    )
-}
-
 // --- Page principale des produits ---
 export default function ProductsPage() {
     const { user } = useAuth()
     const [data, setData] = useState<CategoryWithProducts[]>([])
-    const [isLoading, setIsLoading] = useState(true)
+    const [pageIsLoading, setPageIsLoading] = useState(true)
     const [showCategoryForm, setShowCategoryForm] = useState(false)
     const [showProductForm, setShowProductForm] = useState(false)
 
+    // State pour le formulaire de catégorie
+    const [categoryName, setCategoryName] = useState("")
+    const [isSubmittingCategory, setIsSubmittingCategory] = useState(false)
+
+    // State pour le formulaire de produit (à venir)
+
     const fetchData = async () => {
         if (!user) return
-        setIsLoading(true)
+        setPageIsLoading(true)
         try {
             const categoriesAndProducts = await getCategoriesAndProducts(user.uid)
             setData(categoriesAndProducts)
         } catch (error) {
             console.error("Erreur lors de la récupération des données:", error)
         } finally {
-            setIsLoading(false)
+            setPageIsLoading(false)
         }
     }
 
     useEffect(() => {
        if(user) {
          fetchData()
+       } else {
+         setPageIsLoading(false);
        }
     }, [user])
 
-    const handleDataChanged = () => {
-        fetchData();
+    const handleCategorySubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!categoryName.trim() || !user) return
+        
+        setIsSubmittingCategory(true)
+        try {
+            await addCategory(user.uid, categoryName.trim())
+            alert("Catégorie ajoutée !")
+            setCategoryName("") // Reset le champ
+            setShowCategoryForm(false); // Masque le formulaire
+            await fetchData() // Rafraîchit les données
+        } catch (error) {
+            console.error(error)
+            alert("Erreur lors de l'ajout de la catégorie.")
+        } finally {
+            setIsSubmittingCategory(false)
+        }
     }
     
     return (
@@ -218,25 +126,43 @@ export default function ProductsPage() {
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
                 <div className="flex gap-2">
                      <Button onClick={() => { setShowCategoryForm(!showCategoryForm); setShowProductForm(false); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Ajouter une catégorie
+                        <PlusCircle className="mr-2 h-4 w-4" /> 
+                        {showCategoryForm ? "Annuler" : "Ajouter une catégorie"}
                     </Button>
-                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0 && !showCategoryForm}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Ajouter un produit
+                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> 
+                        {showProductForm ? "Annuler" : "Ajouter un produit"}
                     </Button>
                 </div>
             </div>
 
-            {showCategoryForm && <AddCategoryForm onCategoryAdded={handleDataChanged} />}
-            {showProductForm && <AddProductForm categories={data} onProductAdded={handleDataChanged} />}
+            {showCategoryForm && (
+                <AddCategoryForm 
+                    onSubmit={handleCategorySubmit}
+                    isLoading={isSubmittingCategory}
+                    name={categoryName}
+                    setName={setCategoryName}
+                />
+            )}
+            
+            {/* Le formulaire produit sera ajouté ici */}
+            {showProductForm && (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Nouveau Produit</CardTitle>
+                        <CardDescription>Bientôt disponible !</CardDescription>
+                    </CardHeader>
+                </Card>
+            )}
 
-            {isLoading ? (
+            {pageIsLoading ? (
                 <p>Chargement des produits...</p>
-            ) : data.length === 0 && !showCategoryForm && !showProductForm ? (
+            ) : data.length === 0 && !showCategoryForm ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm py-12">
                     <div className="flex flex-col items-center gap-1 text-center">
                         <h3 className="text-2xl font-bold tracking-tight">Vous n'avez aucun produit</h3>
                         <p className="text-sm text-muted-foreground">
-                            Commencez par ajouter une catégorie, puis vos produits.
+                            Commencez par ajouter une catégorie pour pouvoir ensuite ajouter vos produits.
                         </p>
                     </div>
                 </div>

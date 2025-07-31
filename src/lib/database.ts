@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { uploadLogoImage, deleteFileByPath } from "./storage";
 
 // --- Interfaces ---
-interface EstablishmentSettings {
+export interface EstablishmentSettings {
     name: string;
     description: string;
     hours: string;
@@ -11,13 +11,13 @@ interface EstablishmentSettings {
     logoPath?: string;
 }
 
-interface Category {
+export interface Category {
     id: string;
     name: string;
     order: number;
 }
 
-interface Product {
+export interface Product {
     id: string;
     name: string;
     description: string;
@@ -129,23 +129,27 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 /**
  * Ajoute une nouvelle catégorie pour un établissement.
  */
-export const addCategory = async (userId: string, name: string): Promise<void> => {
+export const addCategory = async (userId: string, name: string): Promise<string> => {
+    if (!userId || !name) throw new Error("User ID and category name are required.");
     const categoriesCol = collection(db, "establishments", userId, "categories");
     // Pour l'ordre, on compte simplement le nb de catégories existantes
     const snapshot = await getDocs(categoriesCol);
-    await addDoc(categoriesCol, { name, order: snapshot.size });
+    const docRef = await addDoc(categoriesCol, { name, order: snapshot.size });
+    return docRef.id;
 };
 
-type ProductData = Omit<Product, 'id' | 'order'>;
+export type ProductData = Omit<Product, 'id' | 'order'>;
 
 /**
  * Ajoute un nouveau produit pour un établissement.
  */
-export const addProduct = async (userId: string, productData: ProductData): Promise<void> => {
+export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
+    if (!userId) throw new Error("User ID is required.");
     const productsCol = collection(db, "establishments", userId, "products");
     const q = query(productsCol, where("categoryId", "==", productData.categoryId));
     const snapshot = await getDocs(q);
-    await addDoc(productsCol, { ...productData, order: snapshot.size });
+    const docRef = await addDoc(productsCol, { ...productData, order: snapshot.size });
+    return docRef.id;
 };
 
 
@@ -153,6 +157,7 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
  */
 export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
+    if (!userId) return [];
     // 1. Récupérer les catégories
     const categoriesCol = collection(db, "establishments", userId, "categories");
     const categoriesQuery = query(categoriesCol, orderBy("order"));
