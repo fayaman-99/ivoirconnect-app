@@ -1,4 +1,4 @@
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp,getCountFromServer } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
@@ -34,9 +34,12 @@ export async function saveProduct(
             await updateDoc(productRef, productData);
         } else {
             // Create new product
+            const snapshot = await getCountFromServer(productsCollection);
+            const count = snapshot.data().count;
+
             const newProductData = {
                 ...productData,
-                position: Date.now(),
+                position: count,
                 createdAt: serverTimestamp() as Timestamp,
             };
             await addDoc(productsCollection, newProductData);

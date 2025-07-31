@@ -309,7 +309,6 @@ export default function DashboardProductsPage() {
   }
 
   const handleOpenProductDialog = (product: Product | null) => {
-    const sortedCats = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
     if (product) {
       setEditingProduct(product);
       setProductForm({
@@ -322,6 +321,7 @@ export default function DashboardProductsPage() {
       });
       setImagePreview(product.imageUrl || null);
     } else {
+      const sortedCats = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
       setEditingProduct(null);
       setProductForm({
         ...initialFormState,
@@ -502,13 +502,7 @@ export default function DashboardProductsPage() {
                       </form>
                     </DialogContent>
                 </Dialog>
-                <Dialog open={isProductDialogOpen} onOpenChange={(isOpen) => {
-                  if (!isOpen) {
-                    resetProductDialog();
-                  } else {
-                    setIsProductDialogOpen(true);
-                  }
-                }}>
+                <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
                     <DialogTrigger asChild>
                          <Button size="sm" className="gap-1" onClick={() => handleOpenProductDialog(null)}>
                             <PlusCircle className="h-3.5 w-3.5" />
