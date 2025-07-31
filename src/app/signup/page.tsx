@@ -35,7 +35,7 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password)
       const user = userCredential.user
 
-      // 2. Créer le document initial dans Firestore
+      // 2. Créer le document initial dans Firestore (le pont)
       await createInitialEstablishment(user.uid)
 
       // 3. Rediriger vers le tableau de bord
