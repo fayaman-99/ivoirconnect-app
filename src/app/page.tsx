@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ShoppingBasket, Sparkles, ClipboardList, Bot, MessageCircle } from "lucide-react";
+import { ShoppingBasket, Sparkles, ClipboardList, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { createRegistrationRequest, type State } from './actions';
 import { useToast } from "@/components/ui/use-toast";
@@ -156,15 +156,6 @@ export default function Home() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">Un tableau de bord simple et intuitif pour suivre toutes vos commandes en temps réel.</p>
-                </CardContent>
-              </Card>
-               <Card className="h-full">
-                <CardHeader>
-                  <Bot className="h-8 w-8 text-accent" />
-                  <CardTitle>Chatbot Intelligent</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">Offrez un support client instantané et répondez aux questions fréquentes de vos clients 24/7 grâce à un assistant virtuel.</p>
                 </CardContent>
               </Card>
               <Card className="h-full">
