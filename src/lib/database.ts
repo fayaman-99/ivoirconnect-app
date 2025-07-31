@@ -5,13 +5,14 @@ import { uploadLogoImage, deleteFileByPath } from "./storage";
 interface EstablishmentSettings {
     name: string;
     description: string;
+    hours: string;
     logoUrl?: string;
     logoPath?: string;
 }
 
 export const saveEstablishmentSettings = async (
     userId: string, 
-    settings: { name: string; description: string; logoFile: File | null }
+    settings: { name: string; description: string; hours: string; logoFile: File | null }
 ): Promise<{ newLogoUrl?: string }> => {
     const docRef = doc(db, "establishments", userId);
 
@@ -24,15 +25,13 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData.logoPath;
 
         if (settings.logoFile) {
-            // Si un ancien logo existe, le supprimer.
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
                 } catch (error) {
-                    console.error("Impossible de supprimer l'ancien logo (il n'existe peut-être pas ou les permissions sont insuffisantes):", error)
+                    console.error("Impossible de supprimer l'ancien logo :", error)
                 }
             }
-            // Téléverser le nouveau logo
             const { url, path } = await uploadLogoImage(userId, settings.logoFile);
             newLogoUrl = url;
             newLogoPath = path;
@@ -41,6 +40,7 @@ export const saveEstablishmentSettings = async (
         const dataToSave: EstablishmentSettings = {
             name: settings.name,
             description: settings.description,
+            hours: settings.hours,
             logoUrl: newLogoUrl,
             logoPath: newLogoPath,
         };

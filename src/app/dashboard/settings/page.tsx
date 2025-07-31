@@ -14,18 +14,24 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getEstablishmentSettings, saveEstablishmentSettings } from "@/lib/database"
+import { Copy, ExternalLink } from "lucide-react"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
+  const [hours, setHours] = useState("")
   const [logo, setLogo] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
+  const [publicUrl, setPublicUrl] = useState("")
 
   useEffect(() => {
     if (user) {
+      const url = `${window.location.origin}/menu/${user.uid}`
+      setPublicUrl(url)
+
       const fetchSettings = async () => {
         setInitialLoading(true);
         try {
@@ -33,6 +39,7 @@ export default function SettingsPage() {
           if (settings) {
             setName(settings.name || "");
             setDescription(settings.description || "");
+            setHours(settings.hours || "");
             setLogoPreview(settings.logoUrl || null);
           }
         } catch (error) {
@@ -57,11 +64,10 @@ export default function SettingsPage() {
     }
     setIsLoading(true)
     try {
-      const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, logoFile: logo })
-      // Si un nouveau logo a été uploadé, met à jour l'aperçu avec la nouvelle URL permanente
+      const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, hours, logoFile: logo })
       if(newLogoUrl) {
         setLogoPreview(newLogoUrl);
-        setLogo(null); // Réinitialise le fichier en attente après l'upload
+        setLogo(null);
       }
       alert("Paramètres enregistrés avec succès !")
     } catch (error) {
@@ -76,9 +82,13 @@ export default function SettingsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
       setLogo(file)
-      // Crée un aperçu local temporaire
       setLogoPreview(URL.createObjectURL(file));
     }
+  }
+
+  const handleCopyUrl = () => {
+    navigator.clipboard.writeText(publicUrl)
+    alert("Lien copié dans le presse-papiers !")
   }
   
   if (initialLoading) {
@@ -87,11 +97,33 @@ export default function SettingsPage() {
 
   return (
     <div className="grid gap-6">
+       <Card>
+        <CardHeader>
+            <CardTitle>Votre Lien Public</CardTitle>
+            <CardDescription>
+                C'est le lien unique de votre menu digital que vous pouvez partager avec vos clients.
+            </CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="flex w-full items-center space-x-2">
+                <Input value={publicUrl} readOnly />
+                <Button variant="secondary" size="icon" onClick={handleCopyUrl} aria-label="Copier le lien">
+                    <Copy className="h-4 w-4" />
+                </Button>
+                <Button variant="secondary" size="icon" asChild>
+                    <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Voir la page">
+                        <ExternalLink className="h-4 w-4" />
+                    </a>
+                </Button>
+            </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
-          <CardTitle>Paramètres de l'établissement</CardTitle>
+          <CardTitle>Informations sur l'établissement</CardTitle>
           <CardDescription>
-            Gérez les informations de votre établissement. Celles-ci seront visibles par vos clients.
+            Gérez les informations de base de votre établissement.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -121,6 +153,16 @@ export default function SettingsPage() {
               {logoPreview && <img src={logoPreview} alt="Aperçu du logo" className="w-32 h-32 object-cover rounded-md" />}
               <Input id="logo" type="file" className="w-full" onChange={handleLogoChange} accept="image/*" />
               <p className="text-sm text-muted-foreground">Téléchargez le logo de votre établissement.</p>
+            </div>
+             <div className="grid gap-3">
+              <Label htmlFor="hours">Horaires d'ouverture</Label>
+              <Textarea
+                id="hours"
+                placeholder="Ex: Lundi - Vendredi: 9h - 18h..."
+                className="w-full"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+              />
             </div>
             <Button type="submit" disabled={isLoading || authLoading}>
               {isLoading ? 'Enregistrement...' : 'Enregistrer les modifications'}
