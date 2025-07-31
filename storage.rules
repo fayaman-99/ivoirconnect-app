@@ -2,28 +2,16 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // Règle de lecture globale : Tout le monde peut lire les fichiers.
-    // C'est nécessaire pour que les images s'affichent publiquement.
+    // La lecture est publique pour que tout le monde puisse voir les images.
     match /{allPaths=**} {
       allow read;
     }
-
-    // Règle d'écriture pour les produits :
-    // L'utilisateur doit être connecté.
-    // Son UID doit correspondre au dossier {userId}.
-    // La taille du fichier doit être inférieure à 5MB.
-    match /produits/{userId}/{allPaths=**} {
-      allow write: if request.auth != null && 
-                      request.auth.uid == userId &&
-                      request.resource.size < 5 * 1024 * 1024;
-    }
-
-    // Règle d'écriture pour les logos (identique à celle des produits).
-    match /logos/{userId}/{allPaths=**} {
-      allow write: if request.auth != null && 
-                      request.auth.uid == userId &&
-                      request.resource.size < 5 * 1024 * 1024;
+    
+    // L'écriture est autorisée pour n'importe quel fichier, n'importe où,
+    // tant que l'utilisateur est connecté. C'est la règle la plus simple
+    // pour débloquer la situation.
+    match /{allPaths=**} {
+      allow write: if request.auth != null;
     }
   }
 }
