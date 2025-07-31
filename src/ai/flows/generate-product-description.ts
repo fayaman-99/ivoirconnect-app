@@ -38,6 +38,7 @@ const prompt = ai.definePrompt({
     name: 'generateDescriptionPrompt',
     input: {schema: GenerateDescriptionInputSchema},
     output: {schema: GenerateDescriptionOutputSchema},
+    model: googleAI.model('gemini-1.5-flash'),
     prompt: `Tu es un expert en marketing pour les restaurants et commerces en Côte d'Ivoire.
     
     Génère une description de produit courte, percutante et appétissante (maximum 2-3 phrases) pour le produit suivant.
@@ -56,7 +57,7 @@ const generateDescriptionFlow = ai.defineFlow(
     outputSchema: GenerateDescriptionOutputSchema,
   },
   async (input) => {
-    const {output} = await prompt(input, { model: googleAI.model('gemini-1.5-flash') });
+    const {output} = await prompt(input);
     if (!output) {
       throw new Error('La génération de la description a échoué.');
     }
