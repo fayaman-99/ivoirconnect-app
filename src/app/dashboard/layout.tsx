@@ -1,11 +1,13 @@
+
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
   Home,
   LineChart,
+  LogOut,
   Package,
   Package2,
   Settings,
@@ -13,6 +15,8 @@ import {
   Users,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { signOut } from "firebase/auth"
+import { auth } from "@/lib/firebase"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,12 +28,24 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
+  const router = useRouter()
 
   const navLinks = [
     { href: "/dashboard", label: "Commandes", icon: ShoppingCart },
     { href: "/dashboard/products", label: "Produits", icon: Package },
     { href: "/dashboard/settings", label: "Paramètres", icon: Settings },
   ]
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth)
+      // La redirection sera gérée par AuthProvider
+      router.push('/login')
+    } catch (error) {
+      console.error("Erreur lors de la déconnexion:", error)
+      alert("Une erreur est survenue lors de la déconnexion.")
+    }
+  }
 
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -68,7 +84,13 @@ export default function DashboardLayout({
       </div>
       <div className="flex flex-col">
         <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
-            {/* Can be used for mobile nav */}
+            <div className="w-full flex-1">
+                {/* Potentiellement pour un champ de recherche plus tard */}
+            </div>
+             <Button onClick={handleLogout} variant="ghost" size="icon">
+              <LogOut className="h-5 w-5" />
+              <span className="sr-only">Déconnexion</span>
+            </Button>
         </header>
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
           {children}
