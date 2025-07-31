@@ -207,8 +207,6 @@ export default function ProductsPage() {
     }, [user])
 
     const handleDataChanged = () => {
-        setShowCategoryForm(false)
-        setShowProductForm(false)
         fetchData()
     }
     
@@ -220,7 +218,7 @@ export default function ProductsPage() {
                      <Button onClick={() => { setShowCategoryForm(!showCategoryForm); setShowProductForm(false); }}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Ajouter une catégorie
                     </Button>
-                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0}>
+                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0 && !showCategoryForm}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Ajouter un produit
                     </Button>
                 </div>
@@ -241,34 +239,30 @@ export default function ProductsPage() {
                     </div>
                 </div>
             ) : (
-                !showCategoryForm && !showProductForm && (
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        {data.map(category => (
-                            <Card key={category.id}>
-                                <CardHeader>
-                                    <CardTitle>{category.name}</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    {category.products.length > 0 ? (
-                                        <ul className="space-y-2">
-                                            {category.products.map(product => (
-                                                <li key={product.id} className="flex justify-between">
-                                                    <span>{product.name}</span>
-                                                    <span className="font-semibold">{product.price} FCFA</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        ))}
-                    </div>
-                )
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {data.map(category => (
+                        <Card key={category.id}>
+                            <CardHeader>
+                                <CardTitle>{category.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {category.products.length > 0 ? (
+                                    <ul className="space-y-2">
+                                        {category.products.map(product => (
+                                            <li key={product.id} className="flex justify-between">
+                                                <span>{product.name}</span>
+                                                <span className="font-semibold">{product.price} FCFA</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
+                                )}
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
             )}
         </div>
     )
 }
-
-  
