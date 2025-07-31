@@ -40,7 +40,7 @@ export default function ProductsPage() {
     const [pageIsLoading, setPageIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     
-    // --- États pour les formulaires ---
+    // --- États pour l'affichage des formulaires ---
     const [showCategoryForm, setShowCategoryForm] = useState(false)
     const [showProductForm, setShowProductForm] = useState(false)
 
