@@ -44,6 +44,7 @@ export const ai = genkit({
       //     },
       //   ],
       // },
+      jaeger: false,
     },
   },
 });
