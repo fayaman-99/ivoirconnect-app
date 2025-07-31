@@ -4,7 +4,7 @@
 import {genkit, type GenkitPlugin} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
-const plugins: GenkitPlugin[] = [];
+const plugins: any[] = [];
 
 // Only enable the Google AI plugin if the API key is provided.
 // This prevents the application from crashing if the key is not set.
