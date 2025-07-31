@@ -1,3 +1,4 @@
+
 import {
   doc,
   addDoc,
@@ -122,6 +123,7 @@ export async function saveEstablishmentSettings(
     }
   }
 
+  // Generate slug only if it's missing
   if (!dataToSave.slug && dataToSave.name) {
     const slug = dataToSave.name
       .toLowerCase()
@@ -163,18 +165,19 @@ export async function deleteCategory(userId: string, categoryId: string) {
   
   const productSnapshot = await getDocs(q);
   
-  const deletePromises = productSnapshot.docs.map(doc => {
+  // Asynchronously delete all associated images from storage
+  const deleteImagePromises = productSnapshot.docs.map(doc => {
     const productData = doc.data() as Product;
     if (productData.imagePath) {
       return deleteImage(productData.imagePath);
     }
     return Promise.resolve();
   });
-  await Promise.all(deletePromises);
+  await Promise.all(deleteImagePromises);
   
+  // Atomically delete the category and all its product documents
   await runTransaction(db, async (transaction) => {
-    const productsToDeleteSnapshot = await getDocs(q);
-    productsToDeleteSnapshot.docs.forEach((productDoc) => {
+    productSnapshot.docs.forEach((productDoc) => {
         transaction.delete(productDoc.ref);
     });
 
@@ -205,10 +208,12 @@ export async function deleteProduct(userId: string, product: Product) {
   if (!userId || !product.id)
     throw new Error('User ID and Product ID are required.');
 
+  // Delete the image from storage first
   if (product.imagePath) {
     await deleteImage(product.imagePath);
   }
 
+  // Then delete the document from Firestore
   const productRef = doc(db, 'establishments', userId, 'products', product.id);
   await deleteDoc(productRef);
 }
