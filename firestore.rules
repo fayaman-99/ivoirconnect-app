@@ -3,43 +3,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Allow public read of establishment details, categories, and products
-    match /establishments/{establishmentId} {
-      allow read: if true;
-      allow write: if request.auth.uid == establishmentId;
+    // Public read for establishments, products, and categories
+    match /establishments/{userId} {
+      allow read; // Allow public read for menu page
+      allow write: if request.auth != null && request.auth.uid == userId;
 
       match /products/{productId} {
-        allow read: if true;
-        allow write: if request.auth.uid == establishmentId;
+        allow read; // Publicly readable for menu
+        allow write: if request.auth != null && request.auth.uid == userId;
       }
 
       match /categories/{categoryId} {
-        allow read: if true;
-        allow write: if request.auth.uid == establishmentId;
+        allow read; // Publicly readable for menu
+        allow write: if request.auth != null && request.auth.uid == userId;
       }
       
       match /orders/{orderId} {
-        allow create: if true;
-        allow read, update, delete: if request.auth.uid == establishmentId;
+        allow create; // Allow anyone to create an order
+        allow read, update, delete: if request.auth != null && request.auth.uid == userId;
       }
     }
 
-    // Allow anyone to create and write to a chat session,
-    // but only the owner can read the full list or archive.
-    match /chats/{chatId} {
-      allow read: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.size() > 0;
-      allow create: if true;
-      allow update: if true; // allow update for lastMessage etc.
-      
-      match /messages/{messageId} {
-        allow read, create: if true;
-      }
-    }
-    
-    // Allow anyone to submit a registration request.
     match /registrationRequests/{requestId} {
-      allow create: if true;
-      allow read, write, delete: if request.auth != null; // Only authenticated admins
+      allow create;
+      allow read, write: if request.auth != null; // Admin access
+    }
+
+    match /chats/{chatId} {
+      // Owner can see all their chats and messages
+      allow read, update, delete: if request.auth != null && request.auth.uid == resource.data.establishmentId;
+      // Anyone can create a new chat session
+      allow create;
+
+      match /messages/{messageId} {
+        // Owner of establishment can manage all messages
+        allow read, update, delete: if request.auth != null && get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId == request.auth.uid;
+        // The user who started the chat can add messages and read them
+        allow create, read: if request.resource.data.isUser == true;
+      }
     }
   }
 }
