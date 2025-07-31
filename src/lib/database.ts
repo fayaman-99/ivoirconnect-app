@@ -1,7 +1,7 @@
 
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadLogoImage, deleteFileByPath, uploadProductImage } from "./storage";
+import { uploadProductImage, deleteFileByPath } from "./storage";
 
 // --- Interfaces ---
 export interface EstablishmentSettings {
@@ -70,7 +70,9 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData?.logoPath;
 
         if (settings.logoFile) {
-            const { url, path } = await uploadLogoImage(userId, settings.logoFile);
+            // Pour la simplicité, nous utilisons la même fonction que pour les produits,
+            // mais nous pourrions en créer une dédiée `uploadLogoImage` si les chemins doivent différer.
+            const { url, path } = await uploadProductImage(userId, settings.logoFile, 'logos');
             newLogoUrl = url;
             newLogoPath = path;
 
@@ -151,20 +153,41 @@ export type ProductData = {
     description: string;
     price: number;
     categoryId: string;
-    image?: File | null;
+    image: File | null; // Changé pour n'accepter qu'un seul fichier ou null
 };
 
 /**
  * Orchestre l'ajout d'un nouveau produit.
- * 1. Téléverse l'image si elle existe.
- * 2. Sauvegarde les informations du produit (avec l'URL de l'image) dans Firestore.
+ * 1. Si une image est fournie, la téléverse.
+ * 2. Sauvegarde les informations du produit (avec l'URL de l'image si elle existe) dans Firestore.
  */
 export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
     if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
-    
-    // Objet de base avec les données non optionnelles
+
+    let imageUrl: string | undefined = undefined;
+    let imagePath: string | undefined = undefined;
+
+    // Séquence pour l'image :
+    // 1. Vérifier si une image existe dans les données du formulaire.
+    if (productData.image) {
+        try {
+            // 2. Si oui, appeler la fonction de téléversement et attendre le résultat.
+            const uploadResult = await uploadProductImage(userId, productData.image, 'products');
+            
+            // 3. Si le téléversement réussit, stocker les informations de l'image.
+            imageUrl = uploadResult.url;
+            imagePath = uploadResult.path;
+
+        } catch (error) {
+             console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
+            // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
+            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été ajouté.");
+        }
+    }
+
+    // 4. Construire l'objet à sauvegarder.
     const dataToSave: any = {
         name: productData.name,
         description: productData.description || "",
@@ -173,23 +196,13 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         createdAt: serverTimestamp()
     };
 
-    // Gérer le téléversement de l'image si elle existe
-    if (productData.image) {
-        try {
-            const uploadResult = await uploadProductImage(userId, productData.image);
-            // On ajoute les champs d'image uniquement si le téléversement réussit
-            if (uploadResult) {
-                dataToSave.imageUrl = uploadResult.url;
-                dataToSave.imagePath = uploadResult.path;
-            }
-        } catch (error) {
-             console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
-            // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
-            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été ajouté.");
-        }
+    // 5. N'ajouter les champs d'image que s'ils existent.
+    if (imageUrl) {
+        dataToSave.imageUrl = imageUrl;
+        dataToSave.imagePath = imagePath;
     }
-
-    // Ajouter le document produit à Firestore
+    
+    // 6. Ajouter le document produit à Firestore.
     const productsCol = collection(db, "establishments", userId, "products");
     const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;

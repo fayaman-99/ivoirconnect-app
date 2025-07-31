@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from "react"
@@ -71,6 +72,8 @@ export default function SettingsPage() {
         setLogoPreview(`${newLogoUrl}?t=${new Date().getTime()}`);
       }
       setLogo(null); // Réinitialiser le fichier après le téléversement
+      const fileInput = document.getElementById('logo') as HTMLInputElement;
+      if (fileInput) fileInput.value = "";
       alert("Paramètres enregistrés avec succès !")
     } catch (error) {
       console.error("Erreur lors de l'enregistrement :", error)
