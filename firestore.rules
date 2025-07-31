@@ -1,18 +1,17 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Règle pour la collection "establishments"
-    match /establishments/{userId} {
-      
-      // Lecture: Tout le monde peut lire les informations de l'établissement
-      // (Nom, description, horaires, logo) pour afficher les pages de menu publiques.
+    // Les données publiques (menu, infos de l'établissement) sont lisibles par tous.
+    // On vérifie le chemin complet pour inclure les sous-collections comme les produits et catégories.
+    match /establishments/{userId}/{documents=**} {
       allow read: if true;
+    }
 
-      // Écriture (création, mise à jour, suppression):
-      // Seul l'utilisateur authentifié dont l'ID correspond au document
-      // peut écrire dans ce document.
+    // Un utilisateur authentifié ne peut écrire que dans son propre document.
+    // Cela protège les données d'un commerçant contre les modifications par un autre.
+    // La règle s'applique au document principal de l'établissement et à toutes ses sous-collections.
+    match /establishments/{userId}/{documents=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
