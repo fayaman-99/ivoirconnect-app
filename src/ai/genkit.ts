@@ -1,0 +1,41 @@
+/**
+ * @fileOverview Centralized Genkit initialization.
+ */
+import {genkit} from 'genkit';
+import {googleAI} from '@genkit-ai/googleai';
+
+export const ai = genkit({
+  plugins: [
+    googleAI({
+      // The Gemini 1.5 Flash model is a lightweight, fast and multimodal model.
+      // We recommend using this model for production use cases.
+      // For a list of available models, see
+      // https://ai.google.dev/models/gemini
+      model: 'gemini-1.5-flash',
+    }),
+  ],
+  // Log all traces to the console.
+  // In a production app, you would want to configure a different logger.
+  logSinks: ['json'],
+  // OpenTelemetry is used to export traces to a collector.
+  telemetry: {
+    instrumentation: {
+      // Use gRPC with OTLP to export traces to a local collector.
+      // An OTLP collector can then be configured to export traces to a
+      // backend of your choice.
+      // For more information, see https://opentelemetry.io/docs/
+      // an d https://genkit.dev/docs/telemetry/opentelemetry
+      //
+      // In a production app, you would want to configure an OTLP collector.
+      // For this sample, we will not be exporting traces.
+      // otlp: {
+      //   grpc: [
+      //     {
+      //       host: 'localhost',
+      //       port: 4317,
+      //     },
+      //   ],
+      // },
+    },
+  },
+});

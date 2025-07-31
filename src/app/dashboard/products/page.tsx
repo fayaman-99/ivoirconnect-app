@@ -3,7 +3,7 @@
 
 import { useState, useEffect, FormEvent, ChangeEvent } from "react";
 import Image from "next/image";
-import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Trash2, FilePenLine, Tag, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -59,6 +59,7 @@ import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions } from "@/lib/database";
 import { uploadFile } from "@/lib/firebaseUpload";
+import { generateDescription } from "@/ai/flows/generate-product-description";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -92,6 +93,7 @@ export default function DashboardProductsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [movingItemId, setMovingItemId] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -378,6 +380,43 @@ export default function DashboardProductsPage() {
     }
   };
 
+  const handleGenerateDescription = async () => {
+    if (isGenerating || !productForm.name || !productForm.categoryId) {
+        toast({
+            variant: "destructive",
+            title: "Informations manquantes",
+            description: "Veuillez d'abord saisir un nom et une catégorie pour le produit."
+        });
+        return;
+    }
+    
+    setIsGenerating(true);
+    try {
+        const category = categories.find(c => c.id === productForm.categoryId);
+        if (!category) throw new Error("Catégorie non trouvée.");
+
+        const result = await generateDescription({
+            productName: productForm.name,
+            categoryName: category.name
+        });
+        
+        setProductForm(prev => ({...prev, description: result.description}));
+        toast({
+            title: "Description générée !",
+            description: "La description a été ajoutée. Vous pouvez la modifier si nécessaire."
+        });
+    } catch (error: any) {
+        console.error("Error generating description:", error);
+        toast({
+            variant: "destructive",
+            title: "Erreur de l'IA",
+            description: error.message || "Impossible de générer la description."
+        });
+    } finally {
+        setIsGenerating(false);
+    }
+  };
+
 
   const renderLoadingSkeleton = () => (
       <Card>
@@ -509,6 +548,17 @@ export default function DashboardProductsPage() {
                              <div className="grid gap-2">
                                 <div className="flex items-center justify-between">
                                   <Label htmlFor="description">Description</Label>
+                                   <Button 
+                                      type="button" 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="gap-1"
+                                      onClick={handleGenerateDescription}
+                                      disabled={isGenerating || !productForm.name || !productForm.categoryId}
+                                    >
+                                      <Sparkles className="h-3.5 w-3.5" />
+                                      {isGenerating ? "Génération..." : "IA"}
+                                  </Button>
                                 </div>
                                 <Textarea id="description" name="description" placeholder="Description du produit (facultatif)" value={productForm.description} onChange={handleFormInputChange}/>
                             </div>
