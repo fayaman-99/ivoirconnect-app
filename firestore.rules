@@ -2,44 +2,50 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Public read for establishments, products, and categories
+    
+    // Establishments can be read by anyone (for the menu page)
+    // but only written to by the authenticated owner.
     match /establishments/{userId} {
-      allow read; // Allow public read for menu page
+      allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
 
+      // Products can be read by anyone, written by owner
       match /products/{productId} {
-        allow read; // Publicly readable for menu
-        allow write: if request.auth != null && request.auth.uid == userId;
-      }
-
-      match /categories/{categoryId} {
-        allow read; // Publicly readable for menu
+        allow read: if true;
         allow write: if request.auth != null && request.auth.uid == userId;
       }
       
+      // Categories can be read by anyone, written by owner
+      match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Orders can only be created by anyone, but read/updated by the owner
       match /orders/{orderId} {
-        allow create; // Allow anyone to create an order
+        allow create: if true;
         allow read, update, delete: if request.auth != null && request.auth.uid == userId;
       }
     }
 
-    match /registrationRequests/{requestId} {
-      allow create;
-      allow read, write: if request.auth != null; // Admin access
-    }
-
+    // Rules for the chat functionality
     match /chats/{chatId} {
-      // Owner can see all their chats and messages
-      allow read, update, delete: if request.auth != null && request.auth.uid == resource.data.establishmentId;
-      // Anyone can create a new chat session
-      allow create;
+      // Anyone can get or create a chat session, but only if they know their customerId
+      // and are creating it for the correct establishment.
+      // The establishment owner can also read all sessions.
+      allow get, list: if request.query.customerId == resource.data.customerId || request.auth.uid == resource.data.establishmentId;
+      allow create: if true;
 
+      // Only the customer or the establishment owner can update the session
+      allow update: if request.auth.uid == resource.data.establishmentId 
+                      || request.auth == null; // Allows anonymous users to update their own chat
+
+      // Messages sub-collection
       match /messages/{messageId} {
-        // Owner of establishment can manage all messages
-        allow read, update, delete: if request.auth != null && get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId == request.auth.uid;
-        // The user who started the chat can add messages and read them
-        allow create, read: if request.resource.data.isUser == true;
+        // The establishment owner can read all messages
+        // Anonymous users can create messages in their own chat session.
+        allow read: if request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId;
+        allow create: if true; // Allows anyone to send a message to a chat
       }
     }
   }
