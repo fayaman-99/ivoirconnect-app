@@ -265,7 +265,7 @@ export default function DashboardProductsPage() {
     if (!currentUser) return;
     try {
         await dbDeleteProduct(currentUser.uid, product);
-        toast({ title: "Produit supprimé", variant: "destructive" });
+        toast({ title: "Produit supprimé", variant: "default", className: "bg-destructive text-destructive-foreground" });
     } catch (e: any) {
         toast({
             variant: "destructive",
@@ -279,7 +279,7 @@ export default function DashboardProductsPage() {
     if (!currentUser) return;
     try {
       await dbDeleteCategory(currentUser.uid, categoryId);
-      toast({ title: "Catégorie supprimée" });
+      toast({ title: "Catégorie supprimée", variant: "default", className: "bg-destructive text-destructive-foreground" });
     } catch (error: any) {
         toast({ variant: "destructive", title: "Erreur", description: error.message });
     }

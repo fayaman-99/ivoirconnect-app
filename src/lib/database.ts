@@ -21,7 +21,6 @@ import type { Category, Product, Establishment } from '@/types';
 
 /**
  * Creates a new product, handling image upload first.
- * This is a new, robust implementation.
  */
 export async function createProduct(
   userId: string,
@@ -60,7 +59,6 @@ export async function createProduct(
 
 /**
  * Updates an existing product, handling image replacement.
- * This is a new, robust implementation.
  */
 export async function updateProduct(
   userId: string,
@@ -80,11 +78,13 @@ export async function updateProduct(
     const oldProductSnap = await getDoc(productRef);
     const oldImagePath = oldProductSnap.data()?.imagePath;
 
+    // Upload new image first
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
     console.log('[database] New image uploaded:', { url, path });
 
+    // Then delete the old one if it exists
     if (oldImagePath) {
       console.log('[database] Deleting old image:', oldImagePath);
       await deleteImage(oldImagePath);
@@ -106,7 +106,6 @@ export async function updateProduct(
 
 /**
  * Saves establishment settings, handling logo upload first.
- * This is a new, robust implementation.
  */
 export async function saveEstablishmentSettings(
   userId: string,
@@ -124,11 +123,13 @@ export async function saveEstablishmentSettings(
     const docSnap = await getDoc(establishmentRef);
     const oldLogoPath = docSnap.data()?.logoPath;
 
+    // Upload new logo first
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
     dataToSave.logoPath = path;
     console.log('[database] New logo uploaded:', { url, path });
 
+    // Then delete the old one if it exists
     if (oldLogoPath) {
        console.log('[database] Deleting old logo:', oldLogoPath);
        await deleteImage(oldLogoPath);
@@ -149,6 +150,7 @@ export async function saveEstablishmentSettings(
   await setDoc(establishmentRef, dataToSave, { merge: true });
   console.log('[database] Establishment settings saved successfully.');
 }
+
 
 /**
  * Creates a new category for an establishment.
@@ -179,18 +181,21 @@ export async function deleteCategory(userId: string, categoryId: string) {
   
   const productSnapshot = await getDocs(q);
   
-  // Delete images first
-  for (const productDoc of productSnapshot.docs) {
-    const productData = productDoc.data() as Product;
+  // Batch delete images first
+  const deletePromises = productSnapshot.docs.map(doc => {
+    const productData = doc.data() as Product;
     if (productData.imagePath) {
-      await deleteImage(productData.imagePath);
+      return deleteImage(productData.imagePath);
     }
-  }
+    return Promise.resolve();
+  });
+  await Promise.all(deletePromises);
   
   // Use a transaction to delete all product docs and the category doc atomically
   await runTransaction(db, async (transaction) => {
-    const productSnapshotForTransaction = await getDocs(q);
-    productSnapshotForTransaction.docs.forEach((productDoc) => {
+    // We need to re-fetch the products inside the transaction
+    const productsToDeleteSnapshot = await getDocs(q);
+    productsToDeleteSnapshot.docs.forEach((productDoc) => {
         transaction.delete(productDoc.ref);
     });
 
@@ -198,6 +203,7 @@ export async function deleteCategory(userId: string, categoryId: string) {
     transaction.delete(categoryRef);
   });
 }
+
 
 /**
  * Updates a category's name.

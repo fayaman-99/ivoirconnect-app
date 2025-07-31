@@ -57,6 +57,7 @@ export default function DashboardSettingsPage() {
             setFormData(data);
             setLogoPreview(data.logoUrl || null);
           } else {
+             // This case should ideally not happen after signup, but as a fallback
              const defaultData: Partial<Establishment> = { name: user.displayName || 'Mon Établissement', description: '', slug: '', openingHours: '', whatsappNumber: '', logoUrl: '', logoPath: ''};
              setFormData(defaultData);
           }
@@ -72,6 +73,7 @@ export default function DashboardSettingsPage() {
         });
         return () => unsubscribeSnapshot();
       } else {
+        // User is logged out
         setCurrentUser(null);
         setFormData(initialFormData);
         setIsLoading(false);
