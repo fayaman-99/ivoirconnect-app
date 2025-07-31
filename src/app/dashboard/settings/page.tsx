@@ -67,8 +67,8 @@ export default function SettingsPage() {
       const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, hours, logoFile: logo })
       if(newLogoUrl) {
         setLogoPreview(newLogoUrl);
-        setLogo(null);
       }
+      setLogo(null);
       alert("Paramètres enregistrés avec succès !")
     } catch (error) {
       console.error("Erreur lors de l'enregistrement :", error)

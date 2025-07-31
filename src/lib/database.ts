@@ -18,20 +18,27 @@ export const saveEstablishmentSettings = async (
 
     try {
         const docSnap = await getDoc(docRef);
-        const currentData = docSnap.exists() ? docSnap.data() as DocumentData : {};
-        const oldLogoPath = currentData.logoPath;
+        let currentData: EstablishmentSettings | null = null;
+        if(docSnap.exists()){
+            currentData = docSnap.data() as EstablishmentSettings;
+        }
+        
+        const oldLogoPath = currentData?.logoPath;
 
-        let newLogoUrl = currentData.logoUrl;
-        let newLogoPath = currentData.logoPath;
+        let newLogoUrl = currentData?.logoUrl;
+        let newLogoPath = currentData?.logoPath;
 
+        // Si un nouveau fichier est fourni, on le télécharge et on supprime l'ancien
         if (settings.logoFile) {
+            // Supprimer l'ancien logo seulement s'il existe
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
                 } catch (error) {
-                    console.error("Impossible de supprimer l'ancien logo :", error)
+                    console.error("Impossible de supprimer l'ancien logo (il n'existait peut-être pas):", error);
                 }
             }
+            // Télécharger le nouveau logo
             const { url, path } = await uploadLogoImage(userId, settings.logoFile);
             newLogoUrl = url;
             newLogoPath = path;
@@ -47,7 +54,7 @@ export const saveEstablishmentSettings = async (
 
         await setDoc(docRef, dataToSave, { merge: true });
         
-        return { newLogoUrl: settings.logoFile ? newLogoUrl : undefined };
+        return { newLogoUrl: newLogoUrl };
 
     } catch (error) {
         console.error("Erreur lors de la sauvegarde des paramètres :", error);
