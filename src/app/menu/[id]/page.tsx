@@ -35,7 +35,8 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [chatSession, setChatSession] = useState<ChatSession | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -43,8 +44,13 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
     }, [messages]);
 
     useEffect(() => {
-        if (!isOpen) return;
-
+        if (!isOpen) {
+            setChatSession(null);
+            setIsLoading(true);
+            return;
+        }
+        
+        setIsLoading(true);
         const customerId = getAnonymousCustomerId();
         getChatSession(establishment.id, customerId)
             .then(session => {
@@ -52,7 +58,11 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
             })
             .catch(err => {
                 console.error("Failed to start chat session", err);
+            })
+            .finally(() => {
+                setIsLoading(false);
             });
+            
     }, [isOpen, establishment.id]);
 
     useEffect(() => {
@@ -67,11 +77,11 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
 
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim() || !chatSession || isLoading) return;
+        if (!input.trim() || !chatSession || isSending) return;
 
         const userMessage = input;
         setInput('');
-        setIsLoading(true);
+        setIsSending(true);
 
         try {
             await sendMessage(chatSession.id, userMessage, true, establishment);
@@ -86,7 +96,7 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                 timestamp: { toDate: () => new Date() } as any
             }]);
         } finally {
-            setIsLoading(false);
+            setIsSending(false);
         }
     };
 
@@ -110,14 +120,19 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                 </Button>
             </header>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {messages.map((msg) => (
+                {isLoading && (
+                    <div className="flex justify-center items-center h-full">
+                        <p className="text-sm text-muted-foreground">Initialisation du chat...</p>
+                    </div>
+                )}
+                {!isLoading && messages.map((msg) => (
                     <div key={msg.id} className={cn("flex", msg.isUser ? "justify-end" : "justify-start")}>
                         <div className={cn("rounded-lg px-3 py-2 max-w-xs", msg.isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground", msg.isError && "bg-destructive")}>
                             <p className="text-sm">{msg.text}</p>
                         </div>
                     </div>
                 ))}
-                {isLoading && (
+                {isSending && (
                     <div className="flex justify-start">
                          <div className="rounded-lg px-3 py-2 max-w-xs bg-muted text-muted-foreground">
                             <p className="text-sm animate-pulse">...</p>
@@ -133,9 +148,9 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                         onChange={(e) => setInput(e.target.value)}
                         placeholder="Posez votre question..."
                         className="pr-12"
-                        disabled={!chatSession || isLoading}
+                        disabled={isLoading || isSending}
                     />
-                    <Button type="submit" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" disabled={!input.trim() || isLoading}>
+                    <Button type="submit" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" disabled={!input.trim() || isLoading || isSending}>
                         <Send className="h-4 w-4" />
                     </Button>
                 </div>
@@ -544,5 +559,3 @@ export default function MenuPage() {
         </div>
     );
 }
-
-    
