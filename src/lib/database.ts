@@ -68,21 +68,13 @@ export async function updateProduct(
   const productRef = doc(db, 'establishments', userId, 'products', productId);
   const dataToUpdate: Partial<Product> = { ...productData };
 
-  // Handle image replacement if a new file is provided
-  if (imageFile) {
-    // Get the old image path before uploading the new one
-    const oldProductSnap = await getDoc(productRef);
-    const oldImagePath = oldProductSnap.data()?.imagePath;
+  let oldImagePath: string | undefined;
 
-    // Upload the new image first to ensure it succeeds
+  // 1. Handle image replacement if a new file is provided
+  if (imageFile) {
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
-
-    // After successful upload, delete the old image if it existed
-    if (oldImagePath) {
-      await deleteImage(oldImagePath);
-    }
   }
 
   // Add timestamp for the update
@@ -92,8 +84,21 @@ export async function updateProduct(
   delete dataToUpdate.id;
   delete dataToUpdate.createdAt;
 
-  // Update the document in Firestore with all changes
-  await updateDoc(productRef, dataToUpdate);
+  // 2. Atomically update the document and get the old image path
+  await runTransaction(db, async (transaction) => {
+    const productDoc = await transaction.get(productRef);
+    if (!productDoc.exists()) {
+      throw new Error("Le produit à mettre à jour n'existe pas.");
+    }
+    oldImagePath = productDoc.data()?.imagePath;
+    transaction.update(productRef, dataToUpdate);
+  });
+
+
+  // 3. After successful transaction, delete the old image if a new one was uploaded
+  if (imageFile && oldImagePath) {
+    await deleteImage(oldImagePath);
+  }
 }
 
 
@@ -110,17 +115,12 @@ export async function saveEstablishmentSettings(
   const establishmentRef = doc(db, 'establishments', userId);
   const dataToSave: Partial<Establishment> = { ...settingsData };
   
-  if (logoFile) {
-    const docSnap = await getDoc(establishmentRef);
-    const oldLogoPath = docSnap.data()?.logoPath;
+  let oldLogoPath: string | undefined;
 
+  if (logoFile) {
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
     dataToSave.logoPath = path;
-
-    if (oldLogoPath) {
-       await deleteImage(oldLogoPath);
-    }
   }
 
   // Generate slug only if it's missing
@@ -132,7 +132,17 @@ export async function saveEstablishmentSettings(
     dataToSave.slug = slug;
   }
   
-  await setDoc(establishmentRef, dataToSave, { merge: true });
+  await runTransaction(db, async (transaction) => {
+      const establishmentDoc = await transaction.get(establishmentRef);
+      if (establishmentDoc.exists()) {
+          oldLogoPath = establishmentDoc.data()?.logoPath;
+      }
+      transaction.set(establishmentRef, dataToSave, { merge: true });
+  });
+
+  if (logoFile && oldLogoPath) {
+      await deleteImage(oldLogoPath);
+  }
 }
 
 
