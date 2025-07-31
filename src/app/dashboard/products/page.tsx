@@ -47,12 +47,12 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: () => void }) {
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Nouvelle Catégorie</CardTitle>
-                <CardDescription>Créez une nouvelle section dans votre menu.</CardDescription>
-            </CardHeader>
-            <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Nouvelle Catégorie</CardTitle>
+                    <CardDescription>Créez une nouvelle section dans votre menu.</CardDescription>
+                </CardHeader>
                 <CardContent>
                     <div className="grid gap-2">
                         <Label htmlFor="category-name">Nom de la catégorie</Label>
@@ -70,8 +70,8 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: () => void }) {
                         {isLoading ? "Ajout..." : "Ajouter la catégorie"}
                     </Button>
                 </CardFooter>
-            </form>
-        </Card>
+            </Card>
+        </form>
     )
 }
 
@@ -136,12 +136,12 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Nouveau Produit</CardTitle>
-                <CardDescription>Ajoutez un nouvel article à votre menu.</CardDescription>
-            </CardHeader>
-            <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Nouveau Produit</CardTitle>
+                    <CardDescription>Ajoutez un nouvel article à votre menu.</CardDescription>
+                </CardHeader>
                 <CardContent className="grid gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="product-category">Catégorie</Label>
@@ -175,8 +175,8 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
                         {isLoading ? "Ajout..." : "Ajouter le produit"}
                     </Button>
                 </CardFooter>
-            </form>
-        </Card>
+            </Card>
+        </form>
     )
 }
 
