@@ -236,6 +236,7 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
+        // The saveProduct function now handles the image logic internally
         await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
         
         toast({ 
@@ -783,3 +784,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    

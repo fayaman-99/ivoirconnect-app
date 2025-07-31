@@ -22,57 +22,56 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    const productsCollection = collection(db, "establishments", userId, "products");
-    
-    // Start with the existing image URL or an empty string
-    let finalImageUrl = productData.imageUrl || '';
+    const dataToSave: Partial<Product> = { ...productData };
 
-    // If a new image file is provided, upload it and get the new URL
+    // 1. Handle image upload if a new file is provided
     if (imageFile) {
-        const uploadPath = `products/${userId}/`;
         try {
-            finalImageUrl = await uploadFile(imageFile, uploadPath);
+            const uploadPath = `products/${userId}/`;
+            // The uploadFile function handles the full upload and returns the download URL
+            dataToSave.imageUrl = await uploadFile(imageFile, uploadPath);
         } catch (error) {
             console.error("Image upload failed:", error);
             throw new Error("Le téléversement de l'image a échoué. Veuillez réessayer.");
         }
     }
 
-    // Get the category name
-    const categoryRef = doc(db, "establishments", userId, "categories", productData.categoryId!);
+    // 2. Prepare the final data object for Firestore
+    const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId!);
     const categorySnap = await getDoc(categoryRef);
     if (!categorySnap.exists()) {
         throw new Error("La catégorie sélectionnée n'existe pas.");
     }
-    const categoryName = categorySnap.data().name;
     
-    // Prepare the final data object to be saved
-    const dataToSave: Partial<Omit<Product, 'id' | 'createdAt'>> & { updatedAt?: FieldValue, createdAt?: FieldValue } = {
-        name: productData.name!,
-        description: productData.description || '',
-        price: Number(productData.price) || 0,
-        categoryId: productData.categoryId!,
-        categoryName: categoryName,
-        isAvailable: productData.isAvailable !== undefined ? productData.isAvailable : true,
-        imageUrl: finalImageUrl,
-        position: productData.position || 0,
+    const finalProductData: Partial<Omit<Product, 'id' | 'createdAt'>> & { updatedAt?: FieldValue, createdAt?: FieldValue } = {
+        name: dataToSave.name!,
+        description: dataToSave.description || '',
+        price: Number(dataToSave.price) || 0,
+        categoryId: dataToSave.categoryId!,
+        categoryName: categorySnap.data().name,
+        isAvailable: dataToSave.isAvailable !== undefined ? dataToSave.isAvailable : true,
+        imageUrl: dataToSave.imageUrl || '', // Use new or existing URL
+        position: dataToSave.position || 0,
+        updatedAt: serverTimestamp(),
     };
+
 
     try {
         if (productId) {
             // Update existing product
-            const productRef = doc(productsCollection, productId);
-            dataToSave.updatedAt = serverTimestamp(); // Add/update the updatedAt field
-            await setDoc(productRef, dataToSave, { merge: true });
+            const productRef = doc(db, "establishments", userId, "products", productId);
+            await setDoc(productRef, finalProductData, { merge: true });
         } else {
             // Create new product
+            const productsCollection = collection(db, "establishments", userId, "products");
             const q = query(productsCollection, orderBy("position", "desc"), limit(1));
             const snapshot = await getDocs(q);
             const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-            dataToSave.position = lastPosition + 1;
-            dataToSave.createdAt = serverTimestamp(); // Set creation timestamp
             
-            await addDoc(productsCollection, dataToSave);
+            finalProductData.position = lastPosition + 1;
+            finalProductData.createdAt = serverTimestamp(); // Set creation timestamp
+            
+            await addDoc(productsCollection, finalProductData);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -332,3 +331,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    
