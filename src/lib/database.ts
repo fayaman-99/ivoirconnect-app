@@ -21,14 +21,10 @@ export async function saveProduct(
     if (!userId) {
         throw new Error("User ID is required to save a product.");
     }
-    
-    // 1. Create a mutable copy of data to save.
-    const dataToSave: Partial<Product> & { updatedAt?: FieldValue, createdAt?: FieldValue } = {
-        ...productData,
-        price: Number(productData.price) || 0,
-    };
-    
-    // 2. Handle image upload if a new file is provided.
+
+    const dataToSave: Partial<Product> & { updatedAt?: FieldValue } = { ...productData };
+
+    // 1. Handle image upload if a new file is provided.
     if (imageFile) {
         try {
             const uploadPath = `products/${userId}/`;
@@ -39,22 +35,25 @@ export async function saveProduct(
         }
     }
     
-    // 3. Prepare Firestore document reference and final data.
     const productsCollection = collection(db, "establishments", userId, "products");
     const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
-    
-    // 4. Fetch category name to denormalize it.
-    const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId!);
-    const categorySnap = await getDoc(categoryRef);
-    if (!categorySnap.exists()) {
-        throw new Error("La catégorie sélectionnée n'existe pas.");
-    }
-    dataToSave.categoryName = categorySnap.data().name;
 
-    // 5. Handle timestamps and position for new vs. existing products.
+    // Fetch category name for denormalization
+    if (dataToSave.categoryId) {
+        const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
+        const categorySnap = await getDoc(categoryRef);
+        if (categorySnap.exists()) {
+            dataToSave.categoryName = categorySnap.data().name;
+        } else {
+            console.warn(`Category with ID ${dataToSave.categoryId} not found.`);
+        }
+    }
+
+    dataToSave.price = Number(dataToSave.price) || 0;
     dataToSave.updatedAt = serverTimestamp();
     
-    if (!productId) { // Creating a new product
+    // Set creation timestamp and initial position only for new products
+    if (!productId) {
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
@@ -66,7 +65,7 @@ export async function saveProduct(
     // Remove the ID from the data object itself before saving
     delete dataToSave.id;
 
-    // 6. Save the document. `setDoc` with `merge: true` handles both create and update.
+    // Use setDoc with merge:true for both creating and updating
     try {
         await setDoc(productRef, dataToSave, { merge: true });
     } catch (error) {
@@ -327,3 +326,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

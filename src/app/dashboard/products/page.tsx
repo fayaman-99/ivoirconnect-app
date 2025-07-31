@@ -236,7 +236,12 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
+        await saveProduct(
+          currentUser.uid,
+          productForm,
+          imageFile,
+          editingProduct?.id
+        );
         
         toast({ 
             title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -783,3 +788,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
