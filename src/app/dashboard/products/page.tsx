@@ -63,19 +63,10 @@ import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-type ProductFormState = {
-  name: string;
-  description: string;
-  price: string;
-  categoryId: string;
-  isAvailable: boolean;
-  imageUrl?: string;
-};
-
-const initialFormState: ProductFormState = {
+const initialFormState: Partial<Product> = {
   name: '',
   description: '',
-  price: '',
+  price: 0,
   categoryId: '',
   isAvailable: true,
   imageUrl: '',
@@ -318,7 +309,7 @@ export default function DashboardProductsPage() {
       setEditingProduct(product);
       setProductForm({
         ...product,
-        price: String(product.price),
+        price: product.price,
       });
       setImagePreview(product.imageUrl || null);
     } else {
@@ -561,7 +552,7 @@ export default function DashboardProductsPage() {
                               <div className="grid grid-cols-2 gap-4">
                                   <div className="grid gap-2">
                                       <Label htmlFor="price">Prix (FCFA)</Label>
-                                      <Input id="price" name="price" type="number" placeholder="5000" value={productForm.price} onChange={handleFormInputChange} required />
+                                      <Input id="price" name="price" type="number" placeholder="5000" value={productForm.price || ''} onChange={handleFormInputChange} required />
                                   </div>
                                   <div className="grid gap-2">
                                       <Label htmlFor="categoryId">Catégorie</Label>
@@ -792,5 +783,3 @@ export default function DashboardProductsPage() {
     </>
   );
 }
-
-    

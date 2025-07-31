@@ -46,8 +46,8 @@ export async function saveProduct(
     }
     const categoryName = categorySnap.data().name;
     
-    // Prepare the final, complete data object to be saved
-    const dataToSave: Omit<Product, 'id'> = {
+    // Prepare the final data object to be saved
+    const dataToSave: Partial<Omit<Product, 'id' | 'createdAt'>> & { updatedAt?: FieldValue, createdAt?: FieldValue } = {
         name: productData.name!,
         description: productData.description || '',
         price: Number(productData.price) || 0,
@@ -56,13 +56,13 @@ export async function saveProduct(
         isAvailable: productData.isAvailable !== undefined ? productData.isAvailable : true,
         imageUrl: finalImageUrl,
         position: productData.position || 0,
-        createdAt: productData.createdAt || serverTimestamp() as Timestamp,
     };
 
     try {
         if (productId) {
             // Update existing product
             const productRef = doc(productsCollection, productId);
+            dataToSave.updatedAt = serverTimestamp(); // Add/update the updatedAt field
             await setDoc(productRef, dataToSave, { merge: true });
         } else {
             // Create new product
@@ -70,11 +70,9 @@ export async function saveProduct(
             const snapshot = await getDocs(q);
             const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
             dataToSave.position = lastPosition + 1;
+            dataToSave.createdAt = serverTimestamp(); // Set creation timestamp
             
-            await addDoc(productsCollection, {
-                ...dataToSave,
-                createdAt: serverTimestamp()
-            });
+            await addDoc(productsCollection, dataToSave);
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
@@ -334,5 +332,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
