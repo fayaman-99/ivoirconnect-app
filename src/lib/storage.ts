@@ -31,23 +31,20 @@ export const uploadProductImages = async (userId: string, files: FileList): Prom
 
     const uploadPromises: Promise<{ url: string, path: string }>[] = [];
 
-    // Crée une fonction asynchrone interne pour gérer le téléversement d'un seul fichier.
-    // C'est plus propre et plus sûr que d'utiliser .then() dans la boucle.
-    const uploadFile = async (file: File, index: number): Promise<{ url: string, path: string }> => {
-        const path = `products/${userId}/${Date.now()}_${index}_${file.name}`;
+    // Utilisation d'une boucle `for` classique, la méthode la plus fiable pour itérer sur un FileList.
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;
         const storageRef = ref(storage, path);
         
-        // Attend la fin du téléversement
-        const snapshot = await uploadBytes(storageRef, file);
-        // Attend la récupération de l'URL
-        const url = await getDownloadURL(snapshot.ref);
+        // Crée une promesse pour chaque téléversement et l'ajoute au tableau.
+        const uploadPromise = (async () => {
+            const snapshot = await uploadBytes(storageRef, file);
+            const url = await getDownloadURL(snapshot.ref);
+            return { url, path };
+        })();
         
-        return { url, path };
-    };
-
-    for (let i = 0; i < files.length; i++) {
-        // Ajoute la promesse retournée par uploadFile au tableau.
-        uploadPromises.push(uploadFile(files[i], i));
+        uploadPromises.push(uploadPromise);
     }
 
     // Attend que toutes les promesses de téléversement dans le tableau soient résolues.
