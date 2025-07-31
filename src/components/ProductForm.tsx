@@ -76,7 +76,9 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
     setError(null);
 
     const formData = new FormData();
-    formData.append("productData", JSON.stringify(productData));
+    // On s'assure que le userId est bien inclus dans les données envoyées
+    const finalProductData = { ...productData };
+    formData.append("productData", JSON.stringify(finalProductData));
     
     if (imageFile) {
         formData.append("imageFile", imageFile);

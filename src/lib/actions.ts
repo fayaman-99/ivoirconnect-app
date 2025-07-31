@@ -8,7 +8,7 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage
 import { Product } from "./database";
 
 // Type pour les données venant du formulaire
-type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | 'userId'> & { id?: string };
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id'> & { id?: string };
 
 
 export async function saveProductAction(formData: FormData, userId: string) {
@@ -32,6 +32,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
     const { id } = productData;
 
     try {
+        // IMPORTANT : On commence avec les valeurs existantes pour ne pas les écraser si aucune nouvelle image n'est fournie.
         let imageUrl = productData.imageUrl;
         let imagePath = productData.imagePath;
 
@@ -47,8 +48,11 @@ export async function saveProductAction(formData: FormData, userId: string) {
                  try {
                     const oldImageRef = ref(storage, imagePath);
                     await deleteObject(oldImageRef);
-                } catch (e) {
-                    console.warn("L'ancienne image n'a pas pu être supprimée (peut-être déjà effacée) :", e);
+                } catch (e: any) {
+                    // On ignore l'erreur si le fichier n'existe pas, mais on log les autres erreurs
+                    if(e.code !== 'storage/object-not-found') {
+                       console.warn("L'ancienne image n'a pas pu être supprimée :", e);
+                    }
                 }
             }
             
@@ -68,28 +72,22 @@ export async function saveProductAction(formData: FormData, userId: string) {
         const docId = id || doc(collection(db, `establishments/${userId}/products`)).id;
         const docRef = doc(db, `establishments/${userId}/products`, docId);
 
+        // On part des données existantes
         const dataToSave: any = {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
             updatedAt: serverTimestamp(),
+            // Ajoute createdAt seulement si c'est un nouveau produit
             ...(!id && { createdAt: serverTimestamp() })
         };
         
+        // On enlève l'id du corps du document, il est déjà dans la référence
         delete dataToSave.id;
         
-        // On ajoute les champs d'image UNIQUEMENT s'ils ont une valeur
-        if (imageUrl) {
-            dataToSave.imageUrl = imageUrl;
-        } else {
-            delete dataToSave.imageUrl;
-        }
-
-        if (imagePath) {
-            dataToSave.imagePath = imagePath;
-        } else {
-            delete dataToSave.imagePath;
-        }
+        // On assigne les nouvelles valeurs d'image (si elles ont changé)
+        dataToSave.imageUrl = imageUrl;
+        dataToSave.imagePath = imagePath;
 
         // --- SAUVEGARDE DANS FIRESTORE ---
         await setDoc(docRef, dataToSave, { merge: true });
@@ -123,7 +121,13 @@ export async function deleteProductAction(productId: string, userId: string) {
         // Supprimer l'image associée s'il y en a une
         if (product.imagePath) {
             const imageRef = ref(storage, product.imagePath);
-            await deleteObject(imageRef);
+             try {
+                await deleteObject(imageRef);
+            } catch (e: any) {
+                 if (e.code !== 'storage/object-not-found') {
+                    console.warn("L'image à supprimer n'a pas été trouvée (peut-être déjà effacée) :", e);
+                }
+            }
         }
 
         // Supprimer le document Firestore

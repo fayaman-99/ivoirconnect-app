@@ -84,8 +84,8 @@ export default function ProductsPage() {
     }
     
     const handleSaveSuccess = async () => {
-        await fetchData();
         handleCloseProductForm();
+        await fetchData();
         // Optionnel: afficher une notification de succès
         alert("Produit enregistré avec succès !");
     }
