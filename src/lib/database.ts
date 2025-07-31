@@ -1,3 +1,4 @@
+
 import {
   doc,
   addDoc,
@@ -19,104 +20,122 @@ import { uploadProductImage, uploadLogoImage, deleteImage } from './storage';
 import type { Category, Product, Establishment } from '@/types';
 
 /**
- * Creates a new product in Firestore, handling image upload if provided.
+ * Creates a new product, handling image upload first.
+ * This is a new, robust implementation.
  */
 export async function createProduct(
   userId: string,
   productData: Partial<Product>,
   imageFile: File | null
-) {
+): Promise<void> {
   if (!userId) throw new Error("L'ID de l'utilisateur est requis.");
 
   const dataToSave: Partial<Product> = { ...productData };
 
+  // 1. Handle image upload first
   if (imageFile) {
+    console.log('[database] Image file provided for create. Uploading...');
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToSave.imageUrl = url;
     dataToSave.imagePath = path;
+    console.log('[database] Image uploaded successfully:', { url, path });
   }
 
+  // 2. Get the next position
   const productsCollection = collection(db, 'establishments', userId, 'products');
-
   const q = query(productsCollection, orderBy('position', 'desc'), limit(1));
   const snapshot = await getDocs(q);
   const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
   dataToSave.position = lastPosition + 1;
 
+  // 3. Add timestamps
   dataToSave.createdAt = serverTimestamp();
   dataToSave.updatedAt = serverTimestamp();
-
+  
+  // 4. Create the document in Firestore
+  console.log('[database] Creating product document with data:', dataToSave);
   await addDoc(productsCollection, dataToSave);
+  console.log('[database] Product document created successfully.');
 }
 
 /**
- * Updates an existing product in Firestore, handling image replacement.
+ * Updates an existing product, handling image replacement.
+ * This is a new, robust implementation.
  */
 export async function updateProduct(
   userId: string,
   productId: string,
   productData: Partial<Product>,
   imageFile: File | null
-) {
+): Promise<void> {
   if (!userId || !productId)
     throw new Error("L'ID utilisateur et l'ID produit sont requis.");
 
   const productRef = doc(db, 'establishments', userId, 'products', productId);
   const dataToUpdate: Partial<Product> = { ...productData };
 
+  // 1. Handle image upload/replacement
   if (imageFile) {
+    console.log('[database] New image file provided for update. Uploading...');
     const oldProductSnap = await getDoc(productRef);
     const oldImagePath = oldProductSnap.data()?.imagePath;
 
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
+    console.log('[database] New image uploaded:', { url, path });
 
     if (oldImagePath) {
+      console.log('[database] Deleting old image:', oldImagePath);
       await deleteImage(oldImagePath);
     }
   }
 
+  // 2. Add timestamp
   dataToUpdate.updatedAt = serverTimestamp();
 
-  // Prevent overwriting these fields
+  // 3. Prevent overwriting critical fields
   delete dataToUpdate.id;
   delete dataToUpdate.createdAt;
-  delete dataToUpdate.position;
 
+  // 4. Update the document in Firestore
+  console.log('[database] Updating product document with data:', dataToUpdate);
   await updateDoc(productRef, dataToUpdate);
+  console.log('[database] Product document updated successfully.');
 }
 
 /**
- * Saves establishment settings. Handles logo upload internally.
+ * Saves establishment settings, handling logo upload first.
+ * This is a new, robust implementation.
  */
 export async function saveEstablishmentSettings(
   userId: string,
   settingsData: Partial<Establishment>,
   logoFile: File | null
-) {
+): Promise<void> {
   if (!userId) throw new Error('User ID is required to save settings.');
 
   const establishmentRef = doc(db, 'establishments', userId);
   const dataToSave: Partial<Establishment> = { ...settingsData };
-
+  
+  // 1. Handle logo upload
   if (logoFile) {
+    console.log('[database] New logo file provided. Uploading...');
     const docSnap = await getDoc(establishmentRef);
-    const oldData = docSnap.data();
-    const oldLogoPath = oldData?.logoPath;
+    const oldLogoPath = docSnap.data()?.logoPath;
 
-    // Upload new logo
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
-    dataToSave.logoPath = path; // Save the new path
+    dataToSave.logoPath = path;
+    console.log('[database] New logo uploaded:', { url, path });
 
-    // Delete the old one if it existed
     if (oldLogoPath) {
-      await deleteImage(oldLogoPath);
+       console.log('[database] Deleting old logo:', oldLogoPath);
+       await deleteImage(oldLogoPath);
     }
   }
 
-  // Auto-generate slug if it's empty and a name is provided
+  // 2. Auto-generate slug if it's empty and a name is provided
   if (!dataToSave.slug && dataToSave.name) {
     const slug = dataToSave.name
       .toLowerCase()
@@ -124,9 +143,11 @@ export async function saveEstablishmentSettings(
       .replace(/[^a-z0-9-]/g, '');
     dataToSave.slug = slug;
   }
-
-  // Use setDoc with merge to create or update the document.
+  
+  // 3. Save the document in Firestore
+  console.log('[database] Saving establishment settings with data:', dataToSave);
   await setDoc(establishmentRef, dataToSave, { merge: true });
+  console.log('[database] Establishment settings saved successfully.');
 }
 
 /**
@@ -155,24 +176,27 @@ export async function deleteCategory(userId: string, categoryId: string) {
 
   const productsRef = collection(db, 'establishments', userId, 'products');
   const q = query(productsRef, where('categoryId', '==', categoryId));
+  
   const productSnapshot = await getDocs(q);
-
-  // Use a transaction to delete all products and the category atomically
-  await runTransaction(db, async (transaction) => {
-    for (const productDoc of productSnapshot.docs) {
-      transaction.delete(productDoc.ref);
-    }
-    const categoryRef = doc(db, 'establishments', userId, 'categories', categoryId);
-    transaction.delete(categoryRef);
-  });
-
-  // Now, delete the images outside the transaction
+  
+  // Delete images first
   for (const productDoc of productSnapshot.docs) {
     const productData = productDoc.data() as Product;
     if (productData.imagePath) {
       await deleteImage(productData.imagePath);
     }
   }
+  
+  // Use a transaction to delete all product docs and the category doc atomically
+  await runTransaction(db, async (transaction) => {
+    const productSnapshotForTransaction = await getDocs(q);
+    productSnapshotForTransaction.docs.forEach((productDoc) => {
+        transaction.delete(productDoc.ref);
+    });
+
+    const categoryRef = doc(db, 'establishments', userId, 'categories', categoryId);
+    transaction.delete(categoryRef);
+  });
 }
 
 /**

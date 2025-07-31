@@ -146,6 +146,7 @@ export default function DashboardProductsPage() {
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      console.log("[page] File selected:", file.name);
       setImageFile(file);
       setPreviewURL(URL.createObjectURL(file));
     }
@@ -223,38 +224,28 @@ export default function DashboardProductsPage() {
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!currentUser) {
-      toast({
-        variant: 'destructive',
-        title: 'Erreur',
-        description: 'Utilisateur non connecté.',
-      });
+      toast({ variant: 'destructive', title: 'Erreur', description: 'Utilisateur non connecté.' });
       return;
     }
     if (!productForm.categoryId) {
-      toast({
-        variant: 'destructive',
-        title: 'Catégorie requise',
-        description: 'Veuillez sélectionner une catégorie.',
-      });
+      toast({ variant: 'destructive', title: 'Catégorie requise', description: 'Veuillez sélectionner une catégorie.' });
       return;
     }
 
     setIsSubmitting(true);
+    console.log("[page] Form submitted. Editing product:", editingProduct?.id);
+
     const productData = { ...productForm, price: Number(productForm.price) || 0 };
 
     try {
-      if (editingProduct && editingProduct.id) {
+      if (editingProduct?.id) {
+        console.log("[page] Calling updateProduct...");
         await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
-        toast({
-          title: 'Produit modifié',
-          description: 'Le produit a été mis à jour.',
-        });
+        toast({ title: 'Produit modifié', description: 'Le produit a été mis à jour.' });
       } else {
+        console.log("[page] Calling createProduct...");
         await createProduct(currentUser.uid, productData, imageFile);
-        toast({
-          title: 'Produit ajouté',
-          description: 'Le produit a été créé.',
-        });
+        toast({ title: 'Produit ajouté', description: 'Le produit a été créé.' });
       }
       resetProductDialog();
     } catch (error: any) {
@@ -262,12 +253,11 @@ export default function DashboardProductsPage() {
       toast({
         variant: 'destructive',
         title: "Échec de l'enregistrement",
-        description:
-          error.message ||
-          "Une erreur est survenue. Vérifiez la console pour plus de détails.",
+        description: error.message || "Une erreur est survenue. Vérifiez la console pour plus de détails.",
       });
     } finally {
       setIsSubmitting(false);
+      console.log("[page] Form submission finished.");
     }
   };
   
