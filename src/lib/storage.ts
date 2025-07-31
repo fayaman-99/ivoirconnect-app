@@ -1,42 +1,53 @@
 
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { ref, deleteObject } from "firebase/storage";
 import { storage } from "./firebase";
+import { uploadFile } from "./firebaseUpload";
 
 /**
- * Téléverse une image de produit sur Firebase Storage.
- * @param file Le fichier image à téléverser.
- * @param userId L'ID de l'utilisateur pour structurer le chemin.
- * @returns Une promesse qui résout avec l'URL de téléchargement et le chemin du fichier.
+ * Creates a safe filename and a structured path for product images.
  */
-export async function uploadProduitImage(file: File, userId: string): Promise<{ url: string, path: string }> {
-  if (!file) {
-    throw new Error("Aucun fichier fourni pour le téléversement.");
-  }
-  if (!userId) {
-      throw new Error("L'ID utilisateur est requis pour le téléversement.")
-  }
+function createProductImagePath(userId: string, file: File): string {
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    return `produits/${userId}/${Date.now()}_${safeFileName}`;
+}
 
-  // Créer un nom de fichier sûr et un chemin structuré
-  const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-  const path = `produits/${userId}/${Date.now()}_${safeFileName}`;
-  
-  const storageRef = ref(storage, path);
+/**
+ * Creates a safe filename and a structured path for logos.
+ */
+function createLogoPath(userId: string, file: File): string {
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    return `logos/${userId}/${Date.now()}_${safeFileName}`;
+}
 
-  try {
-    const snapshot = await uploadBytes(storageRef, file);
-    const downloadURL = await getDownloadURL(snapshot.ref);
-    return { url: downloadURL, path: path };
-  } catch (error: any) {
-    console.error(`Erreur lors du téléversement du fichier vers: ${path}`, error);
-    throw new Error(error.message || `Le téléversement du fichier a échoué. Erreur Firebase: ${error.code}`);
-  }
+/**
+ * Uploads a product image to a dedicated path in Firebase Storage.
+ * @param file The image file to upload.
+ * @param userId The ID of the user to structure the path correctly.
+ * @returns A promise resolving with the URL and path of the uploaded image.
+ */
+export async function uploadProductImage(file: File, userId: string): Promise<{ url: string, path: string }> {
+    if (!userId) throw new Error("L'ID utilisateur est requis pour le téléversement.");
+    const path = createProductImagePath(userId, file);
+    return uploadFile(file, path);
+}
+
+/**
+ * Uploads a logo image to a dedicated path in Firebase Storage.
+ * @param file The image file to upload.
+ * @param userId The ID of the user to structure the path correctly.
+ * @returns A promise resolving with the URL and path of the uploaded image.
+ */
+export async function uploadLogoImage(file: File, userId: string): Promise<{ url: string, path: string }> {
+    if (!userId) throw new Error("L'ID utilisateur est requis pour le téléversement.");
+    const path = createLogoPath(userId, file);
+    return uploadFile(file, path);
 }
 
 
 /**
- * Supprime une image de Firebase Storage.
- * @param path Le chemin complet du fichier dans Firebase Storage.
- * @returns Une promesse qui se résout lorsque la suppression est terminée.
+ * Deletes an image from Firebase Storage.
+ * @param path The full path of the file in Firebase Storage.
+ * @returns A promise that resolves when the deletion is complete.
  */
 export async function deleteImage(path: string): Promise<void> {
     if (!path) {
@@ -47,14 +58,13 @@ export async function deleteImage(path: string): Promise<void> {
     try {
         await deleteObject(imageRef);
     } catch (error: any) {
-        // Si l'erreur est 'storage/object-not-found', on ne la propage pas.
-        // C'est normal si le fichier a déjà été supprimé ou n'a jamais existé.
         if (error.code === 'storage/object-not-found') {
             console.log(`L'image à supprimer n'a pas été trouvée à l'adresse : ${path}`);
         } else {
-            // Pour les autres erreurs, on les affiche et on les propage.
             console.error(`Erreur lors de la suppression de l'image à l'adresse ${path}:`, error);
             throw error;
         }
     }
 }
+
+    

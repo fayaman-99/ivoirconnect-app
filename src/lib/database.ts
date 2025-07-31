@@ -1,7 +1,7 @@
 
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadProduitImage, deleteImage } from "./storage";
+import { uploadProductImage, uploadLogoImage, deleteImage } from "./storage";
 import type { Category, Product, Establishment } from "@/types";
 
 
@@ -30,20 +30,17 @@ export async function saveProduct(
         // Supprimer l'ancienne image si elle existe et a un chemin enregistré
         if (productData.imagePath) {
             await deleteImage(productData.imagePath).catch(err => {
-                // Ne pas bloquer la sauvegarde si la suppression de l'ancienne image échoue
                 console.warn("La suppression de l'ancienne image a échoué, mais on continue la sauvegarde.", err);
             });
         }
 
-        // Uploader la nouvelle image
-        const { url, path } = await uploadProduitImage(imageFile, userId);
+        const { url, path } = await uploadProductImage(imageFile, userId);
         dataToSave.imageUrl = url;
         dataToSave.imagePath = path;
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // Si c'est un nouveau produit, on assigne une position et une date de création
     if (!productId) {
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
@@ -52,23 +49,17 @@ export async function saveProduct(
         dataToSave.createdAt = serverTimestamp();
     }
     
-    // Toujours mettre à jour la date de modification
     dataToSave.updatedAt = serverTimestamp();
-    
-    // Assurer que le prix est un nombre
     dataToSave.price = Number(dataToSave.price) || 0;
 
-    // Dénormaliser le nom de la catégorie pour un accès facile
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
 
-    // Déterminer la référence du document (création ou mise à jour)
     const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
 
-    // Utiliser setDoc avec merge:true pour créer ou mettre à jour
     await setDoc(productRef, dataToSave, { merge: true });
 }
 
@@ -88,9 +79,9 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     
     if (logoFile) {
          try {
-            // Note: Logos might not need an imagePath for deletion if they are always overwritten.
-            const { url } = await uploadProduitImage(logoFile, `logos/${userId}`);
+            const { url, path } = await uploadLogoImage(logoFile, userId);
             dataToSave.logoUrl = url;
+            // Note: We don't store logo path, assuming it's always overwritten.
         } catch (error: any) {
             console.error("Logo upload failed:", error);
             throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
@@ -174,10 +165,8 @@ export async function updateCategoryName(userId: string, categoryId: string, new
 
     const batch = writeBatch(db);
 
-    // 1. Update the category document itself
     batch.update(categoryRef, { name: newName.trim() });
 
-    // 2. Find all products in that category and update them
     const productsQuery = query(productsRef, where("categoryId", "==", categoryId));
     const productSnapshots = await getDocs(productsQuery);
 
@@ -204,7 +193,6 @@ export async function deleteProduct(userId: string, product: Product) {
         throw new Error("User ID and Product ID are required.");
     }
     try {
-        // Delete image from storage if path exists
         if (product.imagePath) {
             await deleteImage(product.imagePath);
         }
@@ -325,3 +313,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

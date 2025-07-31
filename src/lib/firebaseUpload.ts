@@ -1,32 +1,29 @@
 
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { storage } from "./firebase"; // Import the initialized storage instance
+import { storage } from "./firebase";
 
 /**
- * Uploads a file to Firebase Storage and returns the download URL, inspired by the user's clear example.
+ * Uploads a file to a specified path in Firebase Storage.
+ * This is a generic and robust function for file uploads.
  * @param file The file to upload.
- * @param path The path in Firebase Storage where the file should be saved (e.g., 'logos/USER_ID/').
- * @returns A promise that resolves with the download URL of the uploaded file.
+ * @param path The full path in Firebase Storage where the file should be saved (e.g., 'produits/USER_ID/filename.jpg').
+ * @returns A promise that resolves with the download URL and the full path of the uploaded file.
  */
-export async function uploadFile(file: File, path: string): Promise<string> {
+export async function uploadFile(file: File, path: string): Promise<{ url: string; path: string }> {
   if (!file) {
     throw new Error("Aucun fichier fourni pour le téléversement.");
   }
 
-  // Create a safe file name
-  const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-  const fullPath = `${path}${Date.now()}_${safeFileName}`;
-  
-  const storageRef = ref(storage, fullPath);
+  const storageRef = ref(storage, path);
 
   try {
     const snapshot = await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(snapshot.ref);
-    return downloadURL;
+    return { url: downloadURL, path: path };
   } catch (error: any) {
-    console.error(`Erreur lors du téléversement du fichier vers: ${fullPath}`, error);
-    // You can inspect error.code here for more specific Firebase Storage errors
-    // e.g., 'storage/unauthorized', 'storage/canceled', 'storage/unknown'
-    throw new Error(error.message || `Le téléversement du fichier a échoué. Erreur Firebase: ${error.code}`);
+    console.error(`Erreur lors du téléversement du fichier vers: ${path}`, error);
+    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code}`);
   }
 }
+
+    
