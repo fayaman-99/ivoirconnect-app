@@ -56,22 +56,4 @@ export type CartItem = {
     product: Product;
     quantity: number;
 };
-
-export type ChatMessage = {
-    id: string;
-    text: string;
-    isUser: boolean; // true for customer, false for bot/agent
-    timestamp: Timestamp;
-    isBot?: boolean;
-    isError?: boolean;
-};
-
-export type ChatSession = {
-    id: string;
-    customerId: string;
-    establishmentId: string;
-    lastMessage: string;
-    lastMessageAt: Timestamp;
-    isArchived: boolean;
-};
     
