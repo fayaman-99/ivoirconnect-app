@@ -23,8 +23,8 @@ export interface Product {
     description: string;
     price: number;
     categoryId: string;
-    imageUrl: string;
-    imagePath: string;
+    imageUrl?: string;
+    imagePath?: string;
     order: number;
 }
 
@@ -143,12 +143,25 @@ export type ProductData = Omit<Product, 'id' | 'order'>;
 /**
  * Ajoute un nouveau produit pour un établissement.
  */
-export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
-    if (!userId) throw new Error("User ID is required.");
+export const addProduct = async (userId: string, productData: Partial<ProductData>): Promise<string> => {
+    if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
+        throw new Error("User ID, category ID, name, and price are required for a product.");
+    }
     const productsCol = collection(db, "establishments", userId, "products");
     const q = query(productsCol, where("categoryId", "==", productData.categoryId));
     const snapshot = await getDocs(q);
-    const docRef = await addDoc(productsCol, { ...productData, order: snapshot.size });
+
+    const dataToSave = {
+        name: productData.name,
+        description: productData.description || "",
+        price: productData.price,
+        categoryId: productData.categoryId,
+        imageUrl: productData.imageUrl || "",
+        imagePath: productData.imagePath || "",
+        order: snapshot.size
+    }
+
+    const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;
 };
 
