@@ -130,7 +130,10 @@ export default function ProductsPage() {
 
         const formData = new FormData()
         // On ne peut pas mettre d'objet directement, on stringify
-        formData.append('productData', JSON.stringify({ ...editingProduct, userId: user.uid }))
+        // C'est ici qu'on s'assure que le userId est bien présent
+        const productDataWithUser = { ...editingProduct, userId: user.uid };
+        formData.append('productData', JSON.stringify(productDataWithUser))
+        
         if (productImageFile) {
             formData.append('imageFile', productImageFile)
         }
@@ -350,3 +353,5 @@ export default function ProductsPage() {
         </div>
     )
 }
+
+    
