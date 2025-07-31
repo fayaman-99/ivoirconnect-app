@@ -23,44 +23,59 @@ export async function saveProduct(
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
 
-    const dataToSave: Partial<Product> = { ...productData };
+    const productsCollection = collection(db, "establishments", userId, "products");
+    
+    // Initialiser les données à sauvegarder avec les informations du formulaire
+    const dataToSave: Partial<Product> = {
+        name: productData.name,
+        description: productData.description,
+        price: Number(productData.price) || 0,
+        categoryId: productData.categoryId,
+        isAvailable: productData.isAvailable,
+    };
 
     // Si une nouvelle image est fournie, la téléverser et gérer l'ancienne.
     if (imageFile) {
-        // Supprimer l'ancienne image si elle existe et a un chemin enregistré
-        if (productData.imagePath) {
-            await deleteImage(productData.imagePath).catch(err => {
-                console.warn("La suppression de l'ancienne image a échoué, mais on continue la sauvegarde.", err);
-            });
+        // Supprimer l'ancienne image si elle existe (uniquement en mode édition)
+        if (productId) {
+            const existingProductRef = doc(productsCollection, productId);
+            const docSnap = await getDoc(existingProductRef);
+            if (docSnap.exists() && docSnap.data().imagePath) {
+                 await deleteImage(docSnap.data().imagePath).catch(err => {
+                    console.warn("La suppression de l'ancienne image a échoué, mais on continue la sauvegarde.", err);
+                });
+            }
         }
-
+        
         const { url, path } = await uploadProductImage(imageFile, userId);
         dataToSave.imageUrl = url;
         dataToSave.imagePath = path;
     }
 
-    const productsCollection = collection(db, "establishments", userId, "products");
-    
-    if (!productId) {
-        const q = query(productsCollection, orderBy("position", "desc"), limit(1));
-        const snapshot = await getDocs(q);
-        const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        dataToSave.position = lastPosition + 1;
-        dataToSave.createdAt = serverTimestamp();
-    }
-    
-    dataToSave.updatedAt = serverTimestamp();
-    dataToSave.price = Number(dataToSave.price) || 0;
-
+    // Récupérer le nom de la catégorie
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
+    
+    // Horodatage
+    dataToSave.updatedAt = serverTimestamp();
 
-    const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
+    if (productId) {
+        // Mise à jour d'un produit existant
+        const productRef = doc(productsCollection, productId);
+        await updateDoc(productRef, dataToSave);
+    } else {
+        // Création d'un nouveau produit
+        const q = query(productsCollection, orderBy("position", "desc"), limit(1));
+        const snapshot = await getDocs(q);
+        const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+        dataToSave.position = lastPosition + 1;
+        dataToSave.createdAt = serverTimestamp();
 
-    await setDoc(productRef, dataToSave, { merge: true });
+        await addDoc(productsCollection, dataToSave);
+    }
 }
 
 
@@ -313,5 +328,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
