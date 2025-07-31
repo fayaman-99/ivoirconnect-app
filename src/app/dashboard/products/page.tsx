@@ -258,9 +258,12 @@ export default function DashboardProductsPage() {
         }
 
         const productData: Partial<Product> = {
-            ...productForm,
+            name: productForm.name,
+            description: productForm.description,
             price: parseFloat(productForm.price) || 0,
+            categoryId: productForm.categoryId,
             categoryName: category.name,
+            isAvailable: productForm.isAvailable,
             imageUrl: finalImageUrl,
         };
 
