@@ -2,51 +2,49 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    match /registrationRequests/{docId} {
+      allow create: if true;
+      allow read: if false; 
+    }
 
-    // Allow public read of establishment details for menu pages
     match /establishments/{userId} {
+      // Public data can be read by anyone
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      
+      // Only the authenticated owner can write to their establishment document
+      allow write: if request.auth.uid == userId;
 
-      // Allow public read of products and categories
+      // Products subcollection can be read by anyone
       match /products/{productId} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth.uid == userId;
       }
-
+      
+      // Categories subcollection can be read by anyone
       match /categories/{categoryId} {
-        allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
+          allow read: if true;
+          allow write: if request.auth.uid == userId;
       }
-
-      // Allow owners to manage their orders
+      
+      // Orders can only be read/written by the owner
       match /orders/{orderId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-        // Allow anyone to create an order (for the menu page)
+        allow read, write: if request.auth.uid == userId;
+        // Allow anyone to create an order
         allow create: if true;
       }
     }
-    
-    // Allow public read of registration requests for admins (not implemented yet)
-    // and allow anyone to create one.
-    match /registrationRequests/{requestId} {
-        allow create: if true;
-        // allow read, list: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
-    }
 
-    // Chat rules
     match /chats/{chatId} {
-      // The owner of the establishment can read/write all chat data
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId == request.auth.uid;
-      // The anonymous customer can read their own chat session
-      allow get: if get(/databases/$(database)/documents/chats/$(chatId)).data.customerId == request.resource.data.customerId;
-      // Anyone can create a chat session
+      // Allow the establishment owner to read and update the chat session
+      allow read, update: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.id == resource.data.establishmentId;
+      // Allow anyone to create a new chat session
       allow create: if true;
 
       match /messages/{messageId} {
-        // The owner of the establishment can read/write all messages
-        allow read, write: if request.auth != null && get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId == request.auth.uid;
-        // An anonymous customer can create a message in their own chat session.
+        // Allow establishment owner to read messages
+        allow read: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.id == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId;
+        // Allow anyone to create (send) messages in a chat
         allow create: if true;
       }
     }
