@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect, FormEvent, useMemo, useRef } from "react";
@@ -554,3 +555,4 @@ export default function MenuPage() {
         </div>
     );
 }
+
