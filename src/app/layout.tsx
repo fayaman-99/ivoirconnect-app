@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"] });
+
 export const metadata: Metadata = {
-  title: "Nouvelle App",
-  description: "Généré pour repartir à zéro",
+  title: "IvoirConnecT",
+  description: "La plateforme pour les commerces de Côte d'Ivoire",
 };
 
 export default function RootLayout({
@@ -13,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body className={inter.className}>{children}</body>
     </html>
   );
 }
