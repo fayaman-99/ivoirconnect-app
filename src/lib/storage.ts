@@ -13,7 +13,13 @@ export const uploadLogoImage = async (userId: string, file: File): Promise<{ url
     }
     const path = `logos/${userId}/${Date.now()}_${file.name}`;
     const storageRef = ref(storage, path);
-    const snapshot = await uploadBytes(storageRef, file);
+    
+    // Ajout des métadonnées pour le type de contenu
+    const metadata = {
+        contentType: file.type,
+    };
+
+    const snapshot = await uploadBytes(storageRef, file, metadata);
     const url = await getDownloadURL(snapshot.ref);
     return { url, path };
 };
@@ -39,8 +45,13 @@ export const uploadProductImages = async (userId: string, files: File[]): Promis
         const storageRef = ref(storage, path);
         
         try {
-            // 1. Attendre que le fichier soit entièrement téléversé.
-            const snapshot = await uploadBytes(storageRef, file);
+            // CORRECTION : Ajout des métadonnées `contentType` pour un téléversement fiable.
+            const metadata = {
+                contentType: file.type,
+            };
+
+            // 1. Attendre que le fichier soit entièrement téléversé avec ses métadonnées.
+            const snapshot = await uploadBytes(storageRef, file, metadata);
             
             // 2. Attendre que l'URL de téléchargement soit récupérée.
             const url = await getDownloadURL(snapshot.ref);
@@ -77,5 +88,3 @@ export const deleteFileByPath = async (path: string) => {
         }
     }
 };
-
-    
