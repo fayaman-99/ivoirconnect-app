@@ -387,3 +387,6 @@ INFO: Detected non-HTTP/2 connection.
 [debug] [2025-07-31T06:16:53.985Z] <<< [apiv2][body] PUT http://127.0.0.1:8080/emulator/v1/projects/demo-app:securityRules {"issues":[{"sourcePosition":{"fileName":"security.rules","line":38,"column":1,"currentOffset":1262,"endOffset":1274},"description":"Unexpected 'rules_version'.","severity":"ERROR"}]}
 [warn] ⚠  firestore.rules:38:1 - ERROR Unexpected 'rules_version'. 
 [info] ✔  firestore: Rules updated. 
+[debug] [2025-07-31T06:30:54.524Z] Jul 31, 2025 6:30:54 AM com.google.cloud.datastore.emulator.firestore.websocket.WebSocketChannelHandler initChannel
+INFO: Connected to new websocket client
+ {"metadata":{"emulator":{"name":"firestore"},"message":"Jul 31, 2025 6:30:54 AM com.google.cloud.datastore.emulator.firestore.websocket.WebSocketChannelHandler initChannel\nINFO: Connected to new websocket client\n"}}

@@ -25,7 +25,23 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // 1. Préparer les données textuelles
+    // Étape 1 : Gérer le téléversement de l'image si un nouveau fichier est fourni.
+    // C'est la première chose à faire pour obtenir l'URL et le chemin avant d'écrire en base de données.
+    let newImageData: { url: string; path: string } | null = null;
+    if (imageFile) {
+        // S'il s'agit d'une mise à jour et qu'une image existait, on la supprime.
+        // On le fait seulement si on est sûr de la remplacer.
+        if (productId && productData.imagePath) {
+            await deleteImage(productData.imagePath).catch(err => {
+                console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
+            });
+        }
+        
+        // Téléverser la nouvelle image
+        newImageData = await uploadProductImage(imageFile, userId);
+    }
+    
+    // Étape 2 : Préparer les données à enregistrer dans Firestore
     const dataToSave: Partial<Product> = {
         name: productData.name,
         description: productData.description,
@@ -34,40 +50,32 @@ export async function saveProduct(
         isAvailable: productData.isAvailable,
         updatedAt: serverTimestamp(),
     };
-
-    // 2. Gérer le téléversement de l'image si un nouveau fichier est fourni
-    if (imageFile) {
-        // S'il s'agit d'une mise à jour, supprimer l'ancienne image si elle existe
-        if (productId && productData.imagePath) {
-            await deleteImage(productData.imagePath).catch(err => {
-                console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
-            });
-        }
-        
-        // Téléverser la nouvelle image
-        const { url, path } = await uploadProductImage(imageFile, userId);
-        dataToSave.imageUrl = url;
-        dataToSave.imagePath = path;
+    
+    // Ajouter les informations de la nouvelle image si elle a été téléversée
+    if (newImageData) {
+        dataToSave.imageUrl = newImageData.url;
+        dataToSave.imagePath = newImageData.path;
     } else {
-        // Conserver l'ancienne image si aucune nouvelle n'est fournie
+        // Sinon, on conserve les informations de l'ancienne image
         dataToSave.imageUrl = productData.imageUrl || '';
         dataToSave.imagePath = productData.imagePath || '';
     }
 
-    // 3. Ajouter le nom de la catégorie
+    // Ajouter le nom de la catégorie pour la recherche/l'affichage
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
 
-    // 4. Exécuter l'écriture dans Firestore
+    // Étape 3: Exécuter l'écriture dans Firestore
     if (productId) {
-        // Mise à jour
+        // Mise à jour d'un produit existant
         const productRef = doc(productsCollection, productId);
         await updateDoc(productRef, dataToSave);
     } else {
-        // Création
+        // Création d'un nouveau produit
+        // Déterminer la position du nouveau produit
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
@@ -329,3 +337,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

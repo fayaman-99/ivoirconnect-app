@@ -1,14 +1,19 @@
+
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Règle de lecture : Les images peuvent être lues publiquement pour s'afficher
+    // sur la page du menu, ce qui est nécessaire pour les clients non authentifiés.
     match /produits/{userId}/{allPaths=**} {
-      allow read: if true; // Les images produits doivent être publiques pour la page menu
+      allow read;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
     match /logos/{userId}/{allPaths=**} {
-       allow read: if true; // Les logos doivent être publics
-       allow write: if request.auth != null && request.auth.uid == userId;
+      allow read;
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }
+
+    
