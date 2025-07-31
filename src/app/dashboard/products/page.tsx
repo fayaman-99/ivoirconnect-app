@@ -146,7 +146,6 @@ export default function DashboardProductsPage() {
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      console.log("[page] File selected:", file.name);
       setImageFile(file);
       setPreviewURL(URL.createObjectURL(file));
     }
@@ -233,17 +232,14 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
-    console.log("[page] Form submitted. Editing product:", editingProduct?.id);
 
     const productData = { ...productForm, price: Number(productForm.price) || 0 };
 
     try {
       if (editingProduct?.id) {
-        console.log("[page] Calling updateProduct...");
         await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
         toast({ title: 'Produit modifié', description: 'Le produit a été mis à jour.' });
       } else {
-        console.log("[page] Calling createProduct...");
         await createProduct(currentUser.uid, productData, imageFile);
         toast({ title: 'Produit ajouté', description: 'Le produit a été créé.' });
       }
@@ -257,7 +253,6 @@ export default function DashboardProductsPage() {
       });
     } finally {
       setIsSubmitting(false);
-      console.log("[page] Form submission finished.");
     }
   };
   

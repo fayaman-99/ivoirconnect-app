@@ -91,7 +91,6 @@ export default function DashboardSettingsPage() {
   const handleLogoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      console.log("[page] Logo file selected:", file.name);
       setLogoFile(file);
       setLogoPreview(URL.createObjectURL(file));
     }
@@ -105,7 +104,6 @@ export default function DashboardSettingsPage() {
     }
 
     setIsSaving(true);
-    console.log("[page] Saving establishment settings...");
     try {
       await saveEstablishmentSettings(currentUser.uid, formData, logoFile);
       setLogoFile(null); // Reset file input after successful save
@@ -122,7 +120,6 @@ export default function DashboardSettingsPage() {
       });
     } finally {
       setIsSaving(false);
-      console.log("[page] Save settings finished.");
     }
   };
 
