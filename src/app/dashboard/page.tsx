@@ -33,6 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -228,6 +229,7 @@ export default function DashboardOrdersPage() {
           <TableCell>
             <div className="font-medium">{order.customer}</div>
             <div className="text-xs text-muted-foreground mt-1">{formatDate(order.createdAt)}</div>
+             <div className="text-sm font-semibold sm:hidden mt-2">{order.total.toLocaleString('fr-FR')} FCFA</div>
           </TableCell>
            <TableCell className="hidden sm:table-cell">
               <OrderStatusSelector 
@@ -249,9 +251,8 @@ export default function DashboardOrdersPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => setSelectedOrder(order)}>Voir les détails</DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onClick={(e) => e.preventDefault()}>
-                  <div className="text-muted-foreground text-xs">Changer le statut :</div>
-                </DropdownMenuItem>
+                <DropdownMenuSeparator className="sm:hidden" />
+                <DropdownMenuLabel className="sm:hidden">Changer le statut</DropdownMenuLabel>
                  <DropdownMenuItem className="sm:hidden" onClick={() => handleStatusChange(order.id, 'En attente')}>
                     <Clock className="mr-2 h-4 w-4 text-amber-600" />En attente
                 </DropdownMenuItem>
@@ -363,5 +364,3 @@ export default function DashboardOrdersPage() {
     </>
   );
 }
-
-    
