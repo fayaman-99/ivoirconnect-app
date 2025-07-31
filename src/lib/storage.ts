@@ -33,7 +33,8 @@ export const uploadProductImages = async (userId: string, files: FileList): Prom
 
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const path = `products/${userId}/${Date.now()}_${file.name}`;
+        // CORRECTION: Ajout de l'index 'i' pour garantir un nom de fichier unique même lors de téléversements rapides.
+        const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;
         const storageRef = ref(storage, path);
         
         const uploadTask = uploadBytes(storageRef, file).then(async (snapshot) => {
