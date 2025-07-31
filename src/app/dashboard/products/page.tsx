@@ -145,10 +145,18 @@ export default function ProductsPage() {
     }
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setError(null);
         if (e.target.files && e.target.files[0]) {
-            setProductImage(e.target.files[0])
+            const file = e.target.files[0];
+            if (!file.type.startsWith("image/")) {
+                setError("Le fichier sélectionné n'est pas une image. Veuillez choisir un fichier image (ex: .jpg, .png).");
+                setProductImage(null);
+                e.target.value = ""; // Réinitialise le champ de fichier
+                return;
+            }
+            setProductImage(file);
         } else {
-            setProductImage(null)
+            setProductImage(null);
         }
     }
 
