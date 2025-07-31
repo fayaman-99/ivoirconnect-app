@@ -30,6 +30,31 @@ export type Establishment = {
     logoUrl?: string;
 };
 
-
 export type OrderStatus = "En attente" | "Validée" | "Annulé";
 
+export type OrderItem = {
+    productId: string;
+    name: string;
+    quantity: number;
+    price: number;
+};
+
+export type Order = { 
+  id: string; 
+  customer: string; 
+  createdAt: Timestamp;
+  status: OrderStatus;
+  items: OrderItem[];
+  total: number;
+  phone?: string;
+  address?: string;
+  paymentMethod?: string;
+  establishmentId?: string;
+};
+
+export type CartItem = {
+    product: Product;
+    quantity: number;
+}
+
+    

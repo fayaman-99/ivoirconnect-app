@@ -46,8 +46,7 @@ import { MoreHorizontal, CheckCircle, Clock, XCircle, ShoppingCart, FileDown, Pr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { OrderStatusSelector } from "./OrderStatusSelector";
-import type { Order } from "./types";
-import type { OrderStatus } from "@/types";
+import type { Order, OrderStatus } from "@/types";
 
 const OrderReceipt = ({ order }: { order: Order | null }) => {
     if (!order) return null;
@@ -364,3 +363,5 @@ export default function DashboardOrdersPage() {
     </>
   );
 }
+
+    

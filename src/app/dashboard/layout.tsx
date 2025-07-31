@@ -79,7 +79,6 @@ export default function DashboardLayout({
                     <Skeleton className="h-8 w-8 rounded-lg" />
                     <Skeleton className="h-8 w-8 rounded-lg" />
                     <Skeleton className="h-8 w-8 rounded-lg" />
-                    <Skeleton className="h-8 w-8 rounded-lg" />
                 </nav>
                 <nav className="mt-auto flex flex-col items-center gap-4 px-2 sm:py-5">
                     <Skeleton className="h-8 w-8 rounded-lg" />
@@ -234,3 +233,5 @@ export default function DashboardLayout({
     </div>
   );
 }
+
+    

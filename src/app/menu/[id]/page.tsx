@@ -16,12 +16,11 @@ import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import type { Establishment, Product, Category, CartItem, Order } from "./types";
+import type { Establishment, Product, Category, CartItem, Order } from "@/types";
 import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import 'uuid';
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
@@ -171,7 +170,7 @@ export default function MenuPage() {
         
         const customerInfo = customerName || `Client anonyme`;
         
-        const orderData: Partial<Order> = {
+        const orderData: Omit<Order, 'id' | 'createdAt'> = {
             establishmentId: establishment.id,
             items: cart.map(item => ({ 
                 productId: item.product.id,
@@ -182,7 +181,6 @@ export default function MenuPage() {
             total: totalPrice,
             status: "En attente",
             paymentMethod: paymentMethod,
-            createdAt: serverTimestamp(),
             customer: customerInfo,
             phone: customerPhone,
             address: customerAddress,
@@ -190,7 +188,10 @@ export default function MenuPage() {
 
         try {
             const ordersRef = collection(db, "establishments", establishment.id, "orders");
-            await addDoc(ordersRef, orderData);
+            await addDoc(ordersRef, {
+                ...orderData,
+                createdAt: serverTimestamp(),
+            });
 
             toast({
                 title: "Commande confirmée !",
@@ -427,3 +428,5 @@ export default function MenuPage() {
         </div>
     );
 }
+
+    
