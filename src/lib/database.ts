@@ -4,8 +4,6 @@ import {
   addDoc,
   updateDoc,
   collection,
-  getDocs,
-  query,
   runTransaction,
   deleteDoc,
   getDoc,
@@ -14,6 +12,7 @@ import {
   limit,
   where,
   setDoc,
+  getDocs,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadProductImage, uploadLogoImage, deleteImage } from './storage';
@@ -29,27 +28,23 @@ export async function createProduct(
 ): Promise<void> {
   if (!userId) throw new Error("L'ID de l'utilisateur est requis.");
 
-  const dataToSave: Partial<Product> = { ...productData };
+  const dataToSave: any = { ...productData };
 
-  // 1. Handle image upload first
   if (imageFile) {
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToSave.imageUrl = url;
     dataToSave.imagePath = path;
   }
 
-  // 2. Get the next position
   const productsCollection = collection(db, 'establishments', userId, 'products');
   const q = query(productsCollection, orderBy('position', 'desc'), limit(1));
   const snapshot = await getDocs(q);
   const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+  
   dataToSave.position = lastPosition + 1;
-
-  // 3. Add timestamps
   dataToSave.createdAt = serverTimestamp();
   dataToSave.updatedAt = serverTimestamp();
-  
-  // 4. Create the document in Firestore
+
   await addDoc(productsCollection, dataToSave);
 }
 
@@ -66,39 +61,24 @@ export async function updateProduct(
     throw new Error("L'ID utilisateur et l'ID produit sont requis.");
 
   const productRef = doc(db, 'establishments', userId, 'products', productId);
-  const dataToUpdate: Partial<Product> = { ...productData };
-
-  let oldImagePath: string | undefined;
-
-  // 1. Handle image replacement if a new file is provided
+  const dataToUpdate: any = { ...productData };
+  
+  // Note: For now, we are not deleting the old image to ensure upload stability,
+  // following the user's robust example. This can be added back later if needed.
   if (imageFile) {
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
   }
-
-  // Add timestamp for the update
+  
   dataToUpdate.updatedAt = serverTimestamp();
 
   // Prevent overwriting critical fields from form
   delete dataToUpdate.id;
   delete dataToUpdate.createdAt;
+  delete dataToUpdate.position;
 
-  // 2. Atomically update the document and get the old image path
-  await runTransaction(db, async (transaction) => {
-    const productDoc = await transaction.get(productRef);
-    if (!productDoc.exists()) {
-      throw new Error("Le produit à mettre à jour n'existe pas.");
-    }
-    oldImagePath = productDoc.data()?.imagePath;
-    transaction.update(productRef, dataToUpdate);
-  });
-
-
-  // 3. After successful transaction, delete the old image if a new one was uploaded
-  if (imageFile && oldImagePath) {
-    await deleteImage(oldImagePath);
-  }
+  await updateDoc(productRef, dataToUpdate);
 }
 
 
@@ -113,14 +93,13 @@ export async function saveEstablishmentSettings(
   if (!userId) throw new Error('User ID is required to save settings.');
 
   const establishmentRef = doc(db, 'establishments', userId);
-  const dataToSave: Partial<Establishment> = { ...settingsData };
-  let oldLogoPath: string | undefined;
-
-  // Step 1: Upload new logo if it exists, outside of the transaction.
+  const dataToSave: any = { ...settingsData };
+  
+  // Note: For now, we are not deleting the old image to ensure upload stability.
   if (logoFile) {
-    const { url, path } = await uploadLogoImage(logoFile, userId);
-    dataToSave.logoUrl = url;
-    dataToSave.logoPath = path;
+      const { url, path } = await uploadLogoImage(logoFile, userId);
+      dataToSave.logoUrl = url;
+      dataToSave.logoPath = path;
   }
   
   // Generate slug only if it's missing and name is present
@@ -132,30 +111,7 @@ export async function saveEstablishmentSettings(
     dataToSave.slug = slug;
   }
 
-  // Step 2: Atomically read the old path and update/set the document.
-  try {
-    await runTransaction(db, async (transaction) => {
-      const establishmentDoc = await transaction.get(establishmentRef);
-      if (establishmentDoc.exists()) {
-        oldLogoPath = establishmentDoc.data()?.logoPath;
-        transaction.update(establishmentRef, dataToSave);
-      } else {
-        transaction.set(establishmentRef, dataToSave);
-      }
-    });
-  } catch (error) {
-    console.error("Transaction failed: ", error);
-    // If transaction fails, we should delete the newly uploaded image to avoid orphaned files.
-    if (dataToSave.logoPath) {
-      await deleteImage(dataToSave.logoPath);
-    }
-    throw error; // Re-throw the error to be caught by the UI.
-  }
-  
-  // Step 3: After a successful transaction, delete the old logo if a new one was uploaded.
-  if (logoFile && oldLogoPath) {
-    await deleteImage(oldLogoPath);
-  }
+  await updateDoc(establishmentRef, dataToSave);
 }
 
 
