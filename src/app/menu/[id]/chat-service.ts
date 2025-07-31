@@ -2,7 +2,7 @@
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import type { ChatSession, Establishment, ChatMessage } from '@/types';
+import type { ChatSession, ChatMessage } from '@/types';
 
 
 export function getAnonymousCustomerId(): string {
@@ -67,5 +67,3 @@ export function onNewMessage(chatSessionId: string, callback: (messages: ChatMes
         callback(messages);
     });
 }
-
-
