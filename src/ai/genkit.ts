@@ -1,5 +1,4 @@
 
-'use client';
 /**
  * @fileOverview Centralized Genkit initialization.
  */
