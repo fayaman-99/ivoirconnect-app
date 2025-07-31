@@ -6,35 +6,28 @@ import type { Category, Product, Establishment } from "@/types";
 
 
 /**
- * Enregistre un produit dans Firestore. Gère la création et la mise à jour,
- * ainsi que le téléversement et la suppression d'images dans Storage, en suivant un flux robuste.
+ * Enregistre un produit (création ou mise à jour) en suivant un flux robuste.
+ * Gère d'abord le téléversement de l'image, puis l'écriture dans Firestore.
  * @param userId ID de l'utilisateur (établissement).
- * @param productData Données du produit depuis le formulaire.
+ * @param productData Données du produit à sauvegarder. Contient l'ID si c'est une mise à jour.
  * @param imageFile Fichier image optionnel à téléverser.
- * @param productId ID du produit à mettre à jour, ou null pour une création.
  */
 export async function saveProduct(
     userId: string,
     productData: Partial<Product>,
-    imageFile: File | null,
-    productId: string | null
+    imageFile: File | null
 ) {
     if (!userId) {
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
 
-    const productsCollection = collection(db, "establishments", userId, "products");
-    let finalData: Partial<Product> = { ...productData };
-    
-    console.log("[DB] Starting save process for product. ID:", productId);
-    
-    // Étape 1 : Gérer le téléversement de l'image s'il y a un nouveau fichier
+    const isUpdate = !!productData.id;
+    const finalData: Partial<Product> = { ...productData };
+
+    // --- 1. Gestion de l'image ---
     if (imageFile) {
-        console.log("[DB] New image file provided, starting upload process...");
-        
-        // S'il s'agit d'une mise à jour et qu'une image existait, la supprimer
-        if (productId && productData.imagePath) {
-            console.log(`[DB] Deleting old image at path: ${productData.imagePath}`);
+        // Si c'est une mise à jour et qu'une image existait, la supprimer d'abord
+        if (isUpdate && productData.imagePath) {
             try {
                 await deleteImage(productData.imagePath);
             } catch (err) {
@@ -46,10 +39,9 @@ export async function saveProduct(
         const { url, path } = await uploadProductImage(imageFile, userId);
         finalData.imageUrl = url;
         finalData.imagePath = path;
-        console.log(`[DB] Image uploaded. URL: ${url}, Path: ${path}`);
     }
 
-    // Étape 2 : Préparer les données finales pour Firestore
+    // --- 2. Préparation des données pour Firestore ---
     finalData.price = Number(finalData.price) || 0;
     finalData.updatedAt = serverTimestamp();
 
@@ -62,26 +54,24 @@ export async function saveProduct(
         }
     }
     
-    // Retirer l'ID des données pour éviter de l'écrire dans le document
-    delete (finalData as any).id;
-    
-    // Étape 3: Écrire dans Firestore
-    if (productId) { // Mise à jour
-        console.log(`[DB] Updating product ${productId} in Firestore.`);
-        const productRef = doc(productsCollection, productId);
+    const productsCollection = collection(db, "establishments", userId, "products");
+
+    // --- 3. Écriture dans Firestore ---
+    if (isUpdate) {
+        const productRef = doc(productsCollection, productData.id);
+        // On ne met pas à jour la position ou la date de création lors d'une modification
+        delete finalData.position; 
+        delete finalData.createdAt;
         await updateDoc(productRef, finalData);
-        console.log("[DB] Product updated successfully.");
     } else { // Création
-        console.log("[DB] Creating new product in Firestore.");
+        // Assigner une position au nouveau produit
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        
         finalData.position = lastPosition + 1;
         finalData.createdAt = serverTimestamp();
         
-        const docRef = await addDoc(productsCollection, finalData);
-        console.log("[DB] New product created with ID:", docRef.id);
+        await addDoc(productsCollection, finalData);
     }
 }
 

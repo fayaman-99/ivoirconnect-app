@@ -146,10 +146,6 @@ export default function DashboardProductsPage() {
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      console.log("[PAGE] Image file selected:", file);
-      if (file instanceof File) {
-        console.log("[PAGE] Confirmed: imageFile is an instance of File.");
-      }
       setImageFile(file);
       setPreviewURL(URL.createObjectURL(file));
     }
@@ -229,7 +225,6 @@ export default function DashboardProductsPage() {
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    console.log("[PAGE] Form submitted. Image file:", imageFile);
     
     if (!currentUser) {
         toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
@@ -243,14 +238,10 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      const productId = editingProduct ? editingProduct.id : null;
-      const dataToSave = { ...productForm };
-
-      // Si nous éditons un produit, nous passons les données existantes
-      // pour que la fonction de sauvegarde puisse trouver l'ancien imagePath.
-      const existingProductData = editingProduct ? { ...editingProduct } : {};
-
-      await saveProduct(currentUser.uid, {...existingProductData, ...dataToSave }, imageFile, productId);
+      // Fusionne les données du produit en cours d'édition avec les données du formulaire
+      const productData: Partial<Product> = { ...editingProduct, ...productForm };
+      
+      await saveProduct(currentUser.uid, productData, imageFile);
         
       toast({ 
           title: editingProduct ? "Produit modifié" : "Produit ajouté", 
