@@ -35,7 +35,7 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [chatSession, setChatSession] = useState<ChatSession | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const { toast } = useToast();
@@ -48,7 +48,6 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
     useEffect(() => {
         if (!isOpen) {
             setChatSession(null);
-            setIsLoading(true);
             return;
         }
         
