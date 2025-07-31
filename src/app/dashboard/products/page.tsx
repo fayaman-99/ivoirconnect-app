@@ -146,7 +146,6 @@ export default function DashboardProductsPage() {
   const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      console.log("[FORM] Fichier sélectionné:", file);
       setImageFile(file);
       setPreviewURL(URL.createObjectURL(file));
     }
@@ -236,12 +235,10 @@ export default function DashboardProductsPage() {
     const productData = { ...productForm, price: Number(productForm.price) || 0 };
 
     try {
-        if (editingProduct) {
-            console.log("[FORM] Soumission de la mise à jour pour le produit ID:", editingProduct.id);
+        if (editingProduct && editingProduct.id) {
             await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
             toast({ title: "Produit modifié", description: "Le produit a été mis à jour." });
         } else {
-            console.log("[FORM] Soumission de la création d'un nouveau produit.");
             await createProduct(currentUser.uid, productData, imageFile);
             toast({ title: "Produit ajouté", description: "Le produit a été créé." });
         }
@@ -519,7 +516,7 @@ export default function DashboardProductsPage() {
                           <AlertDialogContent>
                               <AlertDialogHeader>
                               <AlertDialogTitle>Supprimer "{category.name}" ?</AlertDialogTitle>
-                              <AlertDialogDescription>Cette action est irréversible.</AlertDialogDescription>
+                              <AlertDialogDescription>Cette action est irréversible et supprimera tous les produits de cette catégorie.</AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                               <AlertDialogCancel>Annuler</AlertDialogCancel>

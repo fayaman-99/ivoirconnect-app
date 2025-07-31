@@ -10,19 +10,17 @@ import { storage } from "./firebase";
  */
 async function uploadFile(file: File, path: string): Promise<{ url: string; path: string }> {
   if (!file) throw new Error("Aucun fichier fourni pour le téléversement.");
-  console.log(`[STORAGE] Début du téléversement vers : ${path}`);
   
   const storageRef = ref(storage, path);
   
   try {
     const snapshot = await uploadBytes(storageRef, file);
-    console.log("[STORAGE] Téléversement réussi. Snapshot:", snapshot);
     const downloadURL = await getDownloadURL(snapshot.ref);
-    console.log(`[STORAGE] URL de téléchargement obtenue : ${downloadURL}`);
     return { url: downloadURL, path: path };
   } catch (error: any) {
     console.error(`[STORAGE] Erreur critique lors du téléversement vers ${path}:`, error);
-    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code || 'inconnu'}`);
+    // Propagate a more user-friendly error
+    throw new Error(`Le téléversement du fichier a échoué. Vérifiez vos règles de sécurité Firebase Storage. Code: ${error.code || 'inconnu'}`);
   }
 }
 
@@ -61,17 +59,15 @@ export async function deleteImage(path: string): Promise<void> {
         console.log("[STORAGE] Aucun chemin fourni, suppression de l'image ignorée.");
         return;
     }
-    console.log(`[STORAGE] Tentative de suppression de l'image à : ${path}`);
     const imageRef = ref(storage, path);
     try {
         await deleteObject(imageRef);
-        console.log(`[STORAGE] Image supprimée avec succès à : ${path}`);
     } catch (error: any) {
         if (error.code === 'storage/object-not-found') {
             console.warn(`[STORAGE] L'image à supprimer n'a pas été trouvée à : ${path}. Pas d'action requise.`);
         } else {
             console.error(`[STORAGE] Erreur lors de la suppression de l'image à ${path}:`, error);
-            // Ne pas rejeter l'erreur pour ne pas bloquer le flux principal (ex: mise à jour de produit)
+            // Do not throw to avoid breaking the main flow (e.g., product update)
         }
     }
 }

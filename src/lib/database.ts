@@ -1,5 +1,5 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, getDocs, query, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadProductImage, uploadLogoImage, deleteImage } from "./storage";
 import type { Category, Product, Establishment } from "@/types";
@@ -11,21 +11,19 @@ import type { Category, Product, Establishment } from "@/types";
  * @param imageFile Optional image file to upload.
  */
 export async function createProduct(userId: string, productData: Partial<Product>, imageFile: File | null) {
-    console.log("[DB] Lancement de createProduct pour l'utilisateur:", userId);
     if (!userId) throw new Error("L'ID utilisateur est requis pour créer un produit.");
 
     const dataToSave: Partial<Product> = { ...productData };
 
     if (imageFile) {
-        console.log("[DB] Fichier image détecté. Tentative de téléversement.");
         const { url, path } = await uploadProductImage(imageFile, userId);
         dataToSave.imageUrl = url;
         dataToSave.imagePath = path;
-        console.log("[DB] Téléversement réussi. URL:", url);
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
+    // Get the highest current position to add the new product at the end
     const q = query(productsCollection, orderBy("position", "desc"), limit(1));
     const snapshot = await getDocs(q);
     const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
@@ -34,9 +32,7 @@ export async function createProduct(userId: string, productData: Partial<Product
     dataToSave.createdAt = serverTimestamp();
     dataToSave.updatedAt = serverTimestamp();
 
-    console.log("[DB] Données prêtes pour Firestore:", dataToSave);
-    const docRef = await addDoc(productsCollection, dataToSave);
-    console.log("[DB] Produit créé avec succès. ID:", docRef.id);
+    await addDoc(productsCollection, dataToSave);
 }
 
 /**
@@ -47,36 +43,34 @@ export async function createProduct(userId: string, productData: Partial<Product
  * @param imageFile Optional new image file to upload.
  */
 export async function updateProduct(userId: string, productId: string, productData: Partial<Product>, imageFile: File | null) {
-    console.log(`[DB] Lancement de updateProduct pour produit ${productId}`);
     if (!userId || !productId) throw new Error("L'ID utilisateur et l'ID produit sont requis.");
 
     const productRef = doc(db, "establishments", userId, "products", productId);
     const dataToUpdate: Partial<Product> = { ...productData };
     
     if (imageFile) {
-        console.log("[DB] Nouveau fichier image détecté. Gestion du remplacement.");
+        // Get old image path before uploading new one
         const oldProductSnap = await getDoc(productRef);
-        const oldProductData = oldProductSnap.data() as Product | undefined;
+        const oldImagePath = oldProductSnap.data()?.imagePath;
 
         // Upload new image first
         const { url, path } = await uploadProductImage(imageFile, userId);
         dataToUpdate.imageUrl = url;
         dataToUpdate.imagePath = path;
-        console.log("[DB] Nouvelle image téléversée. URL:", url);
 
         // Then delete the old one if it existed
-        if (oldProductData?.imagePath) {
-            await deleteImage(oldProductData.imagePath);
+        if (oldImagePath) {
+            await deleteImage(oldImagePath);
         }
     }
 
     dataToUpdate.updatedAt = serverTimestamp();
+
+    // Remove fields that should not be updated directly this way
     delete dataToUpdate.id; 
     delete dataToUpdate.createdAt;
 
-    console.log("[DB] Données prêtes pour la mise à jour Firestore:", dataToUpdate);
     await updateDoc(productRef, dataToUpdate);
-    console.log("[DB] Produit mis à jour avec succès.");
 }
 
 /**
@@ -88,28 +82,27 @@ export async function updateProduct(userId: string, productId: string, productDa
 export async function saveEstablishmentSettings(userId: string, settingsData: Partial<Establishment>, logoFile: File | null) {
     if (!userId) throw new Error("User ID is required to save settings.");
     
+    const establishmentRef = doc(db, "establishments", userId);
     const dataToSave: Partial<Establishment> = { ...settingsData };
     
     if (logoFile) {
-        const establishmentRef = doc(db, "establishments", userId);
         const establishmentDoc = await getDoc(establishmentRef);
         const currentData = establishmentDoc.data() as Establishment | undefined;
 
         // Upload new logo
-        console.log("[DB] Nouveau logo détecté. Téléversement...");
         const { url, path } = await uploadLogoImage(logoFile, userId);
         dataToSave.logoUrl = url;
-        console.log("[DB] Logo téléversé. URL:", url);
-        // We don't save a logoPath in establishment data, so we can't easily delete the old one.
-        // This is acceptable as logos are not frequently changed.
+        
+        // Note: As we don't store the logo path, we can't delete the old one automatically.
+        // This is a known limitation for now.
     }
       
+    // Auto-generate slug if it's empty and a name is provided
     if (!dataToSave.slug && dataToSave.name) {
         const slug = dataToSave.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
         dataToSave.slug = slug;
     }
       
-    const establishmentRef = doc(db, "establishments", userId);
     await setDoc(establishmentRef, dataToSave, { merge: true });
 }
 
@@ -203,7 +196,7 @@ export async function swapProductPositions(userId: string, product1Id: string, p
 }
 
 /**
- * Moves a category up or down atomically.
+ * Moves a category up or down atomically by swapping createdAt timestamps.
  */
 export async function moveCategory(userId: string, categoryIdToMove: string, direction: 'up' | 'down') {
      if (!userId || !categoryIdToMove) throw new Error("User and Category IDs are required.");
@@ -211,7 +204,6 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
      const categoriesRef = collection(db, "establishments", userId, "categories");
     
      return runTransaction(db, async (transaction) => {
-        // We get all categories to determine order.
         const q = query(categoriesRef, orderBy("createdAt", "asc"));
         const snapshot = await getDocs(q); 
         const categories = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Category));
@@ -222,7 +214,7 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         const otherIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
 
         if (otherIndex < 0 || otherIndex >= categories.length) {
-            return; // Already at the top or bottom
+            return; // Already at the top or bottom, do nothing.
         }
         
         const categoryToMove = categories[currentIndex];
