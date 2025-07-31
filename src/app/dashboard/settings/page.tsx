@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -12,23 +13,68 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { getEstablishmentSettings, saveEstablishmentSettings } from "@/lib/database"
 
 export default function SettingsPage() {
-  const [name, setName] = useState("Mon Restaurant")
-  const [description, setDescription] = useState("Le meilleur restaurant de la ville.")
+  const { user, loading: authLoading } = useAuth()
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
   const [logo, setLogo] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [initialLoading, setInitialLoading] = useState(true)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    if (user) {
+      const fetchSettings = async () => {
+        try {
+          const settings = await getEstablishmentSettings(user.uid);
+          if (settings) {
+            setName(settings.name || "");
+            setDescription(settings.description || "");
+            setLogoPreview(settings.logoUrl || null);
+          }
+        } catch (error) {
+          console.error("Erreur lors de la récupération des paramètres:", error);
+        } finally {
+            setInitialLoading(false)
+        }
+      };
+      fetchSettings();
+    } else if (!authLoading) {
+        setInitialLoading(false);
+    }
+  }, [user, authLoading]);
+
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    console.log("Données à enregistrer :", { name, description, logo })
-    // La logique de sauvegarde vers la base de données sera ajoutée ici.
-    alert("Vérifiez la console pour voir les données enregistrées !")
+    if (!user) {
+        alert("Vous devez être connecté pour enregistrer les modifications.")
+        return
+    }
+    setIsLoading(true)
+    try {
+      await saveEstablishmentSettings(user.uid, { name, description, logoFile: logo })
+      alert("Paramètres enregistrés avec succès !")
+    } catch (error) {
+      console.error("Erreur lors de l'enregistrement :", error)
+      alert("Une erreur est survenue lors de l'enregistrement.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setLogo(e.target.files[0])
+      const file = e.target.files[0]
+      setLogo(file)
+      setLogoPreview(URL.createObjectURL(file));
     }
+  }
+  
+  if (initialLoading) {
+      return <div>Chargement...</div>
   }
 
   return (
@@ -63,9 +109,12 @@ export default function SettingsPage() {
             </div>
              <div className="grid gap-3">
               <Label htmlFor="logo">Logo</Label>
+              {logoPreview && <img src={logoPreview} alt="Aperçu du logo" className="w-32 h-32 object-cover rounded-md" />}
               <Input id="logo" type="file" className="w-full" onChange={handleLogoChange} accept="image/*" />
             </div>
-            <Button type="submit">Enregistrer les modifications</Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? 'Enregistrement...' : 'Enregistrer les modifications'}
+            </Button>
           </form>
         </CardContent>
       </Card>
