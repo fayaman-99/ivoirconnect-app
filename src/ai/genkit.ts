@@ -1,19 +1,27 @@
 /**
  * @fileOverview Centralized Genkit initialization.
  */
-import {genkit} from 'genkit';
+import {genkit, type Plugin} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
-export const ai = genkit({
-  plugins: [
+const plugins: Plugin<any>[] = [];
+
+// Only enable the Google AI plugin if the API key is provided.
+// This prevents the application from crashing if the key is not set.
+if (process.env.GEMINI_API_KEY) {
+  plugins.push(
     googleAI({
       // The Gemini 1.5 Flash model is a lightweight, fast and multimodal model.
       // We recommend using this model for production use cases.
       // For a list of available models, see
       // https://ai.google.dev/models/gemini
       model: 'gemini-1.5-flash',
-    }),
-  ],
+    })
+  );
+}
+
+export const ai = genkit({
+  plugins,
   // Log all traces to the console.
   // In a production app, you would want to configure a different logger.
   logSinks: ['json'],
