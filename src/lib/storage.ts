@@ -1,40 +1,67 @@
+
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { app } from "./firebase";
 
 const storage = getStorage(app);
 
 /**
- * Téléverse un fichier sur Firebase Storage.
- * @param userId - L'ID de l'utilisateur pour créer un chemin de stockage unique.
- * @param file - Le fichier à téléverser.
- * @returns Une promesse qui se résout avec un objet contenant l'URL publique et le chemin de stockage du fichier.
+ * Téléverse l'image du logo sur Firebase Storage.
  */
-export const uploadLogoImage = async (userId: string, file: File) => {
+export const uploadLogoImage = async (userId: string, file: File): Promise<{ url: string, path: string }> => {
     if (!file) {
         throw new Error("Aucun fichier fourni pour le téléversement.");
     }
-    // Crée un chemin unique pour éviter les conflits de noms de fichiers et organiser par utilisateur.
     const path = `logos/${userId}/${Date.now()}_${file.name}`;
     const storageRef = ref(storage, path);
-
-    // Téléverse le fichier
     const snapshot = await uploadBytes(storageRef, file);
-    
-    // Récupère l'URL publique
     const url = await getDownloadURL(snapshot.ref);
-
-    // Retourne l'URL et le chemin pour la sauvegarde en base de données
     return { url, path };
 };
 
 /**
+ * Téléverse plusieurs images de produit sur Firebase Storage.
+ * @param userId - L'ID de l'utilisateur.
+ * @param files - Une liste de fichiers (FileList) à téléverser.
+ * @returns Une promesse qui se résout avec un tableau d'objets contenant les URLs et les chemins de chaque fichier.
+ */
+export const uploadProductImages = async (userId: string, files: FileList): Promise<{ url: string, path: string }[]> => {
+    if (!files || files.length === 0) {
+        return [];
+    }
+
+    const uploadPromises: Promise<{ url: string, path: string }>[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const path = `products/${userId}/${Date.now()}_${file.name}`;
+        const storageRef = ref(storage, path);
+        
+        const uploadTask = uploadBytes(storageRef, file).then(async (snapshot) => {
+            const url = await getDownloadURL(snapshot.ref);
+            return { url, path };
+        });
+
+        uploadPromises.push(uploadTask);
+    }
+
+    return Promise.all(uploadPromises);
+};
+
+
+/**
  * Supprime un fichier de Firebase Storage en utilisant son chemin complet.
- * @param path - Le chemin complet du fichier à supprimer (ex: "logos/userId/image.jpg").
  */
 export const deleteFileByPath = async (path: string) => {
-    // Ne rien faire si le chemin est invalide pour éviter les erreurs.
     if (!path) return; 
     
-    const storageRef = ref(storage, path);
-    await deleteObject(storageRef);
+    try {
+        const storageRef = ref(storage, path);
+        await deleteObject(storageRef);
+    } catch (error: any) {
+        // Ignore les erreurs "objet non trouvé" car le fichier a peut-être déjà été supprimé
+        if (error.code !== 'storage/object-not-found') {
+            console.error("Erreur lors de la suppression du fichier:", error);
+            throw error;
+        }
+    }
 };

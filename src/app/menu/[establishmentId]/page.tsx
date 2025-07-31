@@ -34,7 +34,7 @@ export default async function MenuPage({ params }: MenuPageProps) {
           <div className="grid gap-8 md:grid-cols-[150px_1fr] lg:grid-cols-[200px_1fr]">
             
             <aside>
-                {settings.logoUrl && (
+                {settings.logoUrl ? (
                     <Image
                     src={settings.logoUrl}
                     alt={`Logo de ${settings.name}`}
@@ -42,7 +42,12 @@ export default async function MenuPage({ params }: MenuPageProps) {
                     height={200}
                     className="rounded-lg object-cover w-full aspect-square"
                     />
-                )}
+                ) : (
+                   <div className="bg-muted rounded-lg w-full aspect-square flex items-center justify-center">
+                      <p className="text-sm text-muted-foreground">Pas de logo</p>
+                   </div>
+                )
+              }
             </aside>
 
             <div className="flex flex-col gap-4">
@@ -69,10 +74,21 @@ export default async function MenuPage({ params }: MenuPageProps) {
                     {categoriesAndProducts.map(category => (
                         <div key={category.id}>
                             <h3 className="text-xl font-bold tracking-tight mb-4 border-b pb-2">{category.name}</h3>
-                            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {category.products.map(product => (
-                                    <Card key={product.id}>
-                                        <CardHeader>
+                                    <Card key={product.id} className="flex flex-col">
+                                        {product.imageUrls && product.imageUrls.length > 0 && (
+                                          <div className="relative w-full h-48">
+                                            <Image
+                                              src={product.imageUrls[0]}
+                                              alt={`Photo de ${product.name}`}
+                                              layout="fill"
+                                              objectFit="cover"
+                                              className="rounded-t-lg"
+                                            />
+                                          </div>
+                                        )}
+                                        <CardHeader className="flex-grow">
                                             <CardTitle className="text-lg">{product.name}</CardTitle>
                                              {product.description && <CardDescription>{product.description}</CardDescription>}
                                         </CardHeader>
@@ -81,6 +97,9 @@ export default async function MenuPage({ params }: MenuPageProps) {
                                         </CardContent>
                                     </Card>
                                 ))}
+                                 {category.products.length === 0 && (
+                                     <p className="text-sm text-muted-foreground col-span-full">Aucun produit dans cette catégorie pour le moment.</p>
+                                 )}
                             </div>
                         </div>
                     ))}

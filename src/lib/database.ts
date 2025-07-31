@@ -1,6 +1,7 @@
+
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadLogoImage, deleteFileByPath } from "./storage";
+import { uploadLogoImage, deleteFileByPath, uploadProductImages } from "./storage";
 
 // --- Interfaces ---
 export interface EstablishmentSettings {
@@ -23,8 +24,8 @@ export interface Product {
     description: string;
     price: number;
     categoryId: string;
-    imageUrl?: string;
-    imagePath?: string;
+    imageUrls?: string[];
+    imagePaths?: string[];
     order: number;
 }
 
@@ -144,29 +145,50 @@ export const addCategory = async (userId: string, name: string): Promise<string>
     return docRef.id;
 };
 
-export type ProductData = Omit<Product, 'id' | 'order'>;
+// Type pour les données du formulaire produit
+export type ProductData = {
+    name: string;
+    description: string;
+    price: number;
+    categoryId: string;
+    images?: FileList | null; // Accepte une liste de fichiers
+};
 
 /**
- * Ajoute un nouveau produit pour un établissement.
+ * Ajoute un nouveau produit, avec ses images, pour un établissement.
  */
 export const addProduct = async (userId: string, productData: Partial<ProductData>): Promise<string> => {
     if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
+    
+    // 1. Uploader les images (si elles existent)
+    let imageUrls: string[] = [];
+    let imagePaths: string[] = [];
+    if (productData.images && productData.images.length > 0) {
+        const uploadResults = await uploadProductImages(userId, productData.images);
+        imageUrls = uploadResults.map(r => r.url);
+        imagePaths = uploadResults.map(r => r.path);
+    }
+
+    // 2. Déterminer l'ordre du produit dans sa catégorie
     const productsCol = collection(db, "establishments", userId, "products");
     const q = query(productsCol, where("categoryId", "==", productData.categoryId));
     const snapshot = await getDocs(q);
+    const order = snapshot.size;
 
+    // 3. Préparer les données à sauvegarder dans Firestore
     const dataToSave = {
         name: productData.name,
         description: productData.description || "",
         price: productData.price,
         categoryId: productData.categoryId,
-        imageUrl: productData.imageUrl || "",
-        imagePath: productData.imagePath || "",
-        order: snapshot.size
+        imageUrls: imageUrls,
+        imagePaths: imagePaths,
+        order: order
     }
 
+    // 4. Ajouter le document produit à Firestore
     const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;
 };
@@ -174,19 +196,20 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
 
 /**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
- * Trie les catégories par date de création.
+ * Trie les catégories par date de création et les produits par ordre.
  */
 export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
     if (!userId) return [];
+    
     // 1. Récupérer les catégories, triées par date de création
     const categoriesCol = collection(db, "establishments", userId, "categories");
     const categoriesQuery = query(categoriesCol, orderBy("createdAt", "asc"));
     const categoriesSnapshot = await getDocs(categoriesQuery);
     const categories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
 
-    // 2. Récupérer les produits
+    // 2. Récupérer les produits, triés par leur ordre
     const productsCol = collection(db, "establishments", userId, "products");
-    const productsQuery = query(productsCol, orderBy("order"));
+    const productsQuery = query(productsCol, orderBy("order", "asc"));
     const productsSnapshot = await getDocs(productsQuery);
     const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
