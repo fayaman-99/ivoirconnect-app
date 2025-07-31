@@ -11,16 +11,15 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Minus, Plus, ShoppingCart, MessageSquare, Send } from "lucide-react";
+import { Minus, Plus, ShoppingCart } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import type { Establishment, Product, Category, CartItem, Order, ChatSession, ChatMessage } from "./types";
-import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, getDoc, doc, onSnapshot } from "firebase/firestore";
+import type { Establishment, Product, Category, CartItem, Order } from "./types";
+import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAnonymousCustomerId, getChatSession, onNewMessage, sendMessage } from './chat-service';
 import { cn } from "@/lib/utils";
 import 'uuid';
 
@@ -44,22 +43,9 @@ export default function MenuPage() {
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
-    
-    // Chat state
-    const [isChatOpen, setIsChatOpen] = useState(false);
-    const [isChatLoading, setIsChatLoading] = useState(true);
-    const [chatSession, setChatSession] = useState<ChatSession | null>(null);
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [newMessage, setNewMessage] = useState("");
-    const [customerId, setCustomerId] = useState<string | null>(null);
 
     const params = useParams();
     const slug = params.id as string;
-
-    // Effect for getting customer ID, runs only once on client after mount.
-    useEffect(() => {
-        setCustomerId(getAnonymousCustomerId());
-    }, []);
 
     // Effect for fetching establishment data
     useEffect(() => {
@@ -122,36 +108,6 @@ export default function MenuPage() {
         
     }, [slug, toast]);
     
-    // Effect for initializing chat
-    useEffect(() => {
-        if (establishment?.id && customerId) {
-            setIsChatLoading(true);
-            getChatSession(establishment.id, customerId)
-                .then(session => {
-                    setChatSession(session);
-                })
-                .catch(error => {
-                    console.error("Error initializing chat session:", error);
-                    toast({
-                        variant: 'destructive',
-                        title: 'Erreur de chat',
-                        description: "Impossible de démarrer la conversation."
-                    });
-                })
-                .finally(() => {
-                    setIsChatLoading(false);
-                });
-        }
-    }, [establishment?.id, customerId, toast]);
-
-    // Listen for new messages
-    useEffect(() => {
-        if (!chatSession?.id) return;
-        const unsubscribe = onNewMessage(chatSession.id, (newMessages) => {
-            setMessages(newMessages);
-        });
-        return () => unsubscribe();
-    }, [chatSession]);
 
     const filteredProducts = useMemo(() => {
         let prods = products.filter(p => p.isAvailable); 
@@ -213,7 +169,7 @@ export default function MenuPage() {
             return;
         }
         
-        const customerInfo = customerName || `Client ${customerId?.substring(0, 5)}`;
+        const customerInfo = customerName || `Client anonyme`;
         
         const orderData: Partial<Order> = {
             establishmentId: establishment.id,
@@ -252,13 +208,6 @@ export default function MenuPage() {
                 variant: "destructive",
             });
         }
-    };
-    
-    const handleSendMessage = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!newMessage.trim() || !chatSession || !customerId || !establishment) return;
-        await sendMessage(chatSession.id, customerId, newMessage, establishment.id);
-        setNewMessage("");
     };
 
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -392,53 +341,6 @@ export default function MenuPage() {
                     </div>
                 )}
             </main>
-            
-            <div className="fixed bottom-24 right-4 z-50">
-                <Sheet open={isChatOpen} onOpenChange={setIsChatOpen}>
-                    <SheetTrigger asChild>
-                        <Button variant="default" size="icon" className="rounded-full h-14 w-14 shadow-lg">
-                           <MessageSquare className="h-7 w-7" />
-                        </Button>
-                    </SheetTrigger>
-                    <SheetContent className="flex flex-col w-full sm:max-w-lg">
-                        <SheetHeader>
-                            <SheetTitle>Discuter avec {establishment.name}</SheetTitle>
-                        </SheetHeader>
-                        <div className="flex-grow overflow-y-auto pr-6 -mr-6 space-y-4 my-4">
-                            {isChatLoading ? (
-                                <div className="space-y-2">
-                                    <Skeleton className="h-10 w-3/4" />
-                                    <Skeleton className="h-10 w-1/2 ml-auto" />
-                                </div>
-                            ) : messages.length === 0 ? (
-                                <div className="text-center text-muted-foreground p-4">
-                                    <p>Posez votre première question ici.</p>
-                                </div>
-                            ) : (
-                                messages.map((msg) => (
-                                <div key={msg.id} className={`flex ${msg.senderId === customerId ? "justify-end" : "justify-start"}`}>
-                                    <div className={`p-3 rounded-lg max-w-xs ${msg.senderId === customerId ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-                                        <p>{msg.text}</p>
-                                    </div>
-                                </div>
-                            )))}
-                        </div>
-                        <SheetFooter className="mt-auto pt-4 border-t bg-background">
-                            <form onSubmit={handleSendMessage} className="flex gap-2 w-full">
-                                <Input 
-                                    value={newMessage}
-                                    onChange={(e) => setNewMessage(e.target.value)}
-                                    placeholder="Posez votre question..."
-                                    disabled={isChatLoading || !chatSession}
-                                />
-                                <Button type="submit" size="icon" disabled={isChatLoading || !chatSession}>
-                                    <Send className="h-4 w-4" />
-                                </Button>
-                            </form>
-                        </SheetFooter>
-                    </SheetContent>
-                </Sheet>
-            </div>
             
             {totalItems > 0 && (
                 <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>

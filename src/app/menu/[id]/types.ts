@@ -1,3 +1,4 @@
+
 import { FieldValue, Timestamp } from "firebase/firestore";
 import type { Product as BaseProduct, Category as BaseCategory, OrderStatus, Establishment as BaseEstablishment } from "@/types";
 
@@ -27,22 +28,3 @@ export type Order = {
     paymentMethod: string;
     createdAt: FieldValue;
 }
-
-export type ChatSession = {
-    id: string;
-    establishmentId: string;
-    customerId: string;
-    lastMessage?: string;
-    createdAt: Timestamp;
-    isReadByEstablishment: boolean;
-    isArchived: boolean;
-};
-
-export type ChatMessage = {
-    id: string;
-    text: string;
-    senderId: string; // customerId or establishment owner's UID
-    timestamp: Timestamp;
-};
-
-    
