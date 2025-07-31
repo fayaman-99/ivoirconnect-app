@@ -19,7 +19,7 @@ export const uploadLogoImage = async (userId: string, file: File): Promise<{ url
 };
 
 /**
- * Téléverse plusieurs images de produit sur Firebase Storage de manière fiable.
+ * Téléverse plusieurs images de produit sur Firebase Storage de manière fiable et séquentielle.
  * @param userId - L'ID de l'utilisateur.
  * @param files - Un tableau de fichiers (File[]) à téléverser.
  * @returns Une promesse qui se résout avec un tableau d'objets contenant les URLs et les chemins de chaque fichier.
@@ -29,25 +29,34 @@ export const uploadProductImages = async (userId: string, files: File[]): Promis
         return [];
     }
 
-    // Créer un tableau de promesses de téléversement.
-    // Chaque promesse gère le téléversement d'un seul fichier et la récupération de son URL.
-    const uploadPromises = files.map(async (file, i) => {
-        const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;
+    const uploadResults: { url: string, path: string }[] = [];
+
+    // Utilisation d'une boucle séquentielle for...of pour une robustesse maximale.
+    // Chaque fichier est téléversé et son URL est récupérée avant de passer au suivant.
+    let index = 0;
+    for (const file of files) {
+        const path = `products/${userId}/${Date.now()}_${index}_${file.name}`;
         const storageRef = ref(storage, path);
         
-        // 1. Téléverser le fichier.
-        const snapshot = await uploadBytes(storageRef, file);
-        
-        // 2. Obtenir l'URL de téléchargement.
-        const url = await getDownloadURL(snapshot.ref);
-        
-        // 3. Retourner l'objet final pour ce fichier.
-        return { url, path };
-    });
+        try {
+            // 1. Attendre que le fichier soit entièrement téléversé.
+            const snapshot = await uploadBytes(storageRef, file);
+            
+            // 2. Attendre que l'URL de téléchargement soit récupérée.
+            const url = await getDownloadURL(snapshot.ref);
+            
+            // 3. Ajouter le résultat au tableau.
+            uploadResults.push({ url, path });
+        } catch (error) {
+            console.error(`Erreur lors du téléversement du fichier ${file.name}:`, error);
+            // Si un seul téléversement échoue, on arrête tout et on lance une erreur.
+            throw new Error(`Le téléversement de l'image ${file.name} a échoué.`);
+        }
+        index++;
+    }
 
-    // Attendre que toutes les promesses de téléversement dans le tableau soient résolues.
-    // Si une seule échoue, Promise.all rejettera la promesse globale, ce qui est le comportement attendu.
-    return Promise.all(uploadPromises);
+    // Retourner le tableau complet des résultats une fois que tous les fichiers ont été traités.
+    return uploadResults;
 };
 
 
