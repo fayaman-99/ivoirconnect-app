@@ -2,19 +2,18 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Rend toutes les images (produits, logos) lisibles publiquement pour affichage.
+    // Les images doivent être lisibles publiquement pour s'afficher
+    // sur le menu.
     match /{allPaths=**} {
       allow read;
     }
 
-    // Autorise l'écriture dans le dossier 'produits' uniquement si l'utilisateur
-    // est authentifié et que le dossier correspond à son ID utilisateur.
+    // Seuls les utilisateurs authentifiés peuvent écrire dans leurs
+    // propres dossiers (produits et logos).
     match /produits/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Autorise l'écriture dans le dossier 'logos' uniquement si l'utilisateur
-    // est authentifié et que le dossier correspond à son ID utilisateur.
     match /logos/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
