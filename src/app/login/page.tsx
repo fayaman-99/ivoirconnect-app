@@ -90,12 +90,6 @@ export default function LoginPage() {
               {loading ? "Connexion..." : "Se connecter"}
             </Button>
           </form>
-           <div className="mt-4 text-center text-sm">
-            Vous n'avez pas de compte ?{" "}
-            <Link href="/signup" className="underline">
-              S'inscrire
-            </Link>
-          </div>
         </CardContent>
       </Card>
     </div>

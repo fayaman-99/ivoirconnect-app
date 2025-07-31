@@ -11,9 +11,10 @@ interface EstablishmentSettings {
 }
 
 /**
- * Crée un document initial pour un nouvel établissement lors de l'inscription.
+ * Crée un document initial pour un nouvel établissement.
+ * C'est utilisé quand un utilisateur se connecte pour la première fois.
  */
-export const createInitialEstablishment = async (userId: string): Promise<void> => {
+export const createInitialEstablishment = async (userId: string): Promise<EstablishmentSettings> => {
     const docRef = doc(db, "establishments", userId);
     const initialData: EstablishmentSettings = {
         name: "Mon Établissement", // Nom par défaut
@@ -23,6 +24,7 @@ export const createInitialEstablishment = async (userId: string): Promise<void> 
         logoPath: "",
     };
     await setDoc(docRef, initialData);
+    return initialData;
 };
 
 
@@ -73,6 +75,10 @@ export const saveEstablishmentSettings = async (
     }
 };
 
+/**
+ * Récupère les paramètres d'un établissement.
+ * Si l'établissement n'existe pas dans Firestore, il est créé à la volée.
+ */
 export const getEstablishmentSettings = async (userId: string): Promise<EstablishmentSettings | null> => {
     const docRef = doc(db, "establishments", userId);
     const docSnap = await getDoc(docRef);
@@ -80,6 +86,16 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
     if (docSnap.exists()) {
         return docSnap.data() as EstablishmentSettings;
     } else {
-        return null;
+        // L'utilisateur est authentifié mais n'a pas de document,
+        // c'est probablement sa première connexion après une création manuelle.
+        // On crée le document pour lui.
+        try {
+            console.log(`Création du document initial pour l'utilisateur ${userId}`);
+            const initialSettings = await createInitialEstablishment(userId);
+            return initialSettings;
+        } catch (error) {
+            console.error("Erreur lors de la création du document initial pour l'utilisateur:", error);
+            return null;
+        }
     }
 };
