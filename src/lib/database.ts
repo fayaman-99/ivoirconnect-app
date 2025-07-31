@@ -23,7 +23,7 @@ export async function saveProduct(
 
     try {
         if (productId) {
-            // Update existing product
+            // Update existing product: ensure all fields from productData are updated.
             const productRef = doc(productsCollection, productId);
             await updateDoc(productRef, productData);
         } else {
@@ -297,5 +297,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    

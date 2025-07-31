@@ -244,9 +244,11 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
-    let finalImageUrl = editingProduct?.imageUrl || productForm.imageUrl || '';
+    // Use the image URL from the form state as the default
+    let finalImageUrl = productForm.imageUrl || '';
 
     try {
+        // If a new file is selected, upload it and update the URL
         if (imageFile) {
             const uploadPath = `products/${currentUser.uid}/`;
             finalImageUrl = await uploadFile(imageFile, uploadPath);
@@ -264,7 +266,7 @@ export default function DashboardProductsPage() {
             categoryId: productForm.categoryId,
             categoryName: category.name,
             isAvailable: productForm.isAvailable,
-            imageUrl: finalImageUrl,
+            imageUrl: finalImageUrl, // Always include the image URL
         };
 
         await saveProduct(currentUser.uid, productData, editingProduct?.id);
@@ -818,5 +820,3 @@ export default function DashboardProductsPage() {
     </>
   );
 }
-
-    
