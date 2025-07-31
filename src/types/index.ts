@@ -12,6 +12,7 @@ export type Product = {
     imageUrl?: string;
     isAvailable: boolean;
     createdAt?: Timestamp;
+    updatedAt?: Timestamp;
 };
 
 export type Category = {
