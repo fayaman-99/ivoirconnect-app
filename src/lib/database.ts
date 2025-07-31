@@ -20,7 +20,7 @@ import type { Category, Product, Establishment } from '@/types';
 
 /**
  * Creates a new product, handling image upload first.
- * This function now mirrors the correct logic provided.
+ * This function now correctly awaits storage operations before saving to Firestore.
  */
 export async function createProduct(
   userId: string,
@@ -33,11 +33,9 @@ export async function createProduct(
 
   // 1. Handle image upload first
   if (imageFile) {
-    console.log('[database] Image file provided for create. Uploading...');
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToSave.imageUrl = url;
     dataToSave.imagePath = path;
-    console.log('[database] Image uploaded successfully:', { url, path });
   }
 
   // 2. Get the next position
@@ -52,14 +50,12 @@ export async function createProduct(
   dataToSave.updatedAt = serverTimestamp();
   
   // 4. Create the document in Firestore
-  console.log('[database] Creating product document with data:', dataToSave);
   await addDoc(productsCollection, dataToSave);
-  console.log('[database] Product document created successfully.');
 }
 
 /**
  * Updates an existing product, handling image replacement.
- * This function now mirrors the correct logic provided.
+ * This function now correctly awaits storage operations before saving to Firestore.
  */
 export async function updateProduct(
   userId: string,
@@ -75,7 +71,6 @@ export async function updateProduct(
 
   // 1. Handle image upload/replacement
   if (imageFile) {
-    console.log('[database] New image file provided for update. Uploading...');
     const oldProductSnap = await getDoc(productRef);
     const oldImagePath = oldProductSnap.data()?.imagePath;
 
@@ -83,11 +78,9 @@ export async function updateProduct(
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
-    console.log('[database] New image uploaded:', { url, path });
 
     // Then delete the old one if it exists
     if (oldImagePath) {
-      console.log('[database] Deleting old image:', oldImagePath);
       await deleteImage(oldImagePath);
     }
   }
@@ -95,18 +88,17 @@ export async function updateProduct(
   // 2. Add timestamp
   dataToUpdate.updatedAt = serverTimestamp();
 
-  // 3. Prevent overwriting critical fields
+  // 3. Prevent overwriting critical fields from form
   delete dataToUpdate.id;
   delete dataToUpdate.createdAt;
 
   // 4. Update the document in Firestore
-  console.log('[database] Updating product document with data:', dataToUpdate);
   await updateDoc(productRef, dataToUpdate);
-  console.log('[database] Product document updated successfully.');
 }
 
 /**
  * Saves establishment settings, handling logo upload first.
+ * This function now correctly awaits storage operations before saving to Firestore.
  */
 export async function saveEstablishmentSettings(
   userId: string,
@@ -120,7 +112,6 @@ export async function saveEstablishmentSettings(
   
   // 1. Handle logo upload
   if (logoFile) {
-    console.log('[database] New logo file provided. Uploading...');
     const docSnap = await getDoc(establishmentRef);
     const oldLogoPath = docSnap.data()?.logoPath;
 
@@ -128,11 +119,9 @@ export async function saveEstablishmentSettings(
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
     dataToSave.logoPath = path;
-    console.log('[database] New logo uploaded:', { url, path });
 
     // Then delete the old one if it exists
     if (oldLogoPath) {
-       console.log('[database] Deleting old logo:', oldLogoPath);
        await deleteImage(oldLogoPath);
     }
   }
@@ -146,10 +135,8 @@ export async function saveEstablishmentSettings(
     dataToSave.slug = slug;
   }
   
-  // 3. Save the document in Firestore
-  console.log('[database] Saving establishment settings with data:', dataToSave);
+  // 3. Save the document in Firestore (using merge to not overwrite untouched fields)
   await setDoc(establishmentRef, dataToSave, { merge: true });
-  console.log('[database] Establishment settings saved successfully.');
 }
 
 
