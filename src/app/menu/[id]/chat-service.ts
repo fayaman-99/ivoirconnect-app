@@ -28,16 +28,15 @@ export async function getChatSession(establishmentId: string, customerId: string
         return { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ChatSession;
     } else {
         const newSessionRef = doc(chatsRef);
-        const newSession: ChatSession = {
-            id: newSessionRef.id,
+        const newSession: Omit<ChatSession, 'id'> = {
             establishmentId,
             customerId,
             lastMessage: 'Conversation démarrée',
-            lastMessageAt: new Date() as any,
+            lastMessageAt: new Date(), // Using client-side date for creation
             isArchived: false,
         };
         await setDoc(newSessionRef, newSession);
-        return newSession;
+        return { id: newSessionRef.id, ...newSession };
     }
 }
 
