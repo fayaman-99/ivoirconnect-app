@@ -13,6 +13,7 @@ import {
   where,
   setDoc,
   getDocs,
+  query,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadProductImage, uploadLogoImage, deleteImage } from './storage';
@@ -20,6 +21,7 @@ import type { Category, Product, Establishment } from '@/types';
 
 /**
  * Creates a new product, handling image upload first.
+ * This implementation is based on the user's robust example.
  */
 export async function createProduct(
   userId: string,
@@ -28,28 +30,35 @@ export async function createProduct(
 ): Promise<void> {
   if (!userId) throw new Error("L'ID de l'utilisateur est requis.");
 
-  const dataToSave: any = { ...productData };
+  let imageUrl: string | undefined = undefined;
+  let imagePath: string | undefined = undefined;
 
   if (imageFile) {
-    const { url, path } = await uploadProductImage(imageFile, userId);
-    dataToSave.imageUrl = url;
-    dataToSave.imagePath = path;
+    const uploadedImage = await uploadProductImage(imageFile, userId);
+    imageUrl = uploadedImage.url;
+    imagePath = uploadedImage.path;
   }
 
   const productsCollection = collection(db, 'establishments', userId, 'products');
   const q = query(productsCollection, orderBy('position', 'desc'), limit(1));
   const snapshot = await getDocs(q);
   const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-  
-  dataToSave.position = lastPosition + 1;
-  dataToSave.createdAt = serverTimestamp();
-  dataToSave.updatedAt = serverTimestamp();
+
+  const dataToSave = {
+    ...productData,
+    imageUrl,
+    imagePath,
+    position: lastPosition + 1,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
 
   await addDoc(productsCollection, dataToSave);
 }
 
 /**
  * Updates an existing product, handling image replacement correctly.
+ * This implementation is based on the user's robust example.
  */
 export async function updateProduct(
   userId: string,
@@ -62,21 +71,17 @@ export async function updateProduct(
 
   const productRef = doc(db, 'establishments', userId, 'products', productId);
   const dataToUpdate: any = { ...productData };
-  
-  // Note: For now, we are not deleting the old image to ensure upload stability,
-  // following the user's robust example. This can be added back later if needed.
+
   if (imageFile) {
+    // Note: To ensure stability and follow the user's example,
+    // we are not deleting the old image for now.
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
   }
   
   dataToUpdate.updatedAt = serverTimestamp();
-
-  // Prevent overwriting critical fields from form
-  delete dataToUpdate.id;
-  delete dataToUpdate.createdAt;
-  delete dataToUpdate.position;
+  delete dataToUpdate.id; // Prevent overwriting the document ID
 
   await updateDoc(productRef, dataToUpdate);
 }
@@ -84,6 +89,7 @@ export async function updateProduct(
 
 /**
  * Saves establishment settings, handling logo upload.
+ * This implementation is based on the user's robust example.
  */
 export async function saveEstablishmentSettings(
   userId: string,
@@ -95,14 +101,13 @@ export async function saveEstablishmentSettings(
   const establishmentRef = doc(db, 'establishments', userId);
   const dataToSave: any = { ...settingsData };
   
-  // Note: For now, we are not deleting the old image to ensure upload stability.
   if (logoFile) {
+      // Note: To ensure stability, not deleting old logo for now.
       const { url, path } = await uploadLogoImage(logoFile, userId);
       dataToSave.logoUrl = url;
       dataToSave.logoPath = path;
   }
   
-  // Generate slug only if it's missing and name is present
   if (!dataToSave.slug && dataToSave.name) {
     const slug = dataToSave.name
       .toLowerCase()
@@ -110,6 +115,8 @@ export async function saveEstablishmentSettings(
       .replace(/[^a-z0-9-]/g, '');
     dataToSave.slug = slug;
   }
+  
+  delete dataToSave.id;
 
   await updateDoc(establishmentRef, dataToSave);
 }
@@ -144,7 +151,6 @@ export async function deleteCategory(userId: string, categoryId: string) {
   
   const productSnapshot = await getDocs(q);
   
-  // Asynchronously delete all associated images from storage
   const deleteImagePromises = productSnapshot.docs.map(doc => {
     const productData = doc.data() as Product;
     if (productData.imagePath) {
@@ -154,7 +160,6 @@ export async function deleteCategory(userId: string, categoryId: string) {
   });
   await Promise.all(deleteImagePromises);
   
-  // Atomically delete the category and all its product documents
   await runTransaction(db, async (transaction) => {
     productSnapshot.docs.forEach((productDoc) => {
         transaction.delete(productDoc.ref);
@@ -187,12 +192,10 @@ export async function deleteProduct(userId: string, product: Product) {
   if (!userId || !product.id)
     throw new Error('User ID and Product ID are required.');
 
-  // Delete the image from storage first
   if (product.imagePath) {
     await deleteImage(product.imagePath);
   }
 
-  // Then delete the document from Firestore
   const productRef = doc(db, 'establishments', userId, 'products', product.id);
   await deleteDoc(productRef);
 }
@@ -256,8 +259,8 @@ export async function moveCategory(
 
   return runTransaction(db, async (transaction) => {
     const q = query(categoriesRef, orderBy('createdAt', 'asc'));
-    const snapshot = await getDocs(q);
-    const categories = snapshot.docs.map(
+    const allDocsSnapshot = await getDocs(q);
+    const categories = allDocsSnapshot.docs.map(
       (d) => ({ id: d.id, ...d.data() } as Category)
     );
 
@@ -268,18 +271,17 @@ export async function moveCategory(
     const otherIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
 
     if (otherIndex < 0 || otherIndex >= categories.length) {
-      return; // Already at the top or bottom, do nothing.
+      return; // Already at the top or bottom
     }
 
     const categoryToMove = categories[currentIndex];
     const otherCategory = categories[otherIndex];
 
-    // Swap their 'createdAt' timestamps
     const tempTimestamp = categoryToMove.createdAt;
-    transaction.update(doc(categoriesRef, categoryToMove.id), {
+    transaction.update(doc(db, 'establishments', userId, 'categories', categoryToMove.id), {
       createdAt: otherCategory.createdAt,
     });
-    transaction.update(doc(categoriesRef, otherCategory.id), {
+    transaction.update(doc(db, 'establishments', userId, 'categories', otherCategory.id), {
       createdAt: tempTimestamp,
     });
   });

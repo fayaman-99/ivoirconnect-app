@@ -10,17 +10,13 @@ import { storage } from "./firebase";
  */
 async function uploadFile(file: File, path: string): Promise<{ url: string; path: string }> {
   if (!file) throw new Error("Aucun fichier fourni pour le téléversement.");
+  if (!(file instanceof File)) throw new Error("Fichier invalide");
   
   const storageRef = ref(storage, path);
   
-  try {
-    const snapshot = await uploadBytes(storageRef, file);
-    const downloadURL = await getDownloadURL(snapshot.ref);
-    return { url: downloadURL, path: path };
-  } catch (error: any) {
-    console.error(`[STORAGE] Erreur lors du téléversement vers ${path}:`, error);
-    throw new Error(`Le téléversement du fichier a échoué. Code: ${error.code || 'inconnu'}`);
-  }
+  const snapshot = await uploadBytes(storageRef, file);
+  const downloadURL = await getDownloadURL(snapshot.ref);
+  return { url: downloadURL, path: path };
 }
 
 /**
@@ -55,6 +51,7 @@ export async function uploadLogoImage(file: File, userId: string): Promise<{ url
  */
 export async function deleteImage(path: string): Promise<void> {
     if (!path) {
+        console.warn("Tentative de suppression d'image avec un chemin vide.");
         return;
     }
     const imageRef = ref(storage, path);
@@ -62,7 +59,7 @@ export async function deleteImage(path: string): Promise<void> {
         await deleteObject(imageRef);
     } catch (error: any) {
         if (error.code === 'storage/object-not-found') {
-            console.warn(`L'image à supprimer n'a pas été trouvée à : ${path}.`);
+            console.warn(`L'image à supprimer n'a pas été trouvée à : ${path}. Ce n'est peut-être pas une erreur.`);
         } else {
             console.error(`Erreur lors de la suppression de l'image à ${path}:`, error);
         }

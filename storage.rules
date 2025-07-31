@@ -2,6 +2,7 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    
     // Règle de lecture globale : Tout le monde peut lire les fichiers.
     // C'est nécessaire pour que les images s'affichent publiquement.
     match /{allPaths=**} {
