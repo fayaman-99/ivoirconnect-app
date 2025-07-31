@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, useTransition } from "react"
+import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,20 +24,31 @@ import {
 } from "@/lib/database"
 import { PlusCircle } from "lucide-react"
 
-// --- Formulaire d'ajout de catégorie (Composant contrôlé) ---
-function AddCategoryForm({ 
-    onSubmit, 
-    isLoading,
-    name,
-    setName
-} : { 
-    onSubmit: (e: React.FormEvent) => Promise<void>, 
-    isLoading: boolean,
-    name: string,
-    setName: (name: string) => void
-}) {
+// --- Formulaire d'ajout de catégorie ---
+function AddCategoryForm({ userId, onSuccess }: { userId: string, onSuccess: () => void }) {
+    const [name, setName] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!name.trim() || !userId) return
+        
+        setIsLoading(true)
+        try {
+            await addCategory(userId, name.trim())
+            alert("Catégorie ajoutée !")
+            setName("") // Reset le champ
+            onSuccess() // Notifie le parent que l'opération a réussi
+        } catch (error) {
+            console.error(error)
+            alert("Erreur lors de l'ajout de la catégorie.")
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
     return (
-        <form onSubmit={onSubmit}>
+        <form onSubmit={handleSubmit}>
             <Card>
                 <CardHeader>
                     <CardTitle>Nouvelle Catégorie</CardTitle>
@@ -74,12 +85,6 @@ export default function ProductsPage() {
     const [showCategoryForm, setShowCategoryForm] = useState(false)
     const [showProductForm, setShowProductForm] = useState(false)
 
-    // State pour le formulaire de catégorie
-    const [categoryName, setCategoryName] = useState("")
-    const [isSubmittingCategory, setIsSubmittingCategory] = useState(false)
-
-    // State pour le formulaire de produit (à venir)
-
     const fetchData = async () => {
         if (!user) return
         setPageIsLoading(true)
@@ -93,31 +98,20 @@ export default function ProductsPage() {
         }
     }
 
+    // Effet pour charger les données initiales
     useEffect(() => {
-       if(user) {
+       if (user) {
          fetchData()
        } else {
-         setPageIsLoading(false);
+         setPageIsLoading(false)
        }
     }, [user])
 
-    const handleCategorySubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!categoryName.trim() || !user) return
-        
-        setIsSubmittingCategory(true)
-        try {
-            await addCategory(user.uid, categoryName.trim())
-            alert("Catégorie ajoutée !")
-            setCategoryName("") // Reset le champ
-            setShowCategoryForm(false); // Masque le formulaire
-            await fetchData() // Rafraîchit les données
-        } catch (error) {
-            console.error(error)
-            alert("Erreur lors de l'ajout de la catégorie.")
-        } finally {
-            setIsSubmittingCategory(false)
-        }
+    // Fonction appelée par le formulaire enfant après un ajout réussi
+    const handleDataChanged = () => {
+      fetchData() // Rafraîchit les données
+      setShowCategoryForm(false) // Masque le formulaire
+      setShowProductForm(false) // Masque l'autre formulaire aussi
     }
     
     return (
@@ -136,16 +130,13 @@ export default function ProductsPage() {
                 </div>
             </div>
 
-            {showCategoryForm && (
+            {showCategoryForm && user && (
                 <AddCategoryForm 
-                    onSubmit={handleCategorySubmit}
-                    isLoading={isSubmittingCategory}
-                    name={categoryName}
-                    setName={setCategoryName}
+                    userId={user.uid}
+                    onSuccess={handleDataChanged}
                 />
             )}
             
-            {/* Le formulaire produit sera ajouté ici */}
             {showProductForm && (
                  <Card>
                     <CardHeader>
@@ -157,7 +148,7 @@ export default function ProductsPage() {
 
             {pageIsLoading ? (
                 <p>Chargement des produits...</p>
-            ) : data.length === 0 && !showCategoryForm ? (
+            ) : data.length === 0 && !showCategoryForm && !showProductForm ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm py-12">
                     <div className="flex flex-col items-center gap-1 text-center">
                         <h3 className="text-2xl font-bold tracking-tight">Vous n'avez aucun produit</h3>
