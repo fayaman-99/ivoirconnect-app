@@ -66,7 +66,7 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: () => void }) {
                     </div>
                 </CardContent>
                 <CardFooter>
-                    <Button type="submit" disabled={isLoading}>
+                    <Button type="submit" disabled={isLoading || !name.trim()}>
                         {isLoading ? "Ajout..." : "Ajouter la catégorie"}
                     </Button>
                 </CardFooter>
@@ -85,7 +85,6 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
     const [isLoading, setIsLoading] = useState(false)
 
     useEffect(() => {
-        // Pré-sélectionner la première catégorie si elle existe
         if (categories.length > 0 && !categoryId) {
             setCategoryId(categories[0].id)
         }
@@ -104,7 +103,7 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
                 description,
                 price: parseFloat(price),
                 categoryId,
-                imageUrl: "", // Pour l'instant, pas de gestion d'image
+                imageUrl: "",
                 imagePath: ""
             })
             alert("Produit ajouté !")
@@ -221,7 +220,7 @@ export default function ProductsPage() {
                      <Button onClick={() => { setShowCategoryForm(!showCategoryForm); setShowProductForm(false); }}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Ajouter une catégorie
                     </Button>
-                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }}>
+                     <Button onClick={() => { setShowProductForm(!showProductForm); setShowCategoryForm(false); }} disabled={data.length === 0}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Ajouter un produit
                     </Button>
                 </div>
@@ -242,30 +241,34 @@ export default function ProductsPage() {
                     </div>
                 </div>
             ) : (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    {data.map(category => (
-                        <Card key={category.id}>
-                            <CardHeader>
-                                <CardTitle>{category.name}</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {category.products.length > 0 ? (
-                                    <ul className="space-y-2">
-                                        {category.products.map(product => (
-                                            <li key={product.id} className="flex justify-between">
-                                                <span>{product.name}</span>
-                                                <span className="font-semibold">{product.price} FCFA</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
+                !showCategoryForm && !showProductForm && (
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {data.map(category => (
+                            <Card key={category.id}>
+                                <CardHeader>
+                                    <CardTitle>{category.name}</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    {category.products.length > 0 ? (
+                                        <ul className="space-y-2">
+                                            {category.products.map(product => (
+                                                <li key={product.id} className="flex justify-between">
+                                                    <span>{product.name}</span>
+                                                    <span className="font-semibold">{product.price} FCFA</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                )
             )}
         </div>
     )
 }
+
+  
