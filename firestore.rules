@@ -3,37 +3,54 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Les établissements ne peuvent être lus/écrits que par leur propriétaire.
-    match /establishments/{userId}/{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
-    }
 
-    // N'importe qui peut créer une commande pour un établissement.
-    match /establishments/{userId}/orders/{orderId} {
+    // Allow logged-in users to access their own establishment data
+    match /establishments/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Allow anyone to read products, categories, but not write
+      match /products/{productId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Allow anyone to create an order.
+      // Only the establishment owner can read, update, or delete orders.
+      match /orders/{orderId} {
         allow create: if true;
         allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Allow anyone to see establishment slugs for routing
+    match /establishments/{establishmentId} {
+        allow get: if true;
     }
     
-    // Les demandes d'inscription sont en écriture seule pour tout le monde.
-    match /registrationRequests/{docId} {
+    // Allow anyone to submit a registration request
+    match /registrationRequests/{requestId} {
       allow create: if true;
-      allow read, update, delete: if false; 
     }
 
-    // Règles pour les conversations
+    // Chat rules
     match /chats/{chatId} {
-      // N'importe qui peut créer une nouvelle conversation.
+      // Anyone can create a chat session
       allow create: if true;
-      // Seul le propriétaire de l'établissement peut lire ou modifier (archiver) la conversation.
+      // Only the establishment owner can read or update (e.g., archive) a session
       allow read, update: if request.auth != null && request.auth.uid == resource.data.establishmentId;
 
-      // Les messages peuvent être lus par le propriétaire et écrits par n'importe qui.
       match /messages/{messageId} {
-        allow read: if request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId;
+        // Participants (customer or establishment) can read messages in their session
+        allow read: if resource.data.isUser == true || (request.auth != null && request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId);
+        // Anyone can create a message initially (customer side)
+        // Authenticated user (establishment owner) can also create messages
         allow create: if true;
       }
     }
   }
 }
+
