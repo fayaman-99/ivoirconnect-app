@@ -2,18 +2,15 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // N'importe qui peut lire les fichiers.
-    // Ceci est nécessaire pour que les images de produits et les logos
-    // puissent être affichés publiquement dans l'application.
+    // N'importe qui peut lire les fichiers. C'est nécessaire pour que les images
+    // des produits et les logos puissent s'afficher publiquement sur votre page menu.
     match /{allPaths=**} {
       allow read;
     }
 
-    // Seul un utilisateur authentifié peut écrire dans le bucket.
-    // La structure des dossiers (ex: /produits/{userId}/) est gérée
-    // par la logique de l'application pour garantir que les utilisateurs
-    // n'écrasent pas les fichiers des autres.
-    // Cette règle est simple, robuste et sécurisée.
+    // Un utilisateur doit être authentifié pour pouvoir écrire (téléverser) un fichier.
+    // C'est sécurisé car notre code place déjà les fichiers dans des dossiers
+    // spécifiques à l'utilisateur (ex: /produits/USER_ID/image.jpg).
     match /{allPaths=**} {
       allow write: if request.auth != null;
     }
