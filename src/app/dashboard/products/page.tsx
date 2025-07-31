@@ -202,9 +202,9 @@ export default function ProductsPage() {
                                     )}
                                 </CardContent>
                             </Card>
-                        </Image>
+                        ))}
                     </div>
-                ))
+                )
             )}
         </div>
     )
