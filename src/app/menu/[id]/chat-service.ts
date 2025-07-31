@@ -32,7 +32,7 @@ export async function getChatSession(establishmentId: string, customerId: string
             establishmentId,
             customerId,
             lastMessage: 'Conversation démarrée',
-            lastMessageAt: serverTimestamp() as any,
+            lastMessageAt: new Date() as any, // Changed from serverTimestamp()
             isArchived: false,
         };
         await setDoc(newSessionRef, newSession);
