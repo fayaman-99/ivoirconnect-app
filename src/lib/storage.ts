@@ -29,25 +29,24 @@ export const uploadProductImages = async (userId: string, files: File[]): Promis
         return [];
     }
 
-    const uploadPromises: Promise<{ url: string, path: string }>[] = [];
-
-    // Utilisation d'une boucle `for` classique, la méthode la plus fiable pour itérer sur la liste de fichiers.
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+    // Créer un tableau de promesses de téléversement.
+    // Chaque promesse gère le téléversement d'un seul fichier et la récupération de son URL.
+    const uploadPromises = files.map(async (file, i) => {
         const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;
         const storageRef = ref(storage, path);
         
-        // Crée une promesse pour chaque téléversement et l'ajoute au tableau.
-        const uploadPromise = (async () => {
-            const snapshot = await uploadBytes(storageRef, file);
-            const url = await getDownloadURL(snapshot.ref);
-            return { url, path };
-        })();
+        // 1. Téléverser le fichier.
+        const snapshot = await uploadBytes(storageRef, file);
         
-        uploadPromises.push(uploadPromise);
-    }
+        // 2. Obtenir l'URL de téléchargement.
+        const url = await getDownloadURL(snapshot.ref);
+        
+        // 3. Retourner l'objet final pour ce fichier.
+        return { url, path };
+    });
 
-    // Attend que toutes les promesses de téléversement dans le tableau soient résolues.
+    // Attendre que toutes les promesses de téléversement dans le tableau soient résolues.
+    // Si une seule échoue, Promise.all rejettera la promesse globale, ce qui est le comportement attendu.
     return Promise.all(uploadPromises);
 };
 
