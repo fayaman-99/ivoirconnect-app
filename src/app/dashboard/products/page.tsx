@@ -24,20 +24,18 @@ import {
 import { PlusCircle } from "lucide-react"
 
 // --- Formulaire d'ajout de catégorie ---
-function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: () => void }) {
-    const { user } = useAuth()
+function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) => Promise<void> }) {
     const [name, setName] = useState("")
     const [isLoading, setIsLoading] = useState(false)
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!user || !name.trim()) return
+        if (!name.trim()) return
         setIsLoading(true)
         try {
-            await addCategory(user.uid, name.trim())
+            await onCategoryAdded(name.trim())
             alert("Catégorie ajoutée !")
-            setName("")
-            onCategoryAdded() // Callback pour rafraîchir la liste
+            setName("") // Reset name after successful submission
         } catch (error) {
             console.error(error)
             alert("Erreur lors de l'ajout de la catégorie.")
@@ -74,6 +72,7 @@ function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: () => void }) {
         </form>
     )
 }
+
 
 // --- Formulaire d'ajout de produit ---
 function AddProductForm({ categories, onProductAdded }: { categories: CategoryWithProducts[], onProductAdded: () => void }) {
@@ -206,8 +205,14 @@ export default function ProductsPage() {
        }
     }, [user])
 
-    const handleDataChanged = () => {
-        fetchData()
+    const handleCategoryAdded = async (name: string) => {
+        if (!user) throw new Error("User not authenticated");
+        await addCategory(user.uid, name);
+        await fetchData(); // Refresh data after adding
+    };
+
+    const handleProductAdded = () => {
+        fetchData();
     }
     
     return (
@@ -224,8 +229,8 @@ export default function ProductsPage() {
                 </div>
             </div>
 
-            {showCategoryForm && <AddCategoryForm onCategoryAdded={handleDataChanged} />}
-            {showProductForm && <AddProductForm categories={data} onProductAdded={handleDataChanged} />}
+            {showCategoryForm && <AddCategoryForm onCategoryAdded={handleCategoryAdded} />}
+            {showProductForm && <AddProductForm categories={data} onProductAdded={handleProductAdded} />}
 
             {isLoading ? (
                 <p>Chargement des produits...</p>
