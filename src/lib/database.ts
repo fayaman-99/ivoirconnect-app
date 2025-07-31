@@ -25,14 +25,14 @@ export const saveEstablishmentSettings = async (
         let newLogoUrl = currentData?.logoUrl;
         let newLogoPath = currentData?.logoPath;
 
-        // Refonte de la logique de l'image
+        // Nouvelle logique de gestion d'image refondue
         if (settings.logoFile) {
             // 1. Télécharger la nouvelle image D'ABORD
             const { url, path } = await uploadLogoImage(userId, settings.logoFile);
             newLogoUrl = url;
             newLogoPath = path;
 
-            // 2. Si une ancienne image existait ET que le nouveau téléchargement a réussi, la supprimer.
+            // 2. Si un ancien logo existait ET que le nouveau téléchargement a réussi, le supprimer.
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);

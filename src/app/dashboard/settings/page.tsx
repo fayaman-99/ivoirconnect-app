@@ -66,9 +66,11 @@ export default function SettingsPage() {
     try {
       const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, hours, logoFile: logo })
       if(newLogoUrl) {
-        setLogoPreview(newLogoUrl);
+        // Mettre à jour l'aperçu avec la nouvelle URL de production
+        // On ajoute un timestamp pour forcer le rechargement et éviter les pbs de cache navigateur
+        setLogoPreview(`${newLogoUrl}?t=${new Date().getTime()}`);
       }
-      setLogo(null);
+      setLogo(null); // Réinitialiser le fichier après le téléversement
       alert("Paramètres enregistrés avec succès !")
     } catch (error) {
       console.error("Erreur lors de l'enregistrement :", error)
@@ -82,6 +84,7 @@ export default function SettingsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
       setLogo(file)
+      // Crée un aperçu local temporaire
       setLogoPreview(URL.createObjectURL(file));
     }
   }
@@ -92,7 +95,7 @@ export default function SettingsPage() {
   }
   
   if (initialLoading) {
-      return <div>Chargement des paramètres...</div>
+      return <div className="p-4">Chargement des paramètres...</div>
   }
 
   return (
