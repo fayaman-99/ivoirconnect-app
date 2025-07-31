@@ -152,8 +152,6 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
                             className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             required
                         >
-                             {/* On s'assure que la valeur de la première catégorie est bien définie */}
-                            {categories.length > 0 && !categoryId && setCategoryId(categories[0].id)}
                             {categories.map(cat => (
                                 <option key={cat.id} value={cat.id}>{cat.name}</option>
                             ))}
@@ -234,7 +232,7 @@ export default function ProductsPage() {
 
             {isLoading ? (
                 <p>Chargement des produits...</p>
-            ) : data.length === 0 ? (
+            ) : data.length === 0 && !showCategoryForm && !showProductForm ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm py-12">
                     <div className="flex flex-col items-center gap-1 text-center">
                         <h3 className="text-2xl font-bold tracking-tight">Vous n'avez aucun produit</h3>
