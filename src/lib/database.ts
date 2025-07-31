@@ -25,52 +25,53 @@ export async function saveProduct(
 
     const productsCollection = collection(db, "establishments", userId, "products");
     
-    // Initialiser les données à sauvegarder avec les informations du formulaire
+    // 1. Préparer les données textuelles
     const dataToSave: Partial<Product> = {
         name: productData.name,
         description: productData.description,
         price: Number(productData.price) || 0,
         categoryId: productData.categoryId,
         isAvailable: productData.isAvailable,
+        updatedAt: serverTimestamp(),
     };
 
-    // Si une nouvelle image est fournie, la téléverser et gérer l'ancienne.
+    // 2. Gérer le téléversement de l'image si un nouveau fichier est fourni
     if (imageFile) {
-        // Supprimer l'ancienne image si elle existe (uniquement en mode édition)
-        if (productId) {
-            const existingProductRef = doc(productsCollection, productId);
-            const docSnap = await getDoc(existingProductRef);
-            if (docSnap.exists() && docSnap.data().imagePath) {
-                 await deleteImage(docSnap.data().imagePath).catch(err => {
-                    console.warn("La suppression de l'ancienne image a échoué, mais on continue la sauvegarde.", err);
-                });
-            }
+        // S'il s'agit d'une mise à jour, supprimer l'ancienne image si elle existe
+        if (productId && productData.imagePath) {
+            await deleteImage(productData.imagePath).catch(err => {
+                console.warn("Échec de la suppression de l'ancienne image, mais poursuite de la sauvegarde.", err);
+            });
         }
         
+        // Téléverser la nouvelle image
         const { url, path } = await uploadProductImage(imageFile, userId);
         dataToSave.imageUrl = url;
         dataToSave.imagePath = path;
+    } else {
+        // Conserver l'ancienne image si aucune nouvelle n'est fournie
+        dataToSave.imageUrl = productData.imageUrl || '';
+        dataToSave.imagePath = productData.imagePath || '';
     }
 
-    // Récupérer le nom de la catégorie
+    // 3. Ajouter le nom de la catégorie
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         dataToSave.categoryName = categorySnap.exists() ? categorySnap.data().name : '';
     }
-    
-    // Horodatage
-    dataToSave.updatedAt = serverTimestamp();
 
+    // 4. Exécuter l'écriture dans Firestore
     if (productId) {
-        // Mise à jour d'un produit existant
+        // Mise à jour
         const productRef = doc(productsCollection, productId);
         await updateDoc(productRef, dataToSave);
     } else {
-        // Création d'un nouveau produit
+        // Création
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+        
         dataToSave.position = lastPosition + 1;
         dataToSave.createdAt = serverTimestamp();
 

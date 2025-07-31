@@ -238,7 +238,12 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
+      // Pour une édition, on passe l'ID du produit. Pour une création, on passe undefined.
+      const productId = editingProduct ? editingProduct.id : undefined;
+      // Pour une édition, on passe les données complètes du produit existant pour gérer l'imagePath.
+      const productData = editingProduct ? { ...editingProduct, ...productForm } : productForm;
+
+      await saveProduct(currentUser.uid, productData, imageFile, productId);
         
       toast({ 
           title: editingProduct ? "Produit modifié" : "Produit ajouté", 
