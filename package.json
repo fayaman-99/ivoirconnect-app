@@ -1,8 +1,9 @@
-
 {
-  "name": "nextn",
+  "name": "ivoirconnect-app",
   "version": "0.1.0",
   "private": true,
+  "description": "Plateforme tout-en-un pour les commerces en Côte d'Ivoire.",
+  "author": "IvoirConnecT",
   "engines": {
     "node": "20"
   },
