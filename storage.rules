@@ -1,28 +1,22 @@
 rules_version = '2';
 
-// Documentation: https://firebase.google.com/docs/storage/security
 service firebase.storage {
   match /b/{bucket}/o {
-  
-    // Par défaut, refuser toutes les lectures et écritures.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-
-    // Cibler le dossier contenant tous les logos.
-    match /logos/{userId}/{imageName} {
-    
-      // LECTURE: Tout le monde peut lire les logos.
-      // C'est nécessaire pour que les images s'affichent sur les pages de menu publiques.
+    // Règle pour les logos
+    match /logos/{userId}/{allPaths=**} {
+      // Lecture: Tout le monde peut lire les logos (pour les menus publics)
       allow read: if true;
 
-      // ÉCRITURE (créer, mettre à jour, supprimer):
-      // Seul l'utilisateur authentifié correspondant à l'userId peut écrire dans son propre dossier.
-      // On vérifie également que le fichier est une image et que sa taille est inférieure à 5 Mo.
-      allow write: if request.auth != null && 
-                      request.auth.uid == userId &&
-                      request.resource.size < 5 * 1024 * 1024 &&
-                      request.resource.contentType.matches('image/.*');
+      // Écriture (création, mise à jour):
+      // Seul l'utilisateur authentifié peut écrire dans son propre dossier
+      // On vérifie que le fichier est une image et que sa taille est raisonnable (max 5MB)
+      allow write: if request.auth != null && request.auth.uid == userId
+                    && request.resource.size < 5 * 1024 * 1024
+                    && request.resource.contentType.matches('image/.*');
+      
+      // Suppression:
+      // Seul l'utilisateur authentifié peut supprimer des fichiers dans son propre dossier
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

@@ -27,8 +27,14 @@ export const uploadLogoImage = async (userId: string, file: File) => {
     return { url, path };
 };
 
+/**
+ * Supprime un fichier de Firebase Storage en utilisant son chemin complet.
+ * @param path - Le chemin complet du fichier à supprimer (ex: "logos/userId/image.jpg").
+ */
 export const deleteFileByPath = async (path: string) => {
-    if (!path) return; // Ne rien faire si le chemin est invalide
+    // Ne rien faire si le chemin est invalide pour éviter les erreurs.
+    if (!path) return; 
+    
     const storageRef = ref(storage, path);
     await deleteObject(storageRef);
 };

@@ -25,14 +25,14 @@ export const saveEstablishmentSettings = async (
         let newLogoUrl = currentData?.logoUrl;
         let newLogoPath = currentData?.logoPath;
 
-        // Nouvelle logique de gestion d'image refondue
+        // Si un nouveau fichier est fourni, on gère la logique d'upload et de suppression de l'ancien.
         if (settings.logoFile) {
-            // 1. Télécharger la nouvelle image D'ABORD
+            // 1. Télécharger la nouvelle image D'ABORD.
             const { url, path } = await uploadLogoImage(userId, settings.logoFile);
             newLogoUrl = url;
             newLogoPath = path;
 
-            // 2. Si un ancien logo existait ET que le nouveau téléchargement a réussi, le supprimer.
+            // 2. Si un ancien logo existait ET que le nouveau téléchargement a réussi, on le supprime.
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
@@ -51,7 +51,7 @@ export const saveEstablishmentSettings = async (
             logoPath: newLogoPath,
         };
         
-        // 3. Mettre à jour Firestore avec les informations finales
+        // 3. Mettre à jour Firestore avec les informations finales (nouvelles ou anciennes).
         await setDoc(docRef, dataToSave, { merge: true });
         
         return { newLogoUrl: newLogoUrl };
