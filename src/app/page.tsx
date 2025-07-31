@@ -5,20 +5,20 @@ import Link from 'next/link';
 
 export default function Home() {
   return (
-    <div className="flex flex-col min-h-screen">
-      <header className="px-4 lg:px-6 h-14 flex items-center bg-white shadow-sm">
+    <div className="flex flex-col min-h-screen bg-white">
+      <header className="px-4 lg:px-6 h-14 flex items-center shadow-sm">
         <Link href="#" className="flex items-center justify-center" prefetch={false}>
-          <h1 className="text-2xl font-bold text-primary">
-            Ivoir<span className="text-accent">ConnecT</span>
+          <h1 className="text-2xl font-bold text-green-700">
+            Ivoir<span className="text-primary">ConnecT</span>
           </h1>
         </Link>
         <nav className="ml-auto flex gap-4 sm:gap-6">
-          <Link href="/login">
-            <Button>
-              Connexion Espace Commerçant
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </Link>
+          <Button asChild>
+            <Link href="/login">
+                Connexion Espace Commerçant
+                <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
         </nav>
       </header>
       <main className="flex-1">
@@ -35,11 +35,11 @@ export default function Home() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
-                  <Link href="/login">
-                    <Button size="lg">
-                      Démarrer
+                    <Button size="lg" asChild>
+                        <Link href="/login">
+                            Démarrer
+                        </Link>
                     </Button>
-                  </Link>
                 </div>
               </div>
               <Image
@@ -89,7 +89,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <section className="w-full py-12 md:py-24 lg:py-32 bg-primary text-primary-foreground">
+        <section className="w-full py-12 md:py-24 lg:py-32 bg-accent text-accent-foreground">
           <div className="container grid items-center justify-center gap-4 px-4 text-center md:px-6">
             <div className="space-y-3">
               <h2 className="text-3xl font-bold tracking-tighter md:text-4xl/tight">
