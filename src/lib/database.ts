@@ -18,7 +18,7 @@ export type EstablishmentData = Omit<Establishment, 'id'>;
  */
 export async function saveProduct(
     userId: string,
-    productData: Omit<ProductType, 'id' | 'position' | 'createdAt'>,
+    productData: Partial<Omit<ProductType, 'id'>>,
     productId?: string
 ) {
     if (!userId) {
