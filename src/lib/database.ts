@@ -1,7 +1,7 @@
 
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadLogoImage, deleteFileByPath, uploadProductImages } from "./storage";
+import { uploadLogoImage, deleteFileByPath, uploadProductImage } from "./storage";
 
 // --- Interfaces ---
 export interface EstablishmentSettings {
@@ -24,8 +24,8 @@ export interface Product {
     description: string;
     price: number;
     categoryId: string;
-    imageUrls?: string[];
-    imagePaths?: string[];
+    imageUrl?: string; // URL unique
+    imagePath?: string; // Chemin unique
     createdAt: any; // Firestore Timestamp
 }
 
@@ -151,34 +151,32 @@ export type ProductData = {
     description: string;
     price: number;
     categoryId: string;
-    images?: FileList | null; // Accepte une liste de fichiers
+    image?: File | null; // Accepte un seul fichier
 };
 
 /**
  * Orchestre l'ajout d'un nouveau produit.
- * 1. Téléverse les images si elles existent.
- * 2. Sauvegarde les informations du produit (avec les URLs des images) dans Firestore.
+ * 1. Téléverse l'image si elle existe.
+ * 2. Sauvegarde les informations du produit (avec l'URL de l'image) dans Firestore.
  */
 export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
     if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
     
-    let imageUrls: string[] = [];
-    let imagePaths: string[] = [];
+    let imageUrl: string | undefined = undefined;
+    let imagePath: string | undefined = undefined;
 
-    // 1. Gérer le téléversement des images
-    if (productData.images && productData.images.length > 0) {
-        // Convertit le FileList en un vrai tableau (Array) pour plus de robustesse.
-        const filesArray = Array.from(productData.images);
+    // 1. Gérer le téléversement de l'image si elle existe
+    if (productData.image) {
         try {
-            const uploadResults = await uploadProductImages(userId, filesArray);
-            imageUrls = uploadResults.map(r => r.url);
-            imagePaths = uploadResults.map(r => r.path);
+            const uploadResult = await uploadProductImage(userId, productData.image);
+            imageUrl = uploadResult.url;
+            imagePath = uploadResult.path;
         } catch (error) {
              console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
             // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
-            throw new Error("Le téléversement d'une ou plusieurs images a échoué. Le produit n'a pas été ajouté.");
+            throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été ajouté.");
         }
     }
 
@@ -189,8 +187,8 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         description: productData.description || "",
         price: productData.price,
         categoryId: productData.categoryId,
-        imageUrls: imageUrls,
-        imagePaths: imagePaths,
+        imageUrl: imageUrl,
+        imagePath: imagePath,
         createdAt: serverTimestamp() // Utilise l'horodatage pour le tri
     };
 
@@ -236,5 +234,3 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
 
     return result;
 };
-
-    

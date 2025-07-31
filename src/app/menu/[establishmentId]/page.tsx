@@ -77,10 +77,10 @@ export default async function MenuPage({ params }: MenuPageProps) {
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {category.products.map(product => (
                                     <Card key={product.id} className="flex flex-col">
-                                        {product.imageUrls && product.imageUrls.length > 0 && (
+                                        {product.imageUrl && (
                                           <div className="relative w-full h-48">
                                             <Image
-                                              src={product.imageUrls[0]}
+                                              src={product.imageUrl}
                                               alt={`Photo de ${product.name}`}
                                               layout="fill"
                                               objectFit="cover"

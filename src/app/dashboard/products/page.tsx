@@ -53,7 +53,7 @@ export default function ProductsPage() {
     const [productDescription, setProductDescription] = useState("")
     const [productPrice, setProductPrice] = useState("")
     const [productCategoryId, setProductCategoryId] = useState("")
-    const [productImages, setProductImages] = useState<FileList | null>(null)
+    const [productImage, setProductImage] = useState<File | null>(null)
     const [isSubmittingProduct, setIsSubmittingProduct] = useState(false)
 
     // --- Fonctions de données ---
@@ -114,7 +114,7 @@ export default function ProductsPage() {
                 description: productDescription.trim(),
                 price: parseFloat(productPrice),
                 categoryId: productCategoryId,
-                images: productImages
+                image: productImage
             }
 
             await addProduct(user.uid, productData)
@@ -126,8 +126,8 @@ export default function ProductsPage() {
             setProductDescription("")
             setProductPrice("")
             setProductCategoryId("")
-            setProductImages(null)
-            const fileInput = document.getElementById('product-images') as HTMLInputElement;
+            setProductImage(null)
+            const fileInput = document.getElementById('product-image') as HTMLInputElement;
             if (fileInput) fileInput.value = "";
 
             setShowProductForm(false) // Masque le formulaire
@@ -139,6 +139,14 @@ export default function ProductsPage() {
              setError(errorMessage)
         } finally {
             setIsSubmittingProduct(false)
+        }
+    }
+
+    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files[0]) {
+            setProductImage(e.target.files[0])
+        } else {
+            setProductImage(null)
         }
     }
 
@@ -260,13 +268,12 @@ export default function ProductsPage() {
                                 />
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="product-images">Images (optionnel)</Label>
+                                <Label htmlFor="product-image">Image (optionnel)</Label>
                                 <Input
-                                    id="product-images"
+                                    id="product-image"
                                     type="file"
-                                    multiple
                                     accept="image/*"
-                                    onChange={e => setProductImages(e.target.files)}
+                                    onChange={handleImageChange}
                                     disabled={isSubmittingProduct}
                                 />
                             </div>
@@ -304,10 +311,10 @@ export default function ProductsPage() {
                                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                                         {category.products.map(product => (
                                             <Card key={product.id}>
-                                                {product.imageUrls && product.imageUrls.length > 0 && (
+                                                {product.imageUrl && (
                                                     <div className="relative w-full h-40">
                                                         <Image
-                                                            src={product.imageUrls[0]}
+                                                            src={product.imageUrl}
                                                             alt={`Image de ${product.name}`}
                                                             layout="fill"
                                                             objectFit="cover"
