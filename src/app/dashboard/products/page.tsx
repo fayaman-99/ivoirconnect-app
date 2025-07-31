@@ -24,18 +24,21 @@ import {
 import { PlusCircle } from "lucide-react"
 
 // --- Formulaire d'ajout de catégorie ---
-function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) => Promise<void> }) {
+function AddCategoryForm({ onCategoryAdded }: { onCategoryAdded: (name: string) => void }) {
     const [name, setName] = useState("")
     const [isLoading, setIsLoading] = useState(false)
+    const { user } = useAuth()
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!name.trim()) return
+        if (!name.trim() || !user) return
+        
         setIsLoading(true)
         try {
-            await onCategoryAdded(name.trim())
+            await addCategory(user.uid, name.trim())
             alert("Catégorie ajoutée !")
             setName("") // Reset name after successful submission
+            onCategoryAdded(name.trim()) // Notifier le parent de rafraîchir
         } catch (error) {
             console.error(error)
             alert("Erreur lors de l'ajout de la catégorie.")
@@ -205,13 +208,7 @@ export default function ProductsPage() {
        }
     }, [user])
 
-    const handleCategoryAdded = async (name: string) => {
-        if (!user) throw new Error("User not authenticated");
-        await addCategory(user.uid, name);
-        await fetchData(); // Refresh data after adding
-    };
-
-    const handleProductAdded = () => {
+    const handleDataChanged = () => {
         fetchData();
     }
     
@@ -229,8 +226,8 @@ export default function ProductsPage() {
                 </div>
             </div>
 
-            {showCategoryForm && <AddCategoryForm onCategoryAdded={handleCategoryAdded} />}
-            {showProductForm && <AddProductForm categories={data} onProductAdded={handleProductAdded} />}
+            {showCategoryForm && <AddCategoryForm onCategoryAdded={handleDataChanged} />}
+            {showProductForm && <AddProductForm categories={data} onProductAdded={handleDataChanged} />}
 
             {isLoading ? (
                 <p>Chargement des produits...</p>
