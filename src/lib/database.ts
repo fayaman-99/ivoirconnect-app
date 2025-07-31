@@ -143,6 +143,42 @@ export async function deleteCategory(userId: string, categoryId: string) {
 }
 
 /**
+ * Updates a category's name and updates all associated products.
+ * @param userId The ID of the user (establishment owner).
+ * @param categoryId The ID of the category to update.
+ * @param newName The new name for the category.
+ */
+export async function updateCategoryName(userId: string, categoryId: string, newName: string) {
+    if (!userId || !categoryId || !newName.trim()) {
+        throw new Error("User ID, Category ID, and a new name are required.");
+    }
+
+    const categoryRef = doc(db, "establishments", userId, "categories", categoryId);
+    const productsRef = collection(db, "establishments", userId, "products");
+
+    const batch = writeBatch(db);
+
+    // 1. Update the category document itself
+    batch.update(categoryRef, { name: newName.trim() });
+
+    // 2. Find all products in that category and update them
+    const productsQuery = query(productsRef, where("categoryId", "==", categoryId));
+    const productSnapshots = await getDocs(productsQuery);
+
+    productSnapshots.forEach(productDoc => {
+        batch.update(productDoc.ref, { categoryName: newName.trim() });
+    });
+
+    try {
+        await batch.commit();
+    } catch (error) {
+        console.error("Error updating category name and products:", error);
+        throw new Error("La mise à jour de la catégorie a échoué.");
+    }
+}
+
+
+/**
  * Deletes a single product from Firestore.
  * @param userId The ID of the user (establishment owner).
  * @param productId The ID of the product to delete.
