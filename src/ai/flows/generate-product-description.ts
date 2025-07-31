@@ -35,6 +35,7 @@ export async function generateDescription(input: GenerateDescriptionInput): Prom
 
 const prompt = ai.definePrompt({
     name: 'generateDescriptionPrompt',
+    model: 'googleai/gemini-1.5-flash-latest',
     input: {schema: GenerateDescriptionInputSchema},
     output: {schema: GenerateDescriptionOutputSchema},
     prompt: `Tu es un expert en marketing pour les restaurants et commerces en Côte d'Ivoire.
