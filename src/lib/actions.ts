@@ -8,7 +8,7 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage
 import { Product } from "./database";
 
 // Type pour les données venant du formulaire
-export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id'> & { id?: string };
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | 'userId'> & { id?: string };
 
 
 export async function saveProductAction(formData: FormData, userId: string) {
@@ -22,7 +22,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
         return { error: "L'ID de l'utilisateur est manquant." };
     }
     
-    let productData: ProductFormData;
+    let productData: ProductFormData & { userId: string };
     try {
         productData = JSON.parse(productDataJSON);
     } catch(e) {
@@ -32,9 +32,9 @@ export async function saveProductAction(formData: FormData, userId: string) {
     const { id } = productData;
 
     try {
-        // IMPORTANT : On commence avec les valeurs existantes pour ne pas les écraser si aucune nouvelle image n'est fournie.
-        let imageUrl = productData.imageUrl;
-        let imagePath = productData.imagePath;
+        // IMPORTANT : On initialise avec les valeurs existantes ou des chaînes vides pour éviter `undefined`.
+        let imageUrl = productData.imageUrl || "";
+        let imagePath = productData.imagePath || "";
 
         // --- GESTION DE L'IMAGE ---
         if (imageFile && imageFile instanceof File) {
@@ -72,12 +72,13 @@ export async function saveProductAction(formData: FormData, userId: string) {
         const docId = id || doc(collection(db, `establishments/${userId}/products`)).id;
         const docRef = doc(db, `establishments/${userId}/products`, docId);
 
-        // On part des données existantes
         const dataToSave: any = {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
             updatedAt: serverTimestamp(),
+            imageUrl: imageUrl, // Toujours une chaîne de caractères
+            imagePath: imagePath, // Toujours une chaîne de caractères
             // Ajoute createdAt seulement si c'est un nouveau produit
             ...(!id && { createdAt: serverTimestamp() })
         };
@@ -85,9 +86,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
         // On enlève l'id du corps du document, il est déjà dans la référence
         delete dataToSave.id;
         
-        // On assigne les nouvelles valeurs d'image (si elles ont changé)
-        dataToSave.imageUrl = imageUrl;
-        dataToSave.imagePath = imagePath;
 
         // --- SAUVEGARDE DANS FIRESTORE ---
         await setDoc(docRef, dataToSave, { merge: true });
