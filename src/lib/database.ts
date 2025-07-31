@@ -114,16 +114,16 @@ export async function saveEstablishmentSettings(
 
   const establishmentRef = doc(db, 'establishments', userId);
   const dataToSave: Partial<Establishment> = { ...settingsData };
-  
   let oldLogoPath: string | undefined;
 
+  // Step 1: Upload new logo if it exists, outside of the transaction.
   if (logoFile) {
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
     dataToSave.logoPath = path;
   }
-
-  // Generate slug only if it's missing
+  
+  // Generate slug only if it's missing and name is present
   if (!dataToSave.slug && dataToSave.name) {
     const slug = dataToSave.name
       .toLowerCase()
@@ -131,19 +131,30 @@ export async function saveEstablishmentSettings(
       .replace(/[^a-z0-9-]/g, '');
     dataToSave.slug = slug;
   }
-  
-  await runTransaction(db, async (transaction) => {
+
+  // Step 2: Atomically read the old path and update/set the document.
+  try {
+    await runTransaction(db, async (transaction) => {
       const establishmentDoc = await transaction.get(establishmentRef);
       if (establishmentDoc.exists()) {
-          oldLogoPath = establishmentDoc.data()?.logoPath;
+        oldLogoPath = establishmentDoc.data()?.logoPath;
+        transaction.update(establishmentRef, dataToSave);
+      } else {
+        transaction.set(establishmentRef, dataToSave);
       }
-      // Use set with merge: true to create or update the document
-      transaction.set(establishmentRef, dataToSave, { merge: true });
-  });
-
-  // After the transaction is successful, delete the old logo if a new one was uploaded
+    });
+  } catch (error) {
+    console.error("Transaction failed: ", error);
+    // If transaction fails, we should delete the newly uploaded image to avoid orphaned files.
+    if (dataToSave.logoPath) {
+      await deleteImage(dataToSave.logoPath);
+    }
+    throw error; // Re-throw the error to be caught by the UI.
+  }
+  
+  // Step 3: After a successful transaction, delete the old logo if a new one was uploaded.
   if (logoFile && oldLogoPath) {
-      await deleteImage(oldLogoPath);
+    await deleteImage(oldLogoPath);
   }
 }
 
