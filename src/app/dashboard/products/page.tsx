@@ -251,14 +251,12 @@ export default function DashboardProductsPage() {
             throw new Error("Catégorie sélectionnée non valide. Veuillez rafraîchir la page.");
         }
 
-        // Start with form data
         const dataToSave: Partial<Product> = {
             ...productForm,
             price: parseFloat(productForm.price) || 0,
             categoryName: category.name,
         };
 
-        // Handle image upload if a new file is present
         if (imageFile) {
             const uploadPath = `products/${currentUser.uid}/`;
             const newImageUrl = await uploadFile(imageFile, uploadPath);
