@@ -57,7 +57,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
-import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions, updateCategoryName as dbUpdateCategoryName } from "@/lib/database";
+import { createProduct, updateProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions, updateCategoryName as dbUpdateCategoryName } from "@/lib/database";
 import { generateDescription } from "@/ai/flows/generate-product-description";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -235,15 +235,24 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
+    const productData = { ...productForm, price: Number(productForm.price) || 0 };
+
     try {
-        const productDataForSave = { ...editingProduct, ...productForm };
-        
-        await saveProduct(currentUser.uid, productDataForSave, imageFile);
-        
-        toast({ 
-            title: editingProduct ? "Produit modifié" : "Produit ajouté", 
-            description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
-        });
+        if (editingProduct) {
+            // Update existing product
+            await updateProduct(currentUser.uid, editingProduct.id, productData, imageFile);
+            toast({ 
+                title: "Produit modifié", 
+                description: `Le produit a été mis à jour avec succès.` 
+            });
+        } else {
+            // Create new product
+            await createProduct(currentUser.uid, productData, imageFile);
+            toast({ 
+                title: "Produit ajouté", 
+                description: `Le produit a été créé avec succès.` 
+            });
+        }
         
         resetProductDialog();
 
@@ -784,5 +793,3 @@ export default function DashboardProductsPage() {
     </>
   );
 }
-
-    

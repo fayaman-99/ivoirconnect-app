@@ -1,93 +1,91 @@
 
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadProductImage, uploadLogoImage, deleteImage } from "./storage";
+import { uploadProductImage, deleteImage } from "./storage";
 import type { Category, Product, Establishment } from "@/types";
 
-
 /**
- * Saves a product (creates or updates) following a robust flow.
+ * Creates a new product.
  * Handles image upload first, then writes to Firestore.
  * @param userId ID of the user (establishment).
- * @param productData Data of the product to save.
+ * @param productData Data of the product to create.
  * @param imageFile Optional image file to upload.
  */
-export async function saveProduct(
+export async function createProduct(
     userId: string,
     productData: Partial<Product>,
     imageFile: File | null
 ) {
-    console.log("[DB] saveProduct: Start", { userId, productData, imageFile: !!imageFile });
-    
     if (!userId) {
-        throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
+        throw new Error("L'ID utilisateur est requis pour créer un produit.");
     }
     
-    // Create a mutable copy of the data to save
     const dataToSave: Partial<Product> = { ...productData };
-    const isNewProduct = !productData.id;
 
-    // --- 1. Handle image upload ---
     if (imageFile) {
-        console.log("[DB] Image file provided. Starting upload process...");
-        // If it's an update and an old image exists, delete it first.
-        if (productData.imagePath) {
-            console.log(`[DB] Deleting old image at path: ${productData.imagePath}`);
+        const { url, path } = await uploadProductImage(imageFile, userId);
+        dataToSave.imageUrl = url;
+        dataToSave.imagePath = path;
+    }
+    
+    const productsCollection = collection(db, "establishments", userId, "products");
+    
+    const q = query(productsCollection, orderBy("position", "desc"), limit(1));
+    const snapshot = await getDocs(q);
+    const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
+    dataToSave.position = lastPosition + 1;
+    
+    dataToSave.createdAt = serverTimestamp();
+    dataToSave.updatedAt = serverTimestamp();
+
+    await addDoc(productsCollection, dataToSave);
+}
+
+/**
+ * Updates an existing product.
+ * Handles image replacement (upload new, delete old) before updating Firestore.
+ * @param userId ID of the user (establishment).
+ * @param productId ID of the product to update.
+ * @param productData Data to update for the product.
+ * @param imageFile Optional new image file to upload.
+ */
+export async function updateProduct(
+    userId: string,
+    productId: string,
+    productData: Partial<Product>,
+    imageFile: File | null
+) {
+    if (!userId || !productId) {
+        throw new Error("L'ID utilisateur et l'ID produit sont requis pour la mise à jour.");
+    }
+
+    const productRef = doc(db, "establishments", userId, "products", productId);
+    const dataToUpdate: Partial<Product> = { ...productData };
+    
+    if (imageFile) {
+        const oldProductSnap = await getDoc(productRef);
+        const oldProductData = oldProductSnap.data() as Product | undefined;
+
+        if (oldProductData?.imagePath) {
             try {
-                await deleteImage(productData.imagePath);
+                await deleteImage(oldProductData.imagePath);
             } catch (err) {
                 console.warn("Échec de la suppression de l'ancienne image, mais poursuite du processus.", err);
             }
         }
         
-        // Upload the new image and get its URL and path
         const { url, path } = await uploadProductImage(imageFile, userId);
-        console.log(`[DB] Image uploaded. URL: ${url}, Path: ${path}`);
-        dataToSave.imageUrl = url;
-        dataToSave.imagePath = path;
-    } else {
-        console.log("[DB] No new image file provided.");
+        dataToUpdate.imageUrl = url;
+        dataToUpdate.imagePath = path;
     }
 
-    // --- 2. Prepare data for Firestore ---
-    dataToSave.price = Number(dataToSave.price) || 0;
-    dataToSave.updatedAt = serverTimestamp();
+    dataToUpdate.updatedAt = serverTimestamp();
+    // Ensure these fields are not overwritten
+    delete dataToUpdate.id; 
+    delete dataToUpdate.createdAt;
 
-    // Ensure categoryName is up-to-date
-    if (dataToSave.categoryId) {
-        const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
-        const categorySnap = await getDoc(categoryRef);
-        if (categorySnap.exists()) {
-            dataToSave.categoryName = categorySnap.data().name;
-        }
-    }
-    
-    const productsCollection = collection(db, "establishments", userId, "products");
-    
-    // --- 3. Write to Firestore ---
-    if (isNewProduct) {
-        // For new products, assign a position
-        const q = query(productsCollection, orderBy("position", "desc"), limit(1));
-        const snapshot = await getDocs(q);
-        const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        dataToSave.position = lastPosition + 1;
-        dataToSave.createdAt = serverTimestamp();
-
-        console.log("[DB] Creating new product with data:", dataToSave);
-        await addDoc(productsCollection, dataToSave);
-    } else {
-        // For updates, use the existing ID
-        const productRef = doc(productsCollection, productData.id);
-        delete dataToSave.id; // Don't save the ID inside the document
-        delete dataToSave.createdAt; // Don't overwrite creation date
-        
-        console.log(`[DB] Updating product ${productData.id} with data:`, dataToSave);
-        await setDoc(productRef, dataToSave, { merge: true });
-    }
-    
-    console.log("[DB] saveProduct: Success!");
+    await updateDoc(productRef, dataToUpdate);
 }
-
 
 /**
  * Saves the establishment settings to Firestore. This function handles the logo upload internally.
@@ -103,8 +101,13 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     const dataToSave: Partial<Establishment> = { ...settingsData };
     
     if (logoFile) {
-        // S'il y a un ancien logo (même si nous ne stockons pas son chemin), le nouveau le remplacera.
-        const { url, path } = await uploadLogoImage(logoFile, userId);
+        const { uploadLogoImage } = await import("./storage");
+        const establishmentDoc = await getDoc(doc(db, "establishments", userId));
+        const currentData = establishmentDoc.data();
+        
+        // As logos don't store imagePath, we can't easily delete the old one without more complex logic.
+        // For now, we'll just upload the new one. This is acceptable for logos.
+        const { url } = await uploadLogoImage(logoFile, userId);
         dataToSave.logoUrl = url;
     }
       
@@ -116,6 +119,7 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
     const establishmentRef = doc(db, "establishments", userId);
     await setDoc(establishmentRef, dataToSave, { merge: true });
 }
+
 
 /**
  * Creates a new category for an establishment using a server timestamp for ordering.
@@ -312,5 +316,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    
