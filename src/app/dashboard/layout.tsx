@@ -13,7 +13,6 @@ import {
   PanelLeft,
   User,
   LogOut,
-  MessageCircle,
 } from "lucide-react";
 import {
   usePathname
@@ -68,7 +67,6 @@ export default function DashboardLayout({
   const navItems = [
     { href: "/dashboard", icon: LayoutGrid, label: "Commandes" },
     { href: "/dashboard/products", icon: Package, label: "Produits" },
-    { href: "/dashboard/messages", icon: MessageCircle, label: "Messages" },
     { href: "/dashboard/settings", icon: Settings2, label: "Paramètres" },
   ];
 
@@ -78,7 +76,6 @@ export default function DashboardLayout({
             <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-card sm:flex">
                 <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
                     <Skeleton className="h-9 w-9 rounded-full" />
-                    <Skeleton className="h-8 w-8 rounded-lg" />
                     <Skeleton className="h-8 w-8 rounded-lg" />
                     <Skeleton className="h-8 w-8 rounded-lg" />
                     <Skeleton className="h-8 w-8 rounded-lg" />
