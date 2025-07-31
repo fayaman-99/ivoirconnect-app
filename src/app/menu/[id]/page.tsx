@@ -38,6 +38,8 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
     const [isLoading, setIsLoading] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const { toast } = useToast();
+
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -55,15 +57,19 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
         getChatSession(establishment.id, customerId)
             .then(session => {
                 setChatSession(session);
+                setIsLoading(false);
             })
             .catch(err => {
                 console.error("Failed to start chat session", err);
-            })
-            .finally(() => {
+                toast({
+                    title: "Erreur de Chat",
+                    description: "Impossible d'initialiser le chat. Veuillez réessayer.",
+                    variant: "destructive"
+                });
                 setIsLoading(false);
             });
             
-    }, [isOpen, establishment.id]);
+    }, [isOpen, establishment.id, toast]);
 
     useEffect(() => {
         if (!chatSession) return;
@@ -87,14 +93,11 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
             await sendMessage(chatSession.id, userMessage, true);
         } catch (error) {
             console.error('Error sending message:', error);
-             setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                text: "Désolé, une erreur est survenue. Veuillez réessayer.",
-                isUser: false,
-                isBot: true,
-                isError: true,
-                timestamp: { toDate: () => new Date() } as any
-            }]);
+             toast({
+                title: "Erreur",
+                description: "L'envoi du message a échoué.",
+                variant: "destructive"
+            });
         } finally {
             setIsSending(false);
         }
