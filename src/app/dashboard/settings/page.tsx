@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -8,8 +11,26 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 
 export default function SettingsPage() {
+  const [name, setName] = useState("Mon Restaurant")
+  const [description, setDescription] = useState("Le meilleur restaurant de la ville.")
+  const [logo, setLogo] = useState<File | null>(null)
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    console.log("Données à enregistrer :", { name, description, logo })
+    // La logique de sauvegarde vers la base de données sera ajoutée ici.
+    alert("Vérifiez la console pour voir les données enregistrées !")
+  }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setLogo(e.target.files[0])
+    }
+  }
+
   return (
     <div className="grid gap-6">
       <Card>
@@ -20,28 +41,29 @@ export default function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-6">
+          <form onSubmit={handleSubmit} className="grid gap-6">
             <div className="grid gap-3">
               <Label htmlFor="name">Nom de l'établissement</Label>
               <Input
                 id="name"
                 type="text"
                 className="w-full"
-                defaultValue="Mon Restaurant"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid gap-3">
               <Label htmlFor="description">Description</Label>
-              <Input
+              <Textarea
                 id="description"
-                type="text"
                 className="w-full"
-                defaultValue="Le meilleur restaurant de la ville."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </div>
              <div className="grid gap-3">
               <Label htmlFor="logo">Logo</Label>
-              <Input id="logo" type="file" className="w-full" />
+              <Input id="logo" type="file" className="w-full" onChange={handleLogoChange} accept="image/*" />
             </div>
             <Button type="submit">Enregistrer les modifications</Button>
           </form>
