@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from "react"
@@ -151,6 +152,8 @@ function AddProductForm({ categories, onProductAdded }: { categories: CategoryWi
                             className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             required
                         >
+                             {/* On s'assure que la valeur de la première catégorie est bien définie */}
+                            {categories.length > 0 && !categoryId && setCategoryId(categories[0].id)}
                             {categories.map(cat => (
                                 <option key={cat.id} value={cat.id}>{cat.name}</option>
                             ))}
@@ -201,7 +204,9 @@ export default function ProductsPage() {
     }
 
     useEffect(() => {
-        fetchData()
+       if(user) {
+         fetchData()
+       }
     }, [user])
 
     const handleDataChanged = () => {
