@@ -21,17 +21,17 @@ export const uploadLogoImage = async (userId: string, file: File): Promise<{ url
 /**
  * Téléverse plusieurs images de produit sur Firebase Storage de manière fiable.
  * @param userId - L'ID de l'utilisateur.
- * @param files - Une liste de fichiers (FileList) à téléverser.
+ * @param files - Un tableau de fichiers (File[]) à téléverser.
  * @returns Une promesse qui se résout avec un tableau d'objets contenant les URLs et les chemins de chaque fichier.
  */
-export const uploadProductImages = async (userId: string, files: FileList): Promise<{ url: string, path: string }[]> => {
+export const uploadProductImages = async (userId: string, files: File[]): Promise<{ url: string, path: string }[]> => {
     if (!files || files.length === 0) {
         return [];
     }
 
     const uploadPromises: Promise<{ url: string, path: string }>[] = [];
 
-    // Utilisation d'une boucle `for` classique, la méthode la plus fiable pour itérer sur un FileList.
+    // Utilisation d'une boucle `for` classique, la méthode la plus fiable pour itérer sur la liste de fichiers.
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const path = `products/${userId}/${Date.now()}_${i}_${file.name}`;

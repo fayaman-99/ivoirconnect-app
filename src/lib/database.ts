@@ -167,7 +167,9 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
     let imageUrls: string[] = [];
     let imagePaths: string[] = [];
     if (productData.images && productData.images.length > 0) {
-        const uploadResults = await uploadProductImages(userId, productData.images);
+        // Conversion du FileList en un vrai tableau (Array) pour plus de robustesse.
+        const filesArray = Array.from(productData.images);
+        const uploadResults = await uploadProductImages(userId, filesArray);
         imageUrls = uploadResults.map(r => r.url);
         imagePaths = uploadResults.map(r => r.path);
     }
