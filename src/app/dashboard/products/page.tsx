@@ -24,7 +24,7 @@ import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
 
 // --- Type partiel pour la création ---
-export type ProductFormData = Omit<Product, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+export type ProductFormData = Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'> & { id?: string };
 
 
 // --- Page principale des produits ---
@@ -72,7 +72,6 @@ export default function ProductsPage() {
                 description: '', 
                 price: 0, 
                 categoryId: '', 
-                userId: user.uid, // Important: on passe le userId ici
                 imageUrl: '',
                 imagePath: ''
             })
@@ -120,11 +119,17 @@ export default function ProductsPage() {
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
-                <Button onClick={() => handleOpenProductForm()} disabled={data.length === 0}>
+                <Button onClick={() => handleOpenProductForm()} disabled={categories.length === 0}>
                     <PlusCircle className="mr-2 h-4 w-4" /> 
                     Ajouter un Produit
                 </Button>
             </div>
+             {categories.length === 0 && !editingProduct && (
+                <div className="text-center p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
+                    <p className="font-bold">Action requise</p>
+                    <p>Vous devez d'abord créer au moins une catégorie dans l'onglet "Paramètres" avant de pouvoir ajouter des produits.</p>
+                </div>
+            )}
 
             {error && (
                 <Card className="bg-destructive/10 border-destructive">
@@ -141,6 +146,7 @@ export default function ProductsPage() {
                     categories={categories}
                     onSave={handleSaveSuccess}
                     onCancel={handleCloseProductForm}
+                    userId={user.uid}
                  />
             )}
 

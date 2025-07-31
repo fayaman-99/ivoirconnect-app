@@ -2,9 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/lib/auth";
 import { saveProductAction } from "@/lib/actions";
-import { Product, Category } from "@/lib/database";
+import { Category } from "@/lib/database";
 import { ProductFormData } from "@/app/dashboard/products/page";
 import Image from "next/image";
 
@@ -29,14 +28,14 @@ import {
 } from "@/components/ui/select";
 
 interface Props {
-  productInitial: Product | ProductFormData;
+  productInitial: ProductFormData;
   categories: Category[];
+  userId: string;
   onSave: () => void;
   onCancel: () => void;
 }
 
-export function ProductForm({ productInitial, categories, onSave, onCancel }: Props) {
-  const { user } = useAuth();
+export function ProductForm({ productInitial, categories, userId, onSave, onCancel }: Props) {
   const [productData, setProductData] = useState(productInitial);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewURL, setPreviewURL] = useState<string | undefined>(productData.imageUrl);
@@ -69,23 +68,22 @@ export function ProductForm({ productInitial, categories, onSave, onCancel }: Pr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-        setError("Vous n'êtes pas authentifié.");
+    if (!userId) {
+        setError("L'utilisateur n'est pas authentifié.");
         return;
     }
     setLoading(true);
     setError(null);
 
     const formData = new FormData();
-    const finalProductData = { ...productData, userId: user.uid };
-    formData.append("productData", JSON.stringify(finalProductData));
+    formData.append("productData", JSON.stringify(productData));
     
     if (imageFile) {
         formData.append("imageFile", imageFile);
     }
     
     try {
-        const result = await saveProductAction(formData);
+        const result = await saveProductAction(formData, userId);
         if(result.error) {
             throw new Error(result.error);
         }

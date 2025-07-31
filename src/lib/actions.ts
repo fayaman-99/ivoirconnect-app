@@ -8,15 +8,18 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage
 import { Product } from "./database";
 
 // Type pour les données venant du formulaire
-type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id'> & { id?: string };
+type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | 'userId'> & { id?: string };
 
 
-export async function saveProductAction(formData: FormData) {
+export async function saveProductAction(formData: FormData, userId: string) {
     const imageFile = formData.get('imageFile') as File | null;
     const productDataJSON = formData.get('productData') as string;
 
     if (!productDataJSON) {
         return { error: "Les données du produit sont manquantes." };
+    }
+     if (!userId) {
+        return { error: "L'ID de l'utilisateur est manquant." };
     }
     
     let productData: ProductFormData;
@@ -26,11 +29,7 @@ export async function saveProductAction(formData: FormData) {
         return { error: "Les données du produit sont mal formattées."};
     }
 
-    const { userId, id } = productData;
-
-    if (!userId) {
-        return { error: "L'ID de l'utilisateur est manquant." };
-    }
+    const { id } = productData;
 
     try {
         let imageUrl = productData.imageUrl;
@@ -54,11 +53,11 @@ export async function saveProductAction(formData: FormData) {
             }
             
             // Crée un nom de fichier unique pour éviter les conflits
-            const path = `products/${userId}/${Date.now()}_${file.name}`;
+            const path = `products/${userId}/${Date.now()}_${imageFile.name}`;
             const storageRef = ref(storage, path);
             
             // Ajout des métadonnées pour le type de contenu, crucial pour que le navigateur comprenne le fichier
-            const metadata = { contentType: file.type };
+            const metadata = { contentType: imageFile.type };
 
             const snapshot = await uploadBytes(storageRef, imageFile, metadata);
             imageUrl = await getDownloadURL(snapshot.ref);
@@ -69,32 +68,32 @@ export async function saveProductAction(formData: FormData) {
         const docId = id || doc(collection(db, `establishments/${userId}/products`)).id;
         const docRef = doc(db, `establishments/${userId}/products`, docId);
 
-        // On commence avec les données de base, sans les champs d'image
         const dataToSave: any = {
             ...productData,
+            userId,
             price: Number(productData.price) || 0,
             updatedAt: serverTimestamp(),
             ...(!id && { createdAt: serverTimestamp() })
         };
         
-        // On retire les champs qui ne doivent pas être dans le document final
         delete dataToSave.id;
-        delete dataToSave.imageUrl;
-        delete dataToSave.imagePath;
         
         // On ajoute les champs d'image UNIQUEMENT s'ils ont une valeur
         if (imageUrl) {
             dataToSave.imageUrl = imageUrl;
-        }
-        if (imagePath) {
-            dataToSave.imagePath = imagePath;
+        } else {
+            delete dataToSave.imageUrl;
         }
 
+        if (imagePath) {
+            dataToSave.imagePath = imagePath;
+        } else {
+            delete dataToSave.imagePath;
+        }
 
         // --- SAUVEGARDE DANS FIRESTORE ---
         await setDoc(docRef, dataToSave, { merge: true });
         
-        // Invalider le cache pour que la page des produits se mette à jour
         revalidatePath('/dashboard/products');
 
         return { success: true, id: docId };
