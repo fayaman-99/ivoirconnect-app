@@ -22,7 +22,7 @@ import { collection, addDoc, serverTimestamp, getDocs, query, where, orderBy, on
 import { db } from "@/lib/firebase";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { getAnonymousCustomerId, getChatSession, sendMessage, onNewMessage } from './chat-service';
+import { getAnonymousCustomerId, getOrCreateChatSession, sendMessage, onNewMessage } from './chat-service';
 
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -54,10 +54,9 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
         
         setIsLoading(true);
         const customerId = getAnonymousCustomerId();
-        getChatSession(establishment.id, customerId)
+        getOrCreateChatSession(establishment.id, customerId)
             .then(session => {
                 setChatSession(session);
-                setIsLoading(false);
             })
             .catch(err => {
                 console.error("Failed to start chat session", err);
@@ -66,6 +65,8 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                     description: "Impossible d'initialiser le chat. Veuillez réessayer.",
                     variant: "destructive"
                 });
+            })
+            .finally(() => {
                 setIsLoading(false);
             });
             
@@ -98,6 +99,7 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                 description: "L'envoi du message a échoué.",
                 variant: "destructive"
             });
+             setInput(userMessage); // Restore input on failure
         } finally {
             setIsSending(false);
         }
@@ -130,7 +132,7 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                 )}
                 {!isLoading && messages.map((msg) => (
                     <div key={msg.id} className={cn("flex", msg.isUser ? "justify-end" : "justify-start")}>
-                        <div className={cn("rounded-lg px-3 py-2 max-w-xs", msg.isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground", msg.isError && "bg-destructive")}>
+                        <div className={cn("rounded-lg px-3 py-2 max-w-xs", msg.isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                             <p className="text-sm">{msg.text}</p>
                         </div>
                     </div>

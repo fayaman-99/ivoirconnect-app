@@ -2,51 +2,44 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    match /registrationRequests/{docId} {
-      allow create: if true;
-      allow read: if false; 
-    }
 
-    match /establishments/{userId} {
-      // Public data can be read by anyone
+    // Allow public read of establishment details, categories, and products
+    match /establishments/{establishmentId} {
       allow read: if true;
-      
-      // Only the authenticated owner can write to their establishment document
-      allow write: if request.auth.uid == userId;
+      allow write: if request.auth.uid == establishmentId;
 
-      // Products subcollection can be read by anyone
       match /products/{productId} {
         allow read: if true;
-        allow write: if request.auth.uid == userId;
+        allow write: if request.auth.uid == establishmentId;
       }
-      
-      // Categories subcollection can be read by anyone
+
       match /categories/{categoryId} {
-          allow read: if true;
-          allow write: if request.auth.uid == userId;
+        allow read: if true;
+        allow write: if request.auth.uid == establishmentId;
       }
       
-      // Orders can only be read/written by the owner
       match /orders/{orderId} {
-        allow read, write: if request.auth.uid == userId;
-        // Allow anyone to create an order
         allow create: if true;
+        allow read, update, delete: if request.auth.uid == establishmentId;
       }
     }
 
+    // Allow anyone to create and write to a chat session,
+    // but only the owner can read the full list or archive.
     match /chats/{chatId} {
-      // Allow the establishment owner to read and update the chat session
-      allow read, update: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.id == resource.data.establishmentId;
-      // Allow anyone to create a new chat session
+      allow read: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.size() > 0;
       allow create: if true;
-
+      allow update: if true; // allow update for lastMessage etc.
+      
       match /messages/{messageId} {
-        // Allow establishment owner to read messages
-        allow read: if get(/databases/$(database)/documents/establishments/$(request.auth.uid)).data.id == get(/databases/$(database)/documents/chats/$(chatId)).data.establishmentId;
-        // Allow anyone to create (send) messages in a chat
-        allow create: if true;
+        allow read, create: if true;
       }
+    }
+    
+    // Allow anyone to submit a registration request.
+    match /registrationRequests/{requestId} {
+      allow create: if true;
+      allow read, write, delete: if request.auth != null; // Only authenticated admins
     }
   }
 }

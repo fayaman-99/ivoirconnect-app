@@ -1,7 +1,7 @@
 
 'use client';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc, Timestamp } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage } from '@/types';
 
@@ -18,43 +18,54 @@ export function getAnonymousCustomerId(): string {
   return customerId;
 }
 
-export async function getChatSession(establishmentId: string, customerId: string): Promise<ChatSession> {
+export async function getOrCreateChatSession(establishmentId: string, customerId: string): Promise<ChatSession> {
     const chatsRef = collection(db, 'chats');
-    const q = query(chatsRef, where('establishmentId', '==', establishmentId), where('customerId', '==', customerId));
+    const q = query(
+        chatsRef, 
+        where('establishmentId', '==', establishmentId), 
+        where('customerId', '==', customerId)
+    );
 
     const snapshot = await getDocs(q);
 
     if (!snapshot.empty) {
-        return { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ChatSession;
+        const doc = snapshot.docs[0];
+        return { id: doc.id, ...doc.data() } as ChatSession;
     } else {
         const newSessionRef = doc(chatsRef);
-        const newSession: Omit<ChatSession, 'id'> = {
+        const newSessionData = {
+            id: newSessionRef.id,
             establishmentId,
             customerId,
             lastMessage: 'Conversation démarrée',
-            lastMessageAt: new Date(), // Using client-side date for creation
+            lastMessageAt: Timestamp.now(),
             isArchived: false,
         };
-        await setDoc(newSessionRef, newSession);
-        return { id: newSessionRef.id, ...newSession };
+        await setDoc(newSessionRef, newSessionData);
+        return newSessionData as ChatSession;
     }
 }
 
 
 export async function sendMessage(chatSessionId: string, text: string, isUser: boolean) {
+    if (!chatSessionId || !text.trim()) {
+        throw new Error("Chat session ID and text are required.");
+    }
+
     const messagesRef = collection(db, 'chats', chatSessionId, 'messages');
     
-    const messageData = {
+    // Add the new message
+    await addDoc(messagesRef, {
         text,
         isUser,
         timestamp: serverTimestamp(),
-    };
-    await addDoc(messagesRef, messageData);
+    });
 
+    // Update the parent chat document
     await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
         lastMessage: text,
         lastMessageAt: serverTimestamp(),
-        isArchived: false,
+        isArchived: false, // Un-archive on new message
     });
 }
 
@@ -65,5 +76,8 @@ export function onNewMessage(chatSessionId: string, callback: (messages: ChatMes
     return onSnapshot(q, (snapshot) => {
         const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatMessage));
         callback(messages);
+    }, (error) => {
+        console.error("Error listening to new messages: ", error);
+        // Optionally, you can pass the error to the callback
     });
 }
