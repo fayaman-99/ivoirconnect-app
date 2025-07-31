@@ -1,7 +1,6 @@
 
-'use server';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { chatWithBot } from '@/ai/flows/chat';
 import type { ChatSession, Establishment, ChatMessage } from '@/types';
@@ -55,7 +54,7 @@ export async function sendMessage(chatSessionId: string, text: string, isUser: b
     await addDoc(messagesRef, userMessage);
 
     // Update session last message
-     await updateDoc(doc(db, 'chats', chatSessionId), {
+     await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
         lastMessage: text,
         lastMessageAt: serverTimestamp(),
         isArchived: false,
@@ -77,7 +76,7 @@ export async function sendMessage(chatSessionId: string, text: string, isUser: b
                 timestamp: serverTimestamp(),
             };
             await addDoc(messagesRef, botMessage);
-             await updateDoc(doc(db, 'chats', chatSessionId), {
+             await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
                 lastMessage: botResponse.response,
                 lastMessageAt: serverTimestamp()
             });
@@ -105,8 +104,3 @@ export function onNewMessage(chatSessionId: string, callback: (messages: ChatMes
         callback(messages);
     });
 }
-
-async function updateDoc(ref: any, data: any) {
-    return setDoc(ref, data, { merge: true });
-}
-
