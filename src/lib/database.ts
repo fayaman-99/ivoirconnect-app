@@ -24,8 +24,8 @@ export interface Product {
     description: string;
     price: number;
     categoryId: string;
-    imageUrl?: string; // URL unique
-    imagePath?: string; // Chemin unique
+    imageUrl?: string;
+    imagePath?: string;
     createdAt: any; // Firestore Timestamp
 }
 
@@ -151,7 +151,7 @@ export type ProductData = {
     description: string;
     price: number;
     categoryId: string;
-    image?: File | null; // Accepte un seul fichier
+    image?: File | null;
 };
 
 /**
@@ -164,15 +164,24 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
     
-    let imageUrl: string | undefined = undefined;
-    let imagePath: string | undefined = undefined;
+    // Objet de base avec les données non optionnelles
+    const dataToSave: any = {
+        name: productData.name,
+        description: productData.description || "",
+        price: productData.price,
+        categoryId: productData.categoryId,
+        createdAt: serverTimestamp()
+    };
 
-    // 1. Gérer le téléversement de l'image si elle existe
+    // Gérer le téléversement de l'image si elle existe
     if (productData.image) {
         try {
             const uploadResult = await uploadProductImage(userId, productData.image);
-            imageUrl = uploadResult.url;
-            imagePath = uploadResult.path;
+            // On ajoute les champs d'image uniquement si le téléversement réussit
+            if (uploadResult) {
+                dataToSave.imageUrl = uploadResult.url;
+                dataToSave.imagePath = uploadResult.path;
+            }
         } catch (error) {
              console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
             // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
@@ -180,19 +189,8 @@ export const addProduct = async (userId: string, productData: ProductData): Prom
         }
     }
 
-    // 2. Préparer les données à sauvegarder dans Firestore
+    // Ajouter le document produit à Firestore
     const productsCol = collection(db, "establishments", userId, "products");
-    const dataToSave = {
-        name: productData.name,
-        description: productData.description || "",
-        price: productData.price,
-        categoryId: productData.categoryId,
-        imageUrl: imageUrl,
-        imagePath: imagePath,
-        createdAt: serverTimestamp() // Utilise l'horodatage pour le tri
-    };
-
-    // 3. Ajouter le document produit à Firestore
     const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;
 };
