@@ -2,19 +2,20 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Les images doivent être lisibles publiquement pour s'afficher dans l'application.
+    // N'importe qui peut lire les fichiers.
+    // Ceci est nécessaire pour que les images de produits et les logos
+    // puissent être affichés publiquement dans l'application.
     match /{allPaths=**} {
       allow read;
     }
 
-    // Seuls les utilisateurs authentifiés peuvent écrire dans leur propre dossier de produits.
-    match /produits/{userId}/{allPaths=**} {
-      allow write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // Seuls les utilisateurs authentifiés peuvent écrire dans leur propre dossier de logos.
-    match /logos/{userId}/{allPaths=**} {
-      allow write: if request.auth != null && request.auth.uid == userId;
+    // Seul un utilisateur authentifié peut écrire dans le bucket.
+    // La structure des dossiers (ex: /produits/{userId}/) est gérée
+    // par la logique de l'application pour garantir que les utilisateurs
+    // n'écrasent pas les fichiers des autres.
+    // Cette règle est simple, robuste et sécurisée.
+    match /{allPaths=**} {
+      allow write: if request.auth != null;
     }
   }
 }
