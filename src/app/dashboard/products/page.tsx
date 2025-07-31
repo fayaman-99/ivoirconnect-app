@@ -531,7 +531,7 @@ export default function DashboardProductsPage() {
                         </form>
                       </DialogContent>
                   </Dialog>
-                  <Dialog open={isProductDialogOpen} onOpenChange={setIsProductDialogOpen}>
+                  <Dialog open={isProductDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) resetProductDialog(); else setIsProductDialogOpen(true); }}>
                       <DialogTrigger asChild>
                           <Button size="sm" className="gap-1" onClick={() => handleOpenProductDialog(null)}>
                               <PlusCircle className="h-3.5 w-3.5" />
@@ -819,3 +819,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
