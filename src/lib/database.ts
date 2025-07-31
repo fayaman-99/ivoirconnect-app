@@ -7,7 +7,7 @@ import type { Category, Product, Establishment } from "@/types";
 /**
  * Saves a product to Firestore, handling both creation and updates.
  * @param userId The ID of the user (establishment owner).
- * @param productData The product data to save. For updates, this can be a partial object.
+ * @param productData The product data to save. For updates, this must be a complete object.
  * @param productId The ID of the product to update (omit for new products).
  */
 export async function saveProduct(
@@ -23,7 +23,7 @@ export async function saveProduct(
 
     try {
         if (productId) {
-            // Update existing product: ensure all fields from productData are updated.
+            // Update existing product
             const productRef = doc(productsCollection, productId);
             await updateDoc(productRef, productData);
         } else {
