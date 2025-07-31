@@ -1,23 +1,6 @@
-
-# Settings to manage and configure a Firebase App Hosting backend.
+# Paramètres pour le backend Firebase App Hosting.
 # https://firebase.google.com/docs/app-hosting/configure
 
 buildSystem: nextjs
 runConfig:
-  # This setting will keep at least one instance running,
-  # reducing cold starts for your users.
-  minInstances: 1
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
-  maxInstances: 2
-experiments:
-  buildpack-stack: ubuntu22
-  # Forcing adapter version to fix build issues
-  apphosting-adapter-version: 14.0.17
-headers:
-  -
-    source: "**"
-    headers:
-      -
-        key: "X-Content-Type-Options"
-        value: "nosniff"
+  minInstances: 0
