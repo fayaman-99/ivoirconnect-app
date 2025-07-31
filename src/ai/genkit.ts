@@ -10,13 +10,7 @@ const plugins: any[] = [];
 // This prevents the application from crashing if the key is not set.
 if (process.env.GEMINI_API_KEY) {
   plugins.push(
-    googleAI({
-      // The Gemini 1.5 Flash model is a lightweight, fast and multimodal model.
-      // We recommend using this model for production use cases.
-      // For a list of available models, see
-      // https://ai.google.dev/models/gemini
-      model: 'gemini-1.5-flash',
-    })
+    googleAI()
   );
 }
 
