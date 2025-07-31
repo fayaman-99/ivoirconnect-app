@@ -255,7 +255,9 @@ export default function DashboardProductsPage() {
 
         // Step 2: Prepare product data with the correct image URL
         const category = categories.find(c => c.id === productForm.categoryId);
-        if (!category) throw new Error("Catégorie non valide.");
+        if (!category) {
+            throw new Error("Catégorie sélectionnée non valide. Veuillez rafraîchir la page.");
+        }
 
         const productData = {
             name: productForm.name,
