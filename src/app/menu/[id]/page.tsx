@@ -84,7 +84,7 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
         setIsSending(true);
 
         try {
-            await sendMessage(chatSession.id, userMessage, true, establishment);
+            await sendMessage(chatSession.id, userMessage, true);
         } catch (error) {
             console.error('Error sending message:', error);
              setMessages(prev => [...prev, {
@@ -132,13 +132,6 @@ const Chatbot = ({ establishment }: { establishment: Establishment }) => {
                         </div>
                     </div>
                 ))}
-                {isSending && (
-                    <div className="flex justify-start">
-                         <div className="rounded-lg px-3 py-2 max-w-xs bg-muted text-muted-foreground">
-                            <p className="text-sm animate-pulse">...</p>
-                        </div>
-                    </div>
-                )}
                  <div ref={messagesEndRef} />
             </div>
             <form onSubmit={handleSendMessage} className="p-4 border-t">

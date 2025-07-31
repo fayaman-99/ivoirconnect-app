@@ -2,7 +2,6 @@
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, setDoc, onSnapshot, orderBy, updateDoc as firebaseUpdateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import { chatWithBot } from '@/ai/flows/chat';
 import type { ChatSession, Establishment, ChatMessage } from '@/types';
 
 
@@ -42,57 +41,21 @@ export async function getChatSession(establishmentId: string, customerId: string
 }
 
 
-export async function sendMessage(chatSessionId: string, text: string, isUser: boolean, establishment: Establishment) {
+export async function sendMessage(chatSessionId: string, text: string, isUser: boolean) {
     const messagesRef = collection(db, 'chats', chatSessionId, 'messages');
     
-    // Add user message
-    const userMessage = {
+    const messageData = {
         text,
         isUser,
         timestamp: serverTimestamp(),
     };
-    await addDoc(messagesRef, userMessage);
+    await addDoc(messagesRef, messageData);
 
-    // Update session last message
-     await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
+    await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
         lastMessage: text,
         lastMessageAt: serverTimestamp(),
         isArchived: false,
     });
-    
-    // Get bot response if the message is from the user
-    if (isUser) {
-        try {
-            const botResponse = await chatWithBot({
-                message: text,
-                chatHistory: [], // In a real app, you'd pass the recent history
-                establishment,
-            });
-
-            const botMessage = {
-                text: botResponse.response,
-                isUser: false,
-                isBot: true,
-                timestamp: serverTimestamp(),
-            };
-            await addDoc(messagesRef, botMessage);
-             await firebaseUpdateDoc(doc(db, 'chats', chatSessionId), {
-                lastMessage: botResponse.response,
-                lastMessageAt: serverTimestamp()
-            });
-
-        } catch (error) {
-            console.error("Error getting bot response:", error);
-            const errorMessage = {
-                text: "Désolé, je rencontre un problème technique. Un agent humain vous répondra bientôt.",
-                isUser: false,
-                isBot: true,
-                isError: true,
-                timestamp: serverTimestamp(),
-            };
-            await addDoc(messagesRef, errorMessage);
-        }
-    }
 }
 
 export function onNewMessage(chatSessionId: string, callback: (messages: ChatMessage[]) => void) {
@@ -104,3 +67,4 @@ export function onNewMessage(chatSessionId: string, callback: (messages: ChatMes
         callback(messages);
     });
 }
+
