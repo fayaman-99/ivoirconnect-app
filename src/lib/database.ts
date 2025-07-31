@@ -26,7 +26,7 @@ export interface Product {
     categoryId: string;
     imageUrls?: string[];
     imagePaths?: string[];
-    order: number;
+    createdAt: any; // Firestore Timestamp
 }
 
 export interface CategoryWithProducts extends Category {
@@ -156,13 +156,14 @@ export type ProductData = {
 
 /**
  * Ajoute un nouveau produit, avec ses images, pour un établissement.
+ * Le tri est géré par un horodatage serveur.
  */
 export const addProduct = async (userId: string, productData: Partial<ProductData>): Promise<string> => {
     if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
     
-    // 1. Uploader les images (si elles existent)
+    // 1. Uploader les images (si elles existent) et récupérer leurs URLs/chemins
     let imageUrls: string[] = [];
     let imagePaths: string[] = [];
     if (productData.images && productData.images.length > 0) {
@@ -171,13 +172,8 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
         imagePaths = uploadResults.map(r => r.path);
     }
 
-    // 2. Déterminer l'ordre du produit dans sa catégorie
+    // 2. Préparer les données à sauvegarder dans Firestore
     const productsCol = collection(db, "establishments", userId, "products");
-    const q = query(productsCol, where("categoryId", "==", productData.categoryId));
-    const snapshot = await getDocs(q);
-    const order = snapshot.size;
-
-    // 3. Préparer les données à sauvegarder dans Firestore
     const dataToSave = {
         name: productData.name,
         description: productData.description || "",
@@ -185,10 +181,10 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
         categoryId: productData.categoryId,
         imageUrls: imageUrls,
         imagePaths: imagePaths,
-        order: order
+        createdAt: serverTimestamp() // Utilise l'horodatage pour le tri
     }
 
-    // 4. Ajouter le document produit à Firestore
+    // 3. Ajouter le document produit à Firestore
     const docRef = await addDoc(productsCol, dataToSave);
     return docRef.id;
 };
@@ -196,7 +192,7 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
 
 /**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
- * Trie les catégories par date de création et les produits par ordre.
+ * Trie les catégories et les produits par date de création.
  */
 export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
     if (!userId) return [];
@@ -207,9 +203,9 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     const categoriesSnapshot = await getDocs(categoriesQuery);
     const categories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
 
-    // 2. Récupérer les produits, triés par leur ordre
+    // 2. Récupérer les produits, triés par leur date de création
     const productsCol = collection(db, "establishments", userId, "products");
-    const productsQuery = query(productsCol, orderBy("order", "asc"));
+    const productsQuery = query(productsCol, orderBy("createdAt", "asc"));
     const productsSnapshot = await getDocs(productsQuery);
     const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
