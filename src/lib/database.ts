@@ -2,24 +2,17 @@
 import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadFile } from "./firebaseUpload";
-import type { Category, Product as ProductType, Establishment } from "@/types";
-
-// Define a more specific type for product data for clarity
-export type ProductData = Partial<Omit<ProductType, 'id'>;
-
-export type EstablishmentData = Omit<Establishment, 'id'>;
-
+import type { Category, Product, Establishment } from "@/types";
 
 /**
  * Saves a product to Firestore, handling both creation and updates.
- * The image URL must be provided directly; this function does not handle the upload.
  * @param userId The ID of the user (establishment owner).
- * @param productData The product data to save, including the imageUrl.
+ * @param productData The product data to save. For updates, this can be a partial object.
  * @param productId The ID of the product to update (omit for new products).
  */
 export async function saveProduct(
     userId: string,
-    productData: ProductData,
+    productData: Partial<Product>,
     productId?: string
 ) {
     if (!userId) {
@@ -59,7 +52,7 @@ export async function saveProduct(
  * @param settingsData The establishment data to save.
  * @param logoFile The new logo file to upload (optional).
  */
-export async function saveEstablishmentSettings(userId: string, settingsData: Partial<EstablishmentData>, logoFile: File | null) {
+export async function saveEstablishmentSettings(userId: string, settingsData: Partial<Establishment>, logoFile: File | null) {
      if (!userId) {
         throw new Error("User ID is required to save settings.");
     }
@@ -304,5 +297,3 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
-
-    

@@ -247,30 +247,26 @@ export default function DashboardProductsPage() {
     let finalImageUrl = editingProduct?.imageUrl || productForm.imageUrl || '';
 
     try {
-        // Step 1: Upload image if a new one is selected
         if (imageFile) {
             const uploadPath = `products/${currentUser.uid}/`;
             finalImageUrl = await uploadFile(imageFile, uploadPath);
         }
 
-        // Step 2: Find category name for consistency
         const category = categories.find(c => c.id === productForm.categoryId);
         if (!category) {
             throw new Error("Catégorie sélectionnée non valide. Veuillez rafraîchir la page.");
         }
 
-        // Step 3: Prepare final product data, ensuring all fields are included.
-        const productData = {
+        const productData: Partial<Product> = {
             name: productForm.name,
             description: productForm.description,
             price: parseFloat(productForm.price) || 0,
             categoryId: productForm.categoryId,
-            categoryName: category.name, // Ensure categoryName is always current
+            categoryName: category.name,
             isAvailable: productForm.isAvailable,
             imageUrl: finalImageUrl,
         };
 
-        // Step 4: Save product data to Firestore
         await saveProduct(currentUser.uid, productData, editingProduct?.id);
         
         toast({ 
@@ -823,4 +819,3 @@ export default function DashboardProductsPage() {
   );
 }
 
-    
