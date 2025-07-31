@@ -3,7 +3,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "./firebase";
-import { doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp, getDoc, collection, deleteDoc } from "firebase/firestore";
 import { uploadProductImage, deleteFileByPath } from "./storage";
 import { Product } from "./database";
 
@@ -33,8 +33,8 @@ export async function saveProductAction(formData: FormData) {
     }
 
     try {
-        let imageUrl = productData.imageUrl || undefined;
-        let imagePath = productData.imagePath || undefined;
+        let imageUrl = productData.imageUrl;
+        let imagePath = productData.imagePath;
 
         // --- GESTION DE L'IMAGE ---
         if (imageFile && imageFile instanceof File) {
@@ -62,18 +62,26 @@ export async function saveProductAction(formData: FormData) {
         const docId = id || doc(collection(db, `establishments/${userId}/products`)).id;
         const docRef = doc(db, `establishments/${userId}/products`, docId);
 
-        const dataToSave: Omit<Product, 'id'> = {
+        // On commence avec les données de base, sans les champs d'image
+        const dataToSave: any = {
             ...productData,
             price: Number(productData.price) || 0,
-            imageUrl: imageUrl,
-            imagePath: imagePath,
             updatedAt: serverTimestamp(),
-            // Si c'est un nouveau produit, on ajoute la date de création
             ...(!id && { createdAt: serverTimestamp() })
         };
         
-        // On retire les champs qui ne doivent pas être dans le document
-        if (dataToSave.id) delete dataToSave.id;
+        // On retire les champs qui ne doivent pas être dans le document final
+        delete dataToSave.id;
+        delete dataToSave.imageUrl;
+        delete dataToSave.imagePath;
+        
+        // On ajoute les champs d'image UNIQUEMENT s'ils ont une valeur
+        if (imageUrl) {
+            dataToSave.imageUrl = imageUrl;
+        }
+        if (imagePath) {
+            dataToSave.imagePath = imagePath;
+        }
 
 
         // --- SAUVEGARDE DANS FIRESTORE ---
