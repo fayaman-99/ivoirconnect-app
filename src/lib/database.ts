@@ -20,7 +20,6 @@ import type { Category, Product, Establishment } from '@/types';
 
 /**
  * Creates a new product, handling image upload first.
- * This function now correctly awaits storage operations before saving to Firestore.
  */
 export async function createProduct(
   userId: string,
@@ -54,8 +53,7 @@ export async function createProduct(
 }
 
 /**
- * Updates an existing product, handling image replacement.
- * This function now correctly awaits storage operations before saving to Firestore.
+ * Updates an existing product, handling image replacement correctly.
  */
 export async function updateProduct(
   userId: string,
@@ -69,36 +67,37 @@ export async function updateProduct(
   const productRef = doc(db, 'establishments', userId, 'products', productId);
   const dataToUpdate: Partial<Product> = { ...productData };
 
-  // 1. Handle image upload/replacement
+  // Handle image replacement if a new file is provided
   if (imageFile) {
+    // Get the old image path before uploading the new one
     const oldProductSnap = await getDoc(productRef);
     const oldImagePath = oldProductSnap.data()?.imagePath;
 
-    // Upload new image first
+    // Upload the new image first to ensure it succeeds
     const { url, path } = await uploadProductImage(imageFile, userId);
     dataToUpdate.imageUrl = url;
     dataToUpdate.imagePath = path;
 
-    // Then delete the old one if it exists
+    // After successful upload, delete the old image if it existed
     if (oldImagePath) {
       await deleteImage(oldImagePath);
     }
   }
 
-  // 2. Add timestamp
+  // Add timestamp for the update
   dataToUpdate.updatedAt = serverTimestamp();
 
-  // 3. Prevent overwriting critical fields from form
+  // Prevent overwriting critical fields from form
   delete dataToUpdate.id;
   delete dataToUpdate.createdAt;
 
-  // 4. Update the document in Firestore
+  // Update the document in Firestore with all changes
   await updateDoc(productRef, dataToUpdate);
 }
 
+
 /**
- * Saves establishment settings, handling logo upload first.
- * This function now correctly awaits storage operations before saving to Firestore.
+ * Saves establishment settings, handling logo upload.
  */
 export async function saveEstablishmentSettings(
   userId: string,
@@ -110,23 +109,19 @@ export async function saveEstablishmentSettings(
   const establishmentRef = doc(db, 'establishments', userId);
   const dataToSave: Partial<Establishment> = { ...settingsData };
   
-  // 1. Handle logo upload
   if (logoFile) {
     const docSnap = await getDoc(establishmentRef);
     const oldLogoPath = docSnap.data()?.logoPath;
 
-    // Upload new logo first
     const { url, path } = await uploadLogoImage(logoFile, userId);
     dataToSave.logoUrl = url;
     dataToSave.logoPath = path;
 
-    // Then delete the old one if it exists
     if (oldLogoPath) {
        await deleteImage(oldLogoPath);
     }
   }
 
-  // 2. Auto-generate slug if it's empty and a name is provided
   if (!dataToSave.slug && dataToSave.name) {
     const slug = dataToSave.name
       .toLowerCase()
@@ -135,7 +130,6 @@ export async function saveEstablishmentSettings(
     dataToSave.slug = slug;
   }
   
-  // 3. Save the document in Firestore (using merge to not overwrite untouched fields)
   await setDoc(establishmentRef, dataToSave, { merge: true });
 }
 
@@ -169,7 +163,6 @@ export async function deleteCategory(userId: string, categoryId: string) {
   
   const productSnapshot = await getDocs(q);
   
-  // Batch delete images first
   const deletePromises = productSnapshot.docs.map(doc => {
     const productData = doc.data() as Product;
     if (productData.imagePath) {
@@ -179,9 +172,7 @@ export async function deleteCategory(userId: string, categoryId: string) {
   });
   await Promise.all(deletePromises);
   
-  // Use a transaction to delete all product docs and the category doc atomically
   await runTransaction(db, async (transaction) => {
-    // We need to re-fetch the products inside the transaction
     const productsToDeleteSnapshot = await getDocs(q);
     productsToDeleteSnapshot.docs.forEach((productDoc) => {
         transaction.delete(productDoc.ref);
