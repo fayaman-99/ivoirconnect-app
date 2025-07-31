@@ -1,22 +1,32 @@
 rules_version = '2';
 
+// Documentation: https://firebase.google.com/docs/storage/security
 service firebase.storage {
+  // Correspond à tous les fichiers de votre bucket de stockage
   match /b/{bucket}/o {
-    // Règle pour les logos
+    
+    // --- Règle pour les logos ---
+    // Le chemin correspond à "logos/<ID_UTILISATEUR>/<NOM_DU_FICHIER>"
     match /logos/{userId}/{allPaths=**} {
-      // Lecture: Tout le monde peut lire les logos (pour les menus publics)
+      // TOUT LE MONDE peut LIRE les logos pour les afficher sur les pages de menu publiques.
+      allow read: if true;
+      
+      // SEUL l'utilisateur authentifié correspondant à l'userId peut ECRIRE (ajouter/modifier/supprimer) son propre logo.
+      // On vérifie aussi que la taille du fichier est raisonnable (ex: moins de 5MB).
+      allow write: if request.auth != null && request.auth.uid == userId && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // --- Règle pour les images des produits ---
+    // Le chemin correspond à "products/<ID_UTILISATEUR>/<NOM_DU_FICHIER>"
+    match /products/{userId}/{allPaths=**} {
+       // TOUT LE MONDE peut LIRE les images des produits.
       allow read: if true;
 
-      // Écriture (création, mise à jour):
-      // Seul l'utilisateur authentifié peut écrire dans son propre dossier
-      // On vérifie que le fichier est une image et que sa taille est raisonnable (max 5MB)
-      allow write: if request.auth != null && request.auth.uid == userId
-                    && request.resource.size < 5 * 1024 * 1024
-                    && request.resource.contentType.matches('image/.*');
-      
-      // Suppression:
-      // Seul l'utilisateur authentifié peut supprimer des fichiers dans son propre dossier
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      // SEUL l'utilisateur authentifié correspondant à l'userId peut ECRIRE.
+      // On vérifie aussi que ce sont bien des images et que leur taille est raisonnable.
+      allow write: if request.auth != null && request.auth.uid == userId 
+                      && request.resource.size < 5 * 1024 * 1024
+                      && request.resource.contentType.matches('image/.*');
     }
   }
 }
