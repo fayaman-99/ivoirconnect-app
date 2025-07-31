@@ -164,7 +164,7 @@ export default function SettingsPage() {
                 onChange={(e) => setHours(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={isLoading || authLoading}>
+            <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Enregistrement...' : 'Enregistrer les modifications'}
             </Button>
           </form>
