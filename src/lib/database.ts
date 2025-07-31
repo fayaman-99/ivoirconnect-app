@@ -5,7 +5,7 @@ import { uploadFile } from "./firebaseUpload";
 import type { Category, Product as ProductType, Establishment } from "@/types";
 
 // Define a more specific type for product data for clarity
-export type ProductData = Partial<Omit<ProductType, 'id'>>;
+export type ProductData = Partial<Omit<ProductType, 'id'>;
 
 export type EstablishmentData = Omit<Establishment, 'id'>;
 
@@ -304,3 +304,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    
