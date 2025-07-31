@@ -225,7 +225,6 @@ export default function DashboardProductsPage() {
   
   const handleProductFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
     if (!currentUser) {
         toast({ variant: "destructive", title: "Erreur", description: "Utilisateur non connecté." });
         return;
@@ -236,26 +235,24 @@ export default function DashboardProductsPage() {
     }
 
     setIsSubmitting(true);
-    
     try {
-      // Fusionne les données du produit en cours d'édition avec les données du formulaire
-      const productData: Partial<Product> = { ...editingProduct, ...productForm };
-      
-      await saveProduct(currentUser.uid, productData, imageFile);
+        const productDataForSave = { ...editingProduct, ...productForm };
         
-      toast({ 
-          title: editingProduct ? "Produit modifié" : "Produit ajouté", 
-          description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
-      });
-      
-      resetProductDialog();
+        await saveProduct(currentUser.uid, productDataForSave, imageFile);
+        
+        toast({ 
+            title: editingProduct ? "Produit modifié" : "Produit ajouté", 
+            description: `Le produit a été ${editingProduct ? 'mis à jour' : 'ajouté'} avec succès.` 
+        });
+        
+        resetProductDialog();
 
-    } catch (e: any) {
-        console.error("Error saving product:", e);
+    } catch (error: any) {
+        console.error("Error saving product:", error);
         toast({
             variant: "destructive",
             title: "Échec de l'enregistrement",
-            description: e.message || "Une erreur est survenue."
+            description: error.message || "Une erreur est survenue pendant l'enregistrement du produit."
         });
     } finally {
         setIsSubmitting(false);

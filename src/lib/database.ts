@@ -6,28 +6,33 @@ import type { Category, Product, Establishment } from "@/types";
 
 
 /**
- * Enregistre un produit (création ou mise à jour) en suivant un flux robuste.
- * Gère d'abord le téléversement de l'image, puis l'écriture dans Firestore.
- * @param userId ID de l'utilisateur (établissement).
- * @param productData Données du produit à sauvegarder. Contient l'ID si c'est une mise à jour.
- * @param imageFile Fichier image optionnel à téléverser.
+ * Saves a product (creates or updates) following a robust flow.
+ * Handles image upload first, then writes to Firestore.
+ * @param userId ID of the user (establishment).
+ * @param productData Data of the product to save.
+ * @param imageFile Optional image file to upload.
  */
 export async function saveProduct(
     userId: string,
     productData: Partial<Product>,
     imageFile: File | null
 ) {
+    console.log("[DB] saveProduct: Start", { userId, productData, imageFile: !!imageFile });
+    
     if (!userId) {
         throw new Error("L'ID utilisateur est requis pour enregistrer un produit.");
     }
+    
+    // Create a mutable copy of the data to save
+    const dataToSave: Partial<Product> = { ...productData };
+    const isNewProduct = !productData.id;
 
-    const isUpdate = !!productData.id;
-    const finalData: Partial<Product> = { ...productData };
-
-    // --- 1. Gestion de l'image ---
+    // --- 1. Handle image upload ---
     if (imageFile) {
-        // Si c'est une mise à jour et qu'une image existait, la supprimer d'abord
-        if (isUpdate && productData.imagePath) {
+        console.log("[DB] Image file provided. Starting upload process...");
+        // If it's an update and an old image exists, delete it first.
+        if (productData.imagePath) {
+            console.log(`[DB] Deleting old image at path: ${productData.imagePath}`);
             try {
                 await deleteImage(productData.imagePath);
             } catch (err) {
@@ -35,44 +40,52 @@ export async function saveProduct(
             }
         }
         
-        // Téléverser la nouvelle image
+        // Upload the new image and get its URL and path
         const { url, path } = await uploadProductImage(imageFile, userId);
-        finalData.imageUrl = url;
-        finalData.imagePath = path;
+        console.log(`[DB] Image uploaded. URL: ${url}, Path: ${path}`);
+        dataToSave.imageUrl = url;
+        dataToSave.imagePath = path;
+    } else {
+        console.log("[DB] No new image file provided.");
     }
 
-    // --- 2. Préparation des données pour Firestore ---
-    finalData.price = Number(finalData.price) || 0;
-    finalData.updatedAt = serverTimestamp();
+    // --- 2. Prepare data for Firestore ---
+    dataToSave.price = Number(dataToSave.price) || 0;
+    dataToSave.updatedAt = serverTimestamp();
 
-    // S'assurer que le nom de la catégorie est à jour
-    if (finalData.categoryId) {
-        const categoryRef = doc(db, "establishments", userId, "categories", finalData.categoryId);
+    // Ensure categoryName is up-to-date
+    if (dataToSave.categoryId) {
+        const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
         if (categorySnap.exists()) {
-            finalData.categoryName = categorySnap.data().name;
+            dataToSave.categoryName = categorySnap.data().name;
         }
     }
     
     const productsCollection = collection(db, "establishments", userId, "products");
-
-    // --- 3. Écriture dans Firestore ---
-    if (isUpdate) {
-        const productRef = doc(productsCollection, productData.id);
-        // On ne met pas à jour la position ou la date de création lors d'une modification
-        delete finalData.position; 
-        delete finalData.createdAt;
-        await updateDoc(productRef, finalData);
-    } else { // Création
-        // Assigner une position au nouveau produit
+    
+    // --- 3. Write to Firestore ---
+    if (isNewProduct) {
+        // For new products, assign a position
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        finalData.position = lastPosition + 1;
-        finalData.createdAt = serverTimestamp();
+        dataToSave.position = lastPosition + 1;
+        dataToSave.createdAt = serverTimestamp();
+
+        console.log("[DB] Creating new product with data:", dataToSave);
+        await addDoc(productsCollection, dataToSave);
+    } else {
+        // For updates, use the existing ID
+        const productRef = doc(productsCollection, productData.id);
+        delete dataToSave.id; // Don't save the ID inside the document
+        delete dataToSave.createdAt; // Don't overwrite creation date
         
-        await addDoc(productsCollection, finalData);
+        console.log(`[DB] Updating product ${productData.id} with data:`, dataToSave);
+        await setDoc(productRef, dataToSave, { merge: true });
     }
+    
+    console.log("[DB] saveProduct: Success!");
 }
 
 
@@ -151,7 +164,7 @@ export async function deleteCategory(userId: string, categoryId: string) {
  * @param categoryId The ID of the category to update.
  * @param newName The new name for the category.
  */
-export async function updateCategoryName(userId: string, categoryId: string, newName: string) {
+export async function updateCategoryName(userId: string, categoryId: string, newName:string) {
     if (!userId || !categoryId || !newName.trim()) {
         throw new Error("User ID, Category ID, and a new name are required.");
     }
