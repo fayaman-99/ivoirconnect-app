@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch } from "firebase/firestore";
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { uploadLogoImage, deleteFileByPath } from "./storage";
 
@@ -14,7 +14,7 @@ export interface EstablishmentSettings {
 export interface Category {
     id: string;
     name: string;
-    order: number;
+    createdAt: any; // Firestore Timestamp
 }
 
 export interface Product {
@@ -128,13 +128,19 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 
 /**
  * Ajoute une nouvelle catégorie pour un établissement.
+ * Utilise un serverTimestamp pour trier par ordre de création.
  */
 export const addCategory = async (userId: string, name: string): Promise<string> => {
     if (!userId || !name) throw new Error("User ID and category name are required.");
+    
     const categoriesCol = collection(db, "establishments", userId, "categories");
-    // Pour l'ordre, on compte simplement le nb de catégories existantes
-    const snapshot = await getDocs(categoriesCol);
-    const docRef = await addDoc(categoriesCol, { name, order: snapshot.size });
+    
+    const dataToSave = {
+        name: name,
+        createdAt: serverTimestamp() // Utilise l'horodatage du serveur pour le tri
+    };
+
+    const docRef = await addDoc(categoriesCol, dataToSave);
     return docRef.id;
 };
 
@@ -168,12 +174,13 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
 
 /**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
+ * Trie les catégories par date de création.
  */
 export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
     if (!userId) return [];
-    // 1. Récupérer les catégories
+    // 1. Récupérer les catégories, triées par date de création
     const categoriesCol = collection(db, "establishments", userId, "categories");
-    const categoriesQuery = query(categoriesCol, orderBy("order"));
+    const categoriesQuery = query(categoriesCol, orderBy("createdAt", "asc"));
     const categoriesSnapshot = await getDocs(categoriesQuery);
     const categories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
 

@@ -43,6 +43,7 @@ export default function ProductsPage() {
             setData(categoriesAndProducts)
         } catch (error) {
             console.error("Erreur lors de la récupération des données:", error)
+            alert("Une erreur est survenue lors du chargement des données. Vérifiez la console pour plus de détails.")
         } finally {
             setPageIsLoading(false)
         }
@@ -52,8 +53,6 @@ export default function ProductsPage() {
     useEffect(() => {
        if (user) {
          fetchData()
-       } else {
-         setPageIsLoading(false)
        }
     }, [user])
 
@@ -64,13 +63,13 @@ export default function ProductsPage() {
         setIsAddingCategory(true)
         try {
             await addCategory(user.uid, categoryName.trim())
-            alert("Catégorie ajoutée !")
             setCategoryName("") // Reset le champ
             setShowCategoryForm(false) // Masque le formulaire
             await fetchData() // Rafraîchit les données
+            alert("Catégorie ajoutée avec succès !")
         } catch (error) {
-            console.error(error)
-            alert("Erreur lors de l'ajout de la catégorie.")
+            console.error("Erreur détaillée lors de l'ajout de la catégorie :", error)
+            alert("Une erreur est survenue lors de l'ajout de la catégorie. Assurez-vous que vos règles de sécurité Firestore sont correctement configurées.")
         } finally {
             setIsAddingCategory(false)
         }
@@ -114,7 +113,7 @@ export default function ProductsPage() {
                         </CardContent>
                         <CardFooter>
                             <Button type="submit" disabled={isAddingCategory || !categoryName.trim()}>
-                                {isAddingCategory ? "Ajout..." : "Ajouter la catégorie"}
+                                {isAddingCategory ? "Ajout en cours..." : "Ajouter la catégorie"}
                             </Button>
                         </CardFooter>
                     </Card>
