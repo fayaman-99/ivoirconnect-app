@@ -155,23 +155,31 @@ export type ProductData = {
 };
 
 /**
- * Ajoute un nouveau produit, avec ses images, pour un établissement.
- * Le tri est géré par un horodatage serveur.
+ * Orchestre l'ajout d'un nouveau produit.
+ * 1. Téléverse les images si elles existent.
+ * 2. Sauvegarde les informations du produit (avec les URLs des images) dans Firestore.
  */
-export const addProduct = async (userId: string, productData: Partial<ProductData>): Promise<string> => {
+export const addProduct = async (userId: string, productData: ProductData): Promise<string> => {
     if (!userId || !productData.categoryId || !productData.name || productData.price === undefined) {
         throw new Error("User ID, category ID, name, and price are required for a product.");
     }
     
-    // 1. Uploader les images (si elles existent) et récupérer leurs URLs/chemins
     let imageUrls: string[] = [];
     let imagePaths: string[] = [];
+
+    // 1. Gérer le téléversement des images
     if (productData.images && productData.images.length > 0) {
-        // Conversion du FileList en un vrai tableau (Array) pour plus de robustesse.
+        // Convertit le FileList en un vrai tableau (Array) pour plus de robustesse.
         const filesArray = Array.from(productData.images);
-        const uploadResults = await uploadProductImages(userId, filesArray);
-        imageUrls = uploadResults.map(r => r.url);
-        imagePaths = uploadResults.map(r => r.path);
+        try {
+            const uploadResults = await uploadProductImages(userId, filesArray);
+            imageUrls = uploadResults.map(r => r.url);
+            imagePaths = uploadResults.map(r => r.path);
+        } catch (error) {
+             console.error("Échec du téléversement d'image, l'ajout du produit est annulé.", error);
+            // Propage l'erreur pour qu'elle soit attrapée par le bloc catch dans le composant UI.
+            throw new Error("Le téléversement d'une ou plusieurs images a échoué. Le produit n'a pas été ajouté.");
+        }
     }
 
     // 2. Préparer les données à sauvegarder dans Firestore
@@ -184,7 +192,7 @@ export const addProduct = async (userId: string, productData: Partial<ProductDat
         imageUrls: imageUrls,
         imagePaths: imagePaths,
         createdAt: serverTimestamp() // Utilise l'horodatage pour le tri
-    }
+    };
 
     // 3. Ajouter le document produit à Firestore
     const docRef = await addDoc(productsCol, dataToSave);

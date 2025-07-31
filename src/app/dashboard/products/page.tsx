@@ -109,7 +109,7 @@ export default function ProductsPage() {
         setIsSubmittingProduct(true)
         setError(null)
         try {
-            const productData: Partial<ProductData> = {
+            const productData: ProductData = {
                 name: productName.trim(),
                 description: productDescription.trim(),
                 price: parseFloat(productPrice),
@@ -135,7 +135,8 @@ export default function ProductsPage() {
 
         } catch (error) {
              console.error("Erreur détaillée lors de l'ajout du produit :", error)
-            setError("Une erreur est survenue lors de l'ajout du produit.")
+             const errorMessage = error instanceof Error ? error.message : "Une erreur est survenue lors de l'ajout du produit."
+             setError(errorMessage)
         } finally {
             setIsSubmittingProduct(false)
         }
