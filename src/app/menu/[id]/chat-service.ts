@@ -140,5 +140,3 @@ export const onNewMessage = (sessionId: string, callback: (messages: ChatMessage
         console.error("Error listening to messages:", error);
     });
 };
-
-    
