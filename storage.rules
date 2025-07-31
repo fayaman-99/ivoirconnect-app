@@ -2,17 +2,18 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Les logos peuvent être lus publiquement pour être affichés sur les pages menu.
-    // L'écriture est réservée au propriétaire de l'établissement.
-    match /logos/{userId}/{allPaths=**} {
+    // Les images doivent être lisibles publiquement pour s'afficher dans l'application.
+    match /{allPaths=**} {
       allow read;
+    }
+
+    // Seuls les utilisateurs authentifiés peuvent écrire dans leur propre dossier de produits.
+    match /produits/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Les images de produits peuvent être lues publiquement.
-    // L'écriture est réservée au propriétaire de l'établissement.
-    match /produits/{userId}/{allPaths=**} {
-      allow read;
+    // Seuls les utilisateurs authentifiés peuvent écrire dans leur propre dossier de logos.
+    match /logos/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
