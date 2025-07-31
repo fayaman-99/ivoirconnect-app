@@ -18,19 +18,16 @@ export const saveEstablishmentSettings = async (
 
     try {
         const docSnap = await getDoc(docRef);
-        let currentData: EstablishmentSettings | null = null;
-        if(docSnap.exists()){
-            currentData = docSnap.data() as EstablishmentSettings;
-        }
+        const currentData = docSnap.exists() ? docSnap.data() : null;
         
         const oldLogoPath = currentData?.logoPath;
 
         let newLogoUrl = currentData?.logoUrl;
         let newLogoPath = currentData?.logoPath;
 
-        // Si un nouveau fichier est fourni, on le télécharge et on supprime l'ancien
+        // Si un nouveau fichier est fourni, on le télécharge et on supprime l'ancien si nécessaire
         if (settings.logoFile) {
-            // Supprimer l'ancien logo seulement s'il existe
+            // Supprimer l'ancien logo seulement s'il existe VRAIMENT
             if (oldLogoPath) {
                 try {
                     await deleteFileByPath(oldLogoPath);
