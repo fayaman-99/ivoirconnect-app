@@ -11,18 +11,12 @@ const firebaseConfig = {
   authDomain: "ivoirconnect-gan53.firebaseapp.com",
   messagingSenderId: "794925007591",
   projectId: "ivoirconnect-gan53",
-  storageBucket: "ivoirconnect-gan53.firebasestorage.app",
+  storageBucket: "ivoirconnect-gan53.appspot.com",
 };
 
 
 // Initialize Firebase
-let app: FirebaseApp;
-if (!getApps().length) {
-    app = initializeApp(firebaseConfig);
-} else {
-    app = getApp();
-}
-
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
