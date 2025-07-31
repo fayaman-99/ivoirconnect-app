@@ -1,16 +1,17 @@
 
-import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, collectionGroup, FieldValue, serverTimestamp, orderBy, limit, where, Timestamp } from "firebase/firestore";
+import { doc, addDoc, updateDoc, collection, setDoc, getDocs, query, writeBatch, runTransaction, deleteDoc, getDoc, serverTimestamp, orderBy, limit, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { uploadFile } from "./firebaseUpload";
+import { uploadProduitImage, deleteImage } from "./storage";
 import type { Category, Product, Establishment } from "@/types";
 
+
 /**
- * Saves a product to Firestore. Handles image upload, creation, and updates atomically.
- * This function provides a robust, "all-or-nothing" save operation.
- * @param userId The ID of the user (establishment owner).
- * @param productData The product data from the form.
- * @param imageFile The new image file to upload (optional, can be null).
- * @param productId The ID of the product to update (omit for new products).
+ * Enregistre un produit dans Firestore, gérant la création ou la mise à jour.
+ * Gère le téléversement d'une nouvelle image et la suppression de l'ancienne.
+ * @param userId ID de l'utilisateur (établissement).
+ * @param productData Données du produit depuis le formulaire.
+ * @param imageFile Fichier image optionnel à téléverser.
+ * @param productId ID du produit pour une mise à jour (omis pour une création).
  */
 export async function saveProduct(
     userId: string,
@@ -22,28 +23,29 @@ export async function saveProduct(
         throw new Error("User ID is required to save a product.");
     }
 
-    // Start with a copy of the product data from the form.
     const dataToSave: Partial<Product> = { ...productData };
 
-    // 1. Handle image upload if a new file is provided.
-    // If this fails, the entire function will throw an error, and nothing will be saved.
+    // Si une nouvelle image est fournie, la téléverser et gérer l'ancienne.
     if (imageFile) {
+        // Optionnel : Supprimer l'ancienne image si elle existe.
+        if (dataToSave.imagePath) {
+            await deleteImage(dataToSave.imagePath).catch(err => console.error("Failed to delete old image, continuing...", err));
+        }
+
         try {
-            const uploadPath = `products/${userId}/`;
-            // The new URL is assigned directly to our data object.
-            dataToSave.imageUrl = await uploadFile(imageFile, uploadPath);
+            const { url, path } = await uploadProduitImage(imageFile, userId);
+            dataToSave.imageUrl = url;
+            dataToSave.imagePath = path;
         } catch (error) {
             console.error("Image upload failed, aborting save:", error);
-            // Provide a user-friendly error message.
             throw new Error("Le téléversement de l'image a échoué. Le produit n'a pas été enregistré.");
         }
     }
 
-    // 2. Prepare data for Firestore.
     const productsCollection = collection(db, "establishments", userId, "products");
     const productRef = productId ? doc(productsCollection, productId) : doc(productsCollection);
 
-    // Fetch category name for denormalization to ensure it's always up-to-date.
+    // Mettre à jour le nom de la catégorie (dénormalisation)
     if (dataToSave.categoryId) {
         const categoryRef = doc(db, "establishments", userId, "categories", dataToSave.categoryId);
         const categorySnap = await getDoc(categoryRef);
@@ -51,22 +53,18 @@ export async function saveProduct(
     }
 
     dataToSave.price = Number(dataToSave.price) || 0;
-    dataToSave.updatedAt = serverTimestamp(); // Always update the timestamp on any change.
-    
-    // 3. Set creation timestamp and initial position only for new products.
+    dataToSave.updatedAt = serverTimestamp();
+
     if (!productId) {
+        dataToSave.createdAt = serverTimestamp();
         const q = query(productsCollection, orderBy("position", "desc"), limit(1));
         const snapshot = await getDocs(q);
         const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-        
         dataToSave.position = lastPosition + 1;
-        dataToSave.createdAt = serverTimestamp();
     }
     
-    // Remove the client-side ID before saving to avoid conflicts.
     delete dataToSave.id;
 
-    // 4. Use setDoc with merge:true for a single, robust create/update operation.
     try {
         await setDoc(productRef, dataToSave, { merge: true });
     } catch (error) {
@@ -91,8 +89,8 @@ export async function saveEstablishmentSettings(userId: string, settingsData: Pa
 
     if (logoFile) {
          try {
-            const uploadPath = `logos/${userId}/`;
-            finalLogoUrl = await uploadFile(logoFile, uploadPath);
+            const {url} = await uploadProduitImage(logoFile, `logos/${userId}`);
+            finalLogoUrl = url;
         } catch (error: any) {
             console.error("Logo upload failed:", error);
             throw new Error(error.message || "Le téléversement du logo a échoué. Veuillez réessayer.");
@@ -202,16 +200,21 @@ export async function updateCategoryName(userId: string, categoryId: string, new
 
 
 /**
- * Deletes a single product from Firestore.
+ * Deletes a single product from Firestore and its associated image from storage.
  * @param userId The ID of the user (establishment owner).
- * @param productId The ID of the product to delete.
+ * @param product The product object to delete.
  */
-export async function deleteProduct(userId: string, productId: string) {
-    if (!userId || !productId) {
+export async function deleteProduct(userId: string, product: Product) {
+    if (!userId || !product.id) {
         throw new Error("User ID and Product ID are required.");
     }
     try {
-        const productRef = doc(db, "establishments", userId, "products", productId);
+        // Delete image from storage if path exists
+        if (product.imagePath) {
+            await deleteImage(product.imagePath).catch(err => console.error("Could not delete image, continuing with db deletion...", err));
+        }
+        
+        const productRef = doc(db, "establishments", userId, "products", product.id);
         await deleteDoc(productRef);
     } catch (error) {
         console.error("Error deleting product:", error);

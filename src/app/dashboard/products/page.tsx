@@ -237,7 +237,6 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-      // The saveProduct function now handles everything: upload, data preparation, and saving.
       await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
         
       toast({ 
@@ -249,7 +248,6 @@ export default function DashboardProductsPage() {
 
     } catch (e: any) {
         console.error("Error saving product:", e);
-        // The error message from saveProduct will be specific (upload or save failed).
         toast({
             variant: "destructive",
             title: "Échec de l'enregistrement",
@@ -261,10 +259,10 @@ export default function DashboardProductsPage() {
 };
 
   
-  const handleDeleteProduct = async (productId: string) => {
+  const handleDeleteProduct = async (product: Product) => {
     if (!currentUser) return;
     try {
-        await dbDeleteProduct(currentUser.uid, productId);
+        await dbDeleteProduct(currentUser.uid, product);
         toast({ title: "Produit supprimé", description: "Le produit a été supprimé.", variant: "destructive" });
     } catch (e) {
         console.error("Error deleting product:", e);
@@ -722,7 +720,7 @@ export default function DashboardProductsPage() {
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>
                                             <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDeleteProduct(product.id as string)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
+                                            <AlertDialogAction onClick={() => handleDeleteProduct(product)} className="bg-destructive hover:bg-destructive/90">Supprimer</AlertDialogAction>
                                             </AlertDialogFooter>
                                         </AlertDialogContent>
                                       </AlertDialog>
