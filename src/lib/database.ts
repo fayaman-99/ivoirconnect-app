@@ -5,15 +5,17 @@ import { uploadFile } from "./firebaseUpload";
 import type { Category, Product, Establishment } from "@/types";
 
 /**
- * Saves a product to Firestore, handling both creation and updates.
- * This function is now architected to accept a complete, clean data object.
+ * Saves a product to Firestore, handling both creation and updates, as well as image uploads.
+ * This function follows a robust and simple architecture.
  * @param userId The ID of the user (establishment owner).
- * @param productData The complete product data to save.
+ * @param productData The product data from the form.
+ * @param imageFile The new image file to upload (optional).
  * @param productId The ID of the product to update (omit for new products).
  */
 export async function saveProduct(
     userId: string,
     productData: Partial<Product>,
+    imageFile: File | null,
     productId?: string
 ) {
     if (!userId) {
@@ -21,28 +23,62 @@ export async function saveProduct(
     }
 
     const productsCollection = collection(db, "establishments", userId, "products");
+    
+    // Start with the existing image URL or an empty string
+    let finalImageUrl = productData.imageUrl || '';
+
+    // If a new image file is provided, upload it and get the new URL
+    if (imageFile) {
+        const uploadPath = `products/${userId}/`;
+        try {
+            finalImageUrl = await uploadFile(imageFile, uploadPath);
+        } catch (error) {
+            console.error("Image upload failed:", error);
+            throw new Error("Le téléversement de l'image a échoué. Veuillez réessayer.");
+        }
+    }
+
+    // Get the category name
+    const categoryRef = doc(db, "establishments", userId, "categories", productData.categoryId!);
+    const categorySnap = await getDoc(categoryRef);
+    if (!categorySnap.exists()) {
+        throw new Error("La catégorie sélectionnée n'existe pas.");
+    }
+    const categoryName = categorySnap.data().name;
+    
+    // Prepare the final, complete data object to be saved
+    const dataToSave: Omit<Product, 'id'> = {
+        name: productData.name!,
+        description: productData.description || '',
+        price: Number(productData.price) || 0,
+        categoryId: productData.categoryId!,
+        categoryName: categoryName,
+        isAvailable: productData.isAvailable !== undefined ? productData.isAvailable : true,
+        imageUrl: finalImageUrl,
+        position: productData.position || 0,
+        createdAt: productData.createdAt || serverTimestamp() as Timestamp,
+    };
 
     try {
         if (productId) {
-            // Update existing product: pass the complete, correct data object.
+            // Update existing product
             const productRef = doc(productsCollection, productId);
-            await updateDoc(productRef, productData);
+            await setDoc(productRef, dataToSave, { merge: true });
         } else {
             // Create new product
             const q = query(productsCollection, orderBy("position", "desc"), limit(1));
             const snapshot = await getDocs(q);
             const lastPosition = snapshot.empty ? -1 : snapshot.docs[0].data().position;
-
-            const newProductData = {
-                ...productData,
-                position: lastPosition + 1,
-                createdAt: serverTimestamp() as Timestamp,
-            };
-            await addDoc(productsCollection, newProductData);
+            dataToSave.position = lastPosition + 1;
+            
+            await addDoc(productsCollection, {
+                ...dataToSave,
+                createdAt: serverTimestamp()
+            });
         }
     } catch (error) {
         console.error("Firestore save failed:", error);
-        throw new Error(`L'enregistrement des informations du produit a échoué. Erreur: ${(error as Error).message}`);
+        throw new Error(`L'enregistrement du produit a échoué. Erreur: ${(error as Error).message}`);
     }
 }
 
@@ -298,3 +334,5 @@ export async function moveCategory(userId: string, categoryIdToMove: string, dir
         transaction.update(otherCategoryRef, { createdAt: tempTimestamp });
     });
 }
+
+    

@@ -58,7 +58,6 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { useToast } from "@/components/ui/use-toast";
 import { saveProduct, deleteCategory as dbDeleteCategory, deleteProduct as dbDeleteProduct, updateProductAvailability, addCategory, moveCategory, swapProductPositions, updateCategoryName as dbUpdateCategoryName } from "@/lib/database";
-import { uploadFile } from "@/lib/firebaseUpload";
 import { generateDescription } from "@/ai/flows/generate-product-description";
 import type { Product, Category } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,7 +89,7 @@ export default function DashboardProductsPage() {
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [productForm, setProductForm] = useState<ProductFormState>(initialFormState);
+  const [productForm, setProductForm] = useState<Partial<Product>>(initialFormState);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -246,27 +245,7 @@ export default function DashboardProductsPage() {
     setIsSubmitting(true);
     
     try {
-        const category = categories.find(c => c.id === productForm.categoryId);
-        if (!category) {
-            throw new Error("Catégorie sélectionnée non valide. Veuillez rafraîchir la page.");
-        }
-        
-        // 1. Prepare all data for saving
-        const dataToSave: Partial<Product> = {
-            ...productForm,
-            price: parseFloat(productForm.price) || 0,
-            categoryName: category.name,
-        };
-
-        // 2. If there's a new image file, upload it and update the imageUrl
-        if (imageFile) {
-            const uploadPath = `products/${currentUser.uid}/`;
-            const newImageUrl = await uploadFile(imageFile, uploadPath);
-            dataToSave.imageUrl = newImageUrl;
-        }
-
-        // 3. Save the complete data object
-        await saveProduct(currentUser.uid, dataToSave, editingProduct?.id);
+        await saveProduct(currentUser.uid, productForm, imageFile, editingProduct?.id);
         
         toast({ 
             title: editingProduct ? "Produit modifié" : "Produit ajouté", 
@@ -338,16 +317,12 @@ export default function DashboardProductsPage() {
     if (product) {
       setEditingProduct(product);
       setProductForm({
-        name: product.name,
-        description: product.description,
+        ...product,
         price: String(product.price),
-        categoryId: product.categoryId,
-        isAvailable: product.isAvailable,
-        imageUrl: product.imageUrl,
       });
       setImagePreview(product.imageUrl || null);
     } else {
-      const sortedCats = [...categories].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
+      const sortedCats = [...categories].sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
       setEditingProduct(null);
       setProductForm({
         ...initialFormState,
@@ -422,7 +397,7 @@ export default function DashboardProductsPage() {
         if (!category) throw new Error("Catégorie non trouvée.");
 
         const result = await generateDescription({
-            productName: productForm.name,
+            productName: productForm.name!,
             categoryName: category.name
         });
         
@@ -817,3 +792,5 @@ export default function DashboardProductsPage() {
     </>
   );
 }
+
+    
