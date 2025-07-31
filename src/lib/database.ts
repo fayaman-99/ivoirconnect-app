@@ -137,9 +137,11 @@ export async function saveEstablishmentSettings(
       if (establishmentDoc.exists()) {
           oldLogoPath = establishmentDoc.data()?.logoPath;
       }
+      // Use set with merge: true to create or update the document
       transaction.set(establishmentRef, dataToSave, { merge: true });
   });
 
+  // After the transaction is successful, delete the old logo if a new one was uploaded
   if (logoFile && oldLogoPath) {
       await deleteImage(oldLogoPath);
   }
