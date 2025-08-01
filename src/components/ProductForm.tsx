@@ -2,10 +2,11 @@
 "use client";
 
 import { useState } from "react";
-import { saveProductAction } from "@/lib/actions";
+import { saveProductAction, generateDescriptionAction } from "@/lib/actions";
 import { Category } from "@/lib/client-database";
 import { ProductFormData } from "@/app/dashboard/products/page";
 import Image from "next/image";
+import { Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +43,7 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewURL, setPreviewURL] = useState<string | undefined>(productData.imageUrl);
   const [loading, setLoading] = useState(false);
+  const [generatingDesc, setGeneratingDesc] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -70,6 +72,30 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   
   const handleStockChange = (checked: boolean) => {
     setProductData({ ...productData, isOutOfStock: checked });
+  };
+  
+  const handleGenerateDescription = async () => {
+    if (!productData.name || !productData.categoryId) {
+      setError("Veuillez d'abord renseigner le nom et la catégorie du produit.");
+      return;
+    }
+    
+    const categoryName = categories.find(c => c.id === productData.categoryId)?.name;
+    if (!categoryName) return;
+    
+    setGeneratingDesc(true);
+    setError(null);
+    try {
+      const result = await generateDescriptionAction(productData.name, categoryName);
+      if (result.error) throw new Error(result.error);
+      if (result.description) {
+        setProductData(prevData => ({ ...prevData, description: result.description! }));
+      }
+    } catch (err: any) {
+      setError(err.message || "La génération a échoué.");
+    } finally {
+      setGeneratingDesc(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,8 +162,20 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 </div>
 
                 <div className="grid gap-2">
-                    <Label htmlFor="product-description">Description (optionnel)</Label>
-                    <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Écrivez une description ici." disabled={loading} />
+                     <div className="flex items-center justify-between">
+                         <Label htmlFor="product-description">Description (optionnel)</Label>
+                         <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={generatingDesc || loading}>
+                           {generatingDesc ? (
+                             "Génération..."
+                           ) : (
+                             <>
+                               <Sparkles className="mr-2 h-4 w-4" />
+                               Générer avec l'IA
+                             </>
+                           )}
+                         </Button>
+                     </div>
+                    <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Écrivez une description ou générez-en une avec l'IA." disabled={loading} />
                 </div>
 
                 <div className="grid gap-2">

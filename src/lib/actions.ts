@@ -13,6 +13,7 @@ import {
     updateOrderStatus as updateOrderStatusDb,
     getEstablishmentSlug
 } from "./firebase-admin";
+import { generateDescription } from "@/ai/flows/generate-product-description-flow";
 
 
 // --- Form Data Types ---
@@ -101,4 +102,17 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
     }
     return result;
+}
+
+export async function generateDescriptionAction(productName: string, categoryName: string): Promise<{description?: string, error?: string}> {
+    if (!productName || !categoryName) {
+        return { error: "Le nom du produit et la catégorie sont requis." };
+    }
+    try {
+        const description = await generateDescription({ productName, categoryName });
+        return { description };
+    } catch (error: any) {
+        console.error("Erreur lors de la génération de la description:", error);
+        return { error: "La génération de la description a échoué. Veuillez réessayer." };
+    }
 }
