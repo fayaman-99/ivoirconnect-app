@@ -14,18 +14,6 @@ import {
     getEstablishmentSlug
 } from "./firebase-admin";
 
-// AI Imports
-import { z } from "zod";
-import { generateDescription } from "@/ai/flows/generate-product-description-flow";
-
-
-// --- AI Schemas and Types ---
-const GenerateDescriptionInputSchema = z.object({
-  productName: z.string().describe('The name of the product.'),
-  categoryName: z.string().describe('The name of the product category.'),
-});
-export type GenerateDescriptionInput = z.infer<typeof GenerateDescriptionInputSchema>;
-
 
 // --- Form Data Types ---
 export type CategoryFormData = { name: string };
@@ -113,18 +101,4 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
     }
     return result;
-}
-
-// AI Action
-export async function generateDescriptionAction(input: GenerateDescriptionInput) {
-    try {
-        const validatedInput = GenerateDescriptionInputSchema.parse(input);
-        const description = await generateDescription(validatedInput);
-        return { success: true, description };
-    } catch (err: any) {
-        if (err instanceof z.ZodError) {
-             return { error: "Les données fournies sont invalides." };
-        }
-        return { error: err.message || "Une erreur est survenue lors de la génération de la description." };
-    }
 }
