@@ -114,8 +114,7 @@ export async function generateDescriptionAction(productName: string, categoryNam
         return { description };
     } catch (error: any) {
         console.error("Erreur brute de Genkit:", error);
-        // On s'assure de renvoyer une erreur détaillée au client pour le débogage.
-        const detailedError = `Le modèle 'gemini-pro' n'a pas été trouvé. Veuillez vérifier que l'API "Generative Language" est activée sur votre projet Google Cloud et que votre clé API est valide.`;
-        return { error: detailedError };
+        // On renvoie l'erreur brute pour un meilleur débogage
+        return { error: error.message || "Une erreur inattendue est survenue." };
     }
 }
