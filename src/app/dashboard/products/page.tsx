@@ -22,9 +22,14 @@ import { deleteProductAction } from "@/lib/actions"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
+import { cn } from "@/lib/utils"
 
-// --- Type partiel pour la création ---
-export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { id?: string };
+// --- Type partiel pour la création/modification ---
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
+    id?: string, 
+    imageUrl?: string, 
+    imagePath?: string 
+};
 
 
 // --- Page principale des produits ---
@@ -72,7 +77,8 @@ export default function ProductsPage() {
                 name: '', 
                 description: '', 
                 price: 0, 
-                categoryId: '', 
+                categoryId: '',
+                isOutOfStock: false,
                 imageUrl: '',
                 imagePath: ''
             })
@@ -147,7 +153,7 @@ export default function ProductsPage() {
             {/* --- Formulaire d'ajout/modification de produit --- */}
             {editingProduct && user && (
                  <ProductForm 
-                    productInitial={editingProduct}
+                    productInitial={editingProduct as ProductFormData}
                     categories={categories}
                     onSave={handleSaveSuccess}
                     onCancel={handleCloseProductForm}
@@ -177,7 +183,7 @@ export default function ProductsPage() {
                                     {category.products.length > 0 ? (
                                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                                             {category.products.map(product => (
-                                                <Card key={product.id} className="flex flex-col">
+                                                <Card key={product.id} className={cn("flex flex-col", product.isOutOfStock && "opacity-50")}>
                                                     {product.imageUrl && (
                                                         <div className="relative w-full h-40">
                                                             <Image
@@ -196,9 +202,12 @@ export default function ProductsPage() {
                                                     </CardHeader>
                                                     <CardContent>
                                                         <p className="font-semibold">{product.price} FCFA</p>
+                                                        {product.isOutOfStock && (
+                                                            <p className="text-sm font-bold text-destructive mt-2">EN RUPTURE</p>
+                                                        )}
                                                     </CardContent>
                                                     <CardFooter className="flex gap-2 bg-muted/50 p-2">
-                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting}>
+                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting || product.isOutOfStock}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
                                                         </Button>
                                                         <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={isDeleting === product.id}>

@@ -26,6 +26,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+
 
 interface Props {
   productInitial: ProductFormData;
@@ -64,6 +66,10 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   
   const handleCategoryChange = (value: string) => {
     setProductData({ ...productData, categoryId: value });
+  };
+  
+  const handleStockChange = (checked: boolean) => {
+    setProductData({ ...productData, isOutOfStock: checked });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -137,6 +143,16 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 <div className="grid gap-2">
                     <Label htmlFor="product-price">Prix (FCFA)</Label>
                     <Input id="product-price" name="price" type="number" value={productData.price || ''} onChange={handleChange} placeholder="Ex: 3500" required disabled={loading} />
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                    <Checkbox id="isOutOfStock" checked={productData.isOutOfStock} onCheckedChange={handleStockChange} disabled={loading} />
+                    <label
+                        htmlFor="isOutOfStock"
+                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                        En rupture de stock
+                    </label>
                 </div>
 
                 <div className="grid gap-2">

@@ -6,7 +6,7 @@ import { admin, db, storage } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category } from "./database";
 
 // Type pour les données venant du formulaire
-export type ProductFormData = Partial<Product>;
+export type ProductFormData = Partial<Omit<Product, 'id'>> & { id?: string };
 export type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
 
 
@@ -74,6 +74,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
+            isOutOfStock: productData.isOutOfStock || false,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         };
 
@@ -250,22 +251,17 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
     const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
+    const batch = db.batch();
     
     try {
-        const batch = db.batch();
-
         // 1. Trouver tous les produits de la catégorie
         const productsSnapshot = await productsQuery.get();
         
         // 2. Pour chaque produit, supprimer son image et ajouter sa suppression au batch
-        // Cette boucle doit être `for...of` avec `await` pour garantir que les suppressions d'images
-        // sont bien terminées avant de commiter le batch.
         for (const productDoc of productsSnapshot.docs) {
             const product = productDoc.data() as Product;
             if (product.imagePath) {
                 try {
-                    // La suppression de l'image ne peut pas faire partie d'un batch Firestore,
-                    // elle doit être exécutée directement et attendue.
                     await storage.bucket().file(product.imagePath).delete();
                 } catch (e: any) {
                     if (e.code !== 404) {
@@ -273,7 +269,6 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
                     }
                 }
             }
-            // Ajouter la suppression du document produit au batch
             batch.delete(productDoc.ref);
         }
 

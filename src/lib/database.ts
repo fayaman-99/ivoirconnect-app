@@ -31,6 +31,7 @@ export interface Product {
     categoryId: string;
     imageUrl?: string;
     imagePath?: string;
+    isOutOfStock?: boolean; // Rupture de stock
     createdAt: any; // Firestore Timestamp
     updatedAt?: any;
     userId: string;

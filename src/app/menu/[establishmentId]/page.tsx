@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { notFound } from "next/navigation"
 import { Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 
 const WhatsAppButton = ({ phoneNumber }: { phoneNumber: string }) => {
@@ -114,9 +115,16 @@ export default async function MenuPage({ params }: MenuPageProps) {
                             <h3 className="text-xl font-bold tracking-tight mb-4 border-b pb-2">{category.name}</h3>
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {category.products.map(product => (
-                                    <Card key={product.id} className="flex flex-col">
+                                    <Card key={product.id} className={cn("flex flex-col relative", product.isOutOfStock && "pointer-events-none")}>
+                                        {product.isOutOfStock && (
+                                            <div className="absolute inset-0 bg-white/70 flex items-center justify-center rounded-lg z-10">
+                                                <span className="inline-block bg-destructive text-destructive-foreground font-bold py-1 px-3 rounded-full">
+                                                    Indisponible
+                                                </span>
+                                            </div>
+                                        )}
                                         {product.imageUrl && (
-                                          <div className="relative w-full h-48">
+                                          <div className={cn("relative w-full h-48", product.isOutOfStock && "opacity-50")}>
                                             <Image
                                               src={product.imageUrl}
                                               alt={`Photo de ${product.name}`}
@@ -126,11 +134,11 @@ export default async function MenuPage({ params }: MenuPageProps) {
                                             />
                                           </div>
                                         )}
-                                        <CardHeader className="flex-grow">
+                                        <CardHeader className={cn("flex-grow", product.isOutOfStock && "opacity-50")}>
                                             <CardTitle className="text-lg">{product.name}</CardTitle>
                                              {product.description && <CardDescription>{product.description}</CardDescription>}
                                         </CardHeader>
-                                        <CardContent>
+                                        <CardContent className={cn(product.isOutOfStock && "opacity-50")}>
                                             <p className="text-lg font-semibold text-primary">{product.price} FCFA</p>
                                         </CardContent>
                                     </Card>
