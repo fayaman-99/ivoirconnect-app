@@ -16,8 +16,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getEstablishmentSettings, getCategories } from "@/lib/client-database"
-import { saveEstablishmentSettingsAction, saveCategoryAction, deleteCategoryAction } from "@/lib/actions"
-import { Copy, ExternalLink, PlusCircle, Trash2 } from "lucide-react"
+import { saveEstablishmentSettingsAction, saveCategoryAction } from "@/lib/actions"
+import { Copy, ExternalLink, PlusCircle } from "lucide-react"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -36,7 +36,6 @@ export default function SettingsPage() {
   const [categories, setCategories] = useState<{id: string, name: string}[]>([])
   const [newCategoryName, setNewCategoryName] = useState("")
   const [isLoadingCategories, setIsLoadingCategories] = useState(false)
-  const [isDeletingCategory, setIsDeletingCategory] = useState<string | null>(null)
 
 
   // General state
@@ -150,27 +149,6 @@ export default function SettingsPage() {
         setIsLoadingCategories(false);
     }
   }
-  
-  const handleDeleteCategory = async (categoryId: string) => {
-    if (!user || !window.confirm("Êtes-vous sûr de vouloir supprimer cette catégorie ? Tous les produits associés seront également supprimés.")) {
-      return;
-    }
-    setIsDeletingCategory(categoryId);
-    setError(null);
-    try {
-      const result = await deleteCategoryAction(categoryId, user.uid);
-      if (result.error) throw new Error(result.error);
-      
-      await fetchPageData();
-      alert("Catégorie supprimée avec succès.");
-
-    } catch(err: any) {
-      console.error("Erreur suppression catégorie:", err);
-      setError("Catégories: " + err.message);
-    } finally {
-      setIsDeletingCategory(null);
-    }
-  };
 
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -279,15 +257,6 @@ export default function SettingsPage() {
                     categories.map(cat => (
                         <div key={cat.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
                             <span>{cat.name}</span>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              onClick={() => handleDeleteCategory(cat.id)}
-                              disabled={isDeletingCategory === cat.id}
-                              aria-label="Supprimer la catégorie"
-                            >
-                                {isDeletingCategory === cat.id ? "..." : <Trash2 className="h-4 w-4 text-destructive" />}
-                            </Button>
                         </div>
                     ))
                 ) : (

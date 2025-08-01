@@ -18,8 +18,7 @@ import {
     Category,
     Product
 } from "@/lib/client-database"
-import { deleteProductAction } from "@/lib/actions"
-import { PlusCircle, Edit, Trash2 } from "lucide-react"
+import { PlusCircle, Edit } from "lucide-react"
 import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
 import { cn } from "@/lib/utils"
@@ -37,7 +36,6 @@ export default function ProductsPage() {
     const { user } = useAuth()
     const [data, setData] = useState<CategoryWithProducts[]>([])
     const [pageIsLoading, setPageIsLoading] = useState(true)
-    const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null)
     
     // --- État pour le produit en cours d'édition/création ---
@@ -95,27 +93,6 @@ export default function ProductsPage() {
         await fetchData();
         // Optionnel: afficher une notification de succès
         alert("Produit enregistré avec succès !");
-    }
-
-
-    const handleDeleteProduct = async (productId: string) => {
-        if (!user || !window.confirm("Êtes-vous sûr de vouloir supprimer ce produit ? Cette action est irréversible.")) return
-
-        setError(null)
-        setIsDeleting(productId);
-        try {
-            const result = await deleteProductAction(productId, user.uid)
-             if (result.error) {
-                throw new Error(result.error)
-            }
-            await fetchData()
-            alert("Produit supprimé avec succès !")
-        } catch (err: any) {
-             console.error("Erreur détaillée lors de la suppression du produit :", err)
-             setError(err.message || "Une erreur est survenue lors de la suppression.")
-        } finally {
-            setIsDeleting(null);
-        }
     }
 
     const categories: Category[] = data.map(({ id, name, createdAt }) => ({ id, name, createdAt }))
@@ -207,11 +184,8 @@ export default function ProductsPage() {
                                                         )}
                                                     </CardContent>
                                                     <CardFooter className="flex gap-2 bg-muted/50 p-2">
-                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting}>
+                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
-                                                        </Button>
-                                                        <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={isDeleting === product.id}>
-                                                            {isDeleting === product.id ? 'Suppression...' : <><Trash2 className="mr-2 h-4 w-4" /> Supprimer</>}
                                                         </Button>
                                                     </CardFooter>
                                                 </Card>
