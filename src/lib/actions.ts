@@ -414,7 +414,7 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
     }
 }
 
-export async function submitContactFormAction(data: ContactFormData) {
+export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean, error?: string }> {
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
@@ -422,9 +422,9 @@ export async function submitContactFormAction(data: ContactFormData) {
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         return { success: true };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Erreur lors de l'enregistrement de la demande de contact:", error);
-        throw new Error("Impossible d'enregistrer la demande de contact.");
+        return { success: false, error: "Impossible d'enregistrer la demande de contact." };
     }
 }
 
@@ -452,7 +452,7 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     const settings = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
-    const categoriesRef = db.collection('establishments', userId, 'categories');
+    const categoriesRef = db.collection(`establishments/${userId}/categories`);
     const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
     const categoriesSnapshot = await categoriesQuery.get();
     const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
@@ -460,7 +460,7 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         ...doc.data()
     } as Category));
 
-    const productsRef = db.collection('establishments', userId, 'products');
+    const productsRef = db.collection(`establishments/${userId}/products`);
      const productsQuery = productsRef.orderBy("createdAt", "asc");
     const productsSnapshot = await productsQuery.get();
     const products: Product[] = productsSnapshot.docs.map(doc => ({
@@ -502,5 +502,3 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         userId: userId
     };
 };
-
-    
