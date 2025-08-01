@@ -2,7 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Order, GenerateDescriptionInput } from "./interfaces";
+import { Order } from "./interfaces";
 import { 
     saveProduct as saveProductDb, 
     deleteProduct as deleteProductFromDb, 
@@ -13,7 +13,6 @@ import {
     updateOrderStatus as updateOrderStatusDb,
     getEstablishmentSlug
 } from "./firebase-admin";
-import { generateDescription } from "@/ai/flows/generate-product-description";
 
 
 // --- Form Data Types ---
@@ -102,19 +101,4 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
     }
     return result;
-}
-
-export async function generateDescriptionAction(productName: string, categoryName: string): Promise<{description?: string, error?: string}> {
-    const input: GenerateDescriptionInput = { productName, categoryName };
-    if (!input.productName || !input.categoryName) {
-        return { error: "Le nom du produit et la catégorie sont requis." };
-    }
-    try {
-        const description = await generateDescription(input);
-        return { description };
-    } catch (error: any) {
-        console.error("Erreur brute de Genkit:", error);
-        // On renvoie l'erreur brute pour un meilleur débogage
-        return { error: error.message || "Une erreur inattendue est survenue." };
-    }
 }
