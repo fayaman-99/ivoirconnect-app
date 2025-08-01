@@ -20,3 +20,5 @@ export default async function MenuPage({ params }: MenuPageProps) {
     // en lui passant les données déjà sérialisées.
     return <MenuClientContent settings={settings} initialCategories={initialCategories} establishmentId={userId} />;
 }
+
+    

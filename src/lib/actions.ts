@@ -441,28 +441,28 @@ const toMillis = (timestamp: any): number | null => {
 // Utilisé par la page serveur
 export const getSerializableMenuDataBySlug = async (slug: string) => {
     const establishmentsRef = db.collection('establishments');
-    const q = query(establishmentsRef.where('slug', '==', slug));
+    const q = establishmentsRef.where('slug', '==', slug);
     const snapshot = await q.get();
 
     if (snapshot.empty) {
-        return { settings: null, categories: [], userId: null };
+        return { settings: null, initialCategories: [], userId: null };
     }
 
     const establishmentDoc = snapshot.docs[0];
     const settings = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
-    const categoriesRef = collection(db, 'establishments', userId, 'categories');
-    const categoriesQuery = query(categoriesRef, orderBy("createdAt", "asc"));
-    const categoriesSnapshot = await getDocs(categoriesQuery);
+    const categoriesRef = db.collection('establishments', userId, 'categories');
+    const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
+    const categoriesSnapshot = await categoriesQuery.get();
     const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
     } as Category));
 
-    const productsRef = collection(db, 'establishments', userId, 'products');
-     const productsQuery = query(productsRef, orderBy("createdAt", "asc"));
-    const productsSnapshot = await getDocs(productsQuery);
+    const productsRef = db.collection('establishments', userId, 'products');
+     const productsQuery = productsRef.orderBy("createdAt", "asc");
+    const productsSnapshot = await productsQuery.get();
     const products: Product[] = productsSnapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
@@ -502,3 +502,5 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         userId: userId
     };
 };
+
+    
