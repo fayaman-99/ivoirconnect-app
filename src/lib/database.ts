@@ -67,7 +67,7 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
     const docRef = doc(db, "establishments", userId);
     const docSnap = await getDoc(docRef);
 
-    if (docSnap.exists()) {
+    if (docSnap.exists) {
         return docSnap.data() as EstablishmentSettings;
     } else {
         try {
@@ -137,7 +137,7 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
 export const getProductById = async (userId: string, productId: string): Promise<Product | null> => {
     const docRef = doc(db, "establishments", userId, "products", productId);
     const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
+    if (docSnap.exists) {
         return { id: docSnap.id, ...docSnap.data() } as Product;
     }
     return null;

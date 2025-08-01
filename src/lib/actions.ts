@@ -160,7 +160,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
     try {
         const docRef = db.doc(`establishments/${userId}`);
         const docSnap = await docRef.get();
-        const currentData = docSnap.exists() ? docSnap.data() as EstablishmentSettings : null;
+        const currentData = docSnap.exists ? docSnap.data() as EstablishmentSettings : null;
 
         let logoUrl = currentData?.logoUrl || "";
         let logoPath = currentData?.logoPath || "";
