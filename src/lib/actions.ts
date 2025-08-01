@@ -61,28 +61,10 @@ L'application ne peut pas fonctionner sans elles.`;
 
 // --- Firebase Initialization ---
 if (getApps().length === 0) {
-    try {
-        if(process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-            const credentialsPath = path.resolve(process.cwd(), process.env.GOOGLE_APPLICATION_CREDENTIALS);
-            if (!fs.existsSync(credentialsPath)) {
-                throw new Error(`Le fichier de clé de service n'a pas été trouvé au chemin spécifié : ${credentialsPath}.`);
-            }
-             const serviceAccount = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
-             admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
-                storageBucket: requiredEnvVars.storageBucket,
-            });
-            console.log("Firebase Admin SDK initialisé avec succès via le fichier de clé de service.");
-        } else {
-             admin.initializeApp({
-                storageBucket: requiredEnvVars.storageBucket,
-            });
-             console.log("Firebase Admin SDK initialisé avec succès (environnement App Hosting).");
-        }
-    } catch (error: any) {
-        console.error("Erreur critique d'initialisation de Firebase Admin:", error.message);
-        throw new Error(`L'initialisation de Firebase Admin a échoué.`);
-    }
+    admin.initializeApp({
+        storageBucket: requiredEnvVars.storageBucket,
+    });
+    console.log("Firebase Admin SDK initialisé.");
 }
 
 const db = admin.firestore();
