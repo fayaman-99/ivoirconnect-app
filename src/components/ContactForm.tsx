@@ -68,11 +68,10 @@ export function ContactForm() {
                             <SelectValue placeholder="Sélectionnez une option" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="restaurant">Restaurant / Maquis</SelectItem>
-                            <SelectItem value="fast-food">Fast Food / Vente à emporter</SelectItem>
-                            <SelectItem value="hotel">Hôtel</SelectItem>
-                            <SelectItem value="boutique">Boutique / Magasin</SelectItem>
-                            <SelectItem value="autre">Autre</SelectItem>
+                            <SelectItem value="restauration">restaurant/maquis/ fast food</SelectItem>
+                            <SelectItem value="supermarche">Grandes surfaces ou supermarchés</SelectItem>
+                            <SelectItem value="boutique">Boutiques / magasin</SelectItem>
+                            <SelectItem value="autre">autre</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
