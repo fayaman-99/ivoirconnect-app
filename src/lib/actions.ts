@@ -84,6 +84,10 @@ export async function saveProductAction(formData: FormData, userId: string) {
             dataToSave.imagePath = imagePath;
         }
         
+        if (!id) {
+            dataToSave.createdAt = serverTimestamp();
+        }
+
         delete dataToSave.id;
         
         await docRef.set(dataToSave, { merge: true });
