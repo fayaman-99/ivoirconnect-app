@@ -14,6 +14,11 @@ import {
     getEstablishmentSlug
 } from "./firebase-admin";
 
+// AI Imports
+import { generateDescription } from "@/ai/flows/generate-product-description-flow";
+import type { GenerateDescriptionInput } from "@/ai/flows/generate-product-description-flow";
+
+
 export type CategoryFormData = { name: string };
 export type OrderFormData = {
     customerName?: string;
@@ -57,10 +62,10 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
      const result = await saveEstablishmentSettingsDb(formData, userId);
      if(result.success) {
         revalidatePath('/dashboard/settings');
-        if (result.oldSlug) {
-            revalidatePath(`/menu/${result.oldSlug}`);
+        if (result.oldSlug && result.newSlug && result.oldSlug !== result.newSlug) {
+             revalidatePath(`/menu/${result.oldSlug}`);
         }
-        if(result.newSlug && result.newSlug !== result.oldSlug) {
+        if(result.newSlug) {
           revalidatePath(`/menu/${result.newSlug}`);
         }
      }
@@ -99,4 +104,14 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
     }
     return result;
+}
+
+// AI Action
+export async function generateDescriptionAction(input: GenerateDescriptionInput) {
+    try {
+        const description = await generateDescription(input);
+        return { success: true, description };
+    } catch (err: any) {
+        return { error: err.message || "Une erreur est survenue lors de la génération de la description." };
+    }
 }

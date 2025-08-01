@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveProductAction } from "@/lib/actions";
+import { saveProductAction, generateDescriptionAction } from "@/lib/actions";
 import { Category } from "@/lib/client-database";
 import { ProductFormData } from "@/app/dashboard/products/page";
 import Image from "next/image";
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Sparkles } from "lucide-react";
 
 
 interface Props {
@@ -42,6 +43,7 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewURL, setPreviewURL] = useState<string | undefined>(productData.imageUrl);
   const [loading, setLoading] = useState(false);
+  const [generatingDesc, setGeneratingDesc] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -72,6 +74,32 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
     setProductData({ ...productData, isOutOfStock: checked });
   };
 
+  const handleGenerateDescription = async () => {
+    if (!productData.name || !productData.categoryId) {
+        setError("Veuillez d'abord renseigner le nom et la catégorie du produit.");
+        return;
+    }
+    setGeneratingDesc(true);
+    setError(null);
+    try {
+        const categoryName = categories.find(c => c.id === productData.categoryId)?.name || '';
+        const result = await generateDescriptionAction({ 
+            productName: productData.name, 
+            categoryName: categoryName
+        });
+        
+        if (result.error) throw new Error(result.error);
+        if (result.description) {
+            setProductData(prev => ({...prev, description: result.description!}));
+        }
+
+    } catch (err: any) {
+        setError("IA: " + err.message);
+    } finally {
+        setGeneratingDesc(false);
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) {
@@ -82,7 +110,6 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
     setError(null);
 
     const formData = new FormData();
-    // On s'assure que le userId est bien inclus dans les données envoyées
     const finalProductData = { ...productData };
     formData.append("productData", JSON.stringify(finalProductData));
     
@@ -95,7 +122,7 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
         if(result.error) {
             throw new Error(result.error);
         }
-        onSave(); // Callback pour rafraîchir la liste et fermer le form
+        onSave();
     } catch (err: any) {
       console.error("Erreur enregistrement :", err);
       setError("Erreur : " + err.message);
@@ -105,6 +132,8 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   };
 
   const isFormInvalid = !productData.name?.trim() || !productData.price || !productData.categoryId;
+  const isAiDisabled = loading || generatingDesc || !productData.name.trim() || !productData.categoryId;
+
 
   return (
      <form onSubmit={handleSubmit}>
@@ -136,8 +165,14 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 </div>
 
                 <div className="grid gap-2">
-                    <Label htmlFor="product-description">Description (optionnel)</Label>
-                    <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Ex: Accompagné d'attiéké et d'une sauce piquante." disabled={loading} />
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor="product-description">Description (optionnel)</Label>
+                        <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={isAiDisabled}>
+                            <Sparkles className="h-4 w-4 mr-2" />
+                            {generatingDesc ? "Génération..." : "Générer avec l'IA"}
+                        </Button>
+                    </div>
+                    <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Cliquez sur 'Générer avec l'IA' ou écrivez une description ici." disabled={loading} />
                 </div>
 
                 <div className="grid gap-2">

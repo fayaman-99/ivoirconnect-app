@@ -3,8 +3,10 @@ import admin from 'firebase-admin';
 import { getApps } from 'firebase-admin/app';
 import fs from 'fs';
 import path from 'path';
-import { generateSlug } from './utils';
 import { Category, CategoryWithProducts, EstablishmentSettings, Product, Order, OrderItem } from './interfaces';
+import { generateSlug } from './utils';
+import { configureGenkit } from 'genkit';
+import { googleAI } from '@genkit-ai/googleai';
 
 // --- Type Definitions ---
 type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -25,7 +27,6 @@ type OrderFormData = {
 // --- Environment Variable Check ---
 const requiredEnvVars = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  googleAppCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS,
 };
 
 const missingEnvVars = Object.entries(requiredEnvVars)
@@ -41,27 +42,39 @@ L'application ne peut pas fonctionner sans elles.`;
 }
 
 
-// --- Firebase Admin SDK Initialization ---
+// --- Firebase / Genkit Initialization ---
 if (getApps().length === 0) {
     try {
-        const credentialsPath = path.resolve(process.cwd(), requiredEnvVars.googleAppCredentials!);
-        if (!fs.existsSync(credentialsPath)) {
-            throw new Error(`Le fichier de clé de service n'a pas été trouvé au chemin spécifié : ${credentialsPath}. Assurez-vous que le chemin dans GOOGLE_APPLICATION_CREDENTIALS est correct.`);
+        if(process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+            const credentialsPath = path.resolve(process.cwd(), process.env.GOOGLE_APPLICATION_CREDENTIALS);
+            if (!fs.existsSync(credentialsPath)) {
+                throw new Error(`Le fichier de clé de service n'a pas été trouvé au chemin spécifié : ${credentialsPath}.`);
+            }
+             const serviceAccount = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
+             admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+                storageBucket: requiredEnvVars.storageBucket,
+            });
+            console.log("Firebase Admin SDK initialisé avec succès via le fichier de clé de service.");
+        } else {
+             admin.initializeApp({
+                storageBucket: requiredEnvVars.storageBucket,
+            });
+             console.log("Firebase Admin SDK initialisé avec succès (environnement App Hosting).");
         }
-        
-        const serviceAccount = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
-
-        admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount),
-            storageBucket: requiredEnvVars.storageBucket,
-        });
-        console.log("Firebase Admin SDK initialisé avec succès via le fichier de clé de service.");
-
     } catch (error: any) {
         console.error("Erreur critique d'initialisation de Firebase Admin:", error.message);
-        throw new Error(`L'initialisation de Firebase Admin a échoué. Vérifiez la validité de votre fichier de clé de service et le chemin dans la variable d'environnement GOOGLE_APPLICATION_CREDENTIALS.`);
+        throw new Error(`L'initialisation de Firebase Admin a échoué.`);
     }
 }
+
+// Configure Genkit
+configureGenkit({
+  plugins: [googleAI({ apiKey: process.env.GEMINI_API_KEY })],
+  logLevel: 'debug',
+  enableTracingAndMetrics: true,
+});
+
 
 const db = admin.firestore();
 const storage = admin.storage();
@@ -75,7 +88,6 @@ const isSlugUnique = async (slug: string, currentUserId: string): Promise<boolea
     if (snapshot.empty) {
         return true;
     }
-    // If a document with this slug exists, check if it's the current user's document
     return snapshot.docs.every(doc => doc.id === currentUserId);
 }
 
@@ -83,7 +95,7 @@ const toMillis = (timestamp: any): number | null => {
     if (timestamp && typeof timestamp.toMillis === 'function') {
         return timestamp.toMillis();
     }
-    if(typeof timestamp === 'number') return timestamp; // Already serialized
+    if(typeof timestamp === 'number') return timestamp;
     return null;
 };
 
@@ -215,7 +227,7 @@ export async function saveEstablishmentSettings(formData: FormData, userId: stri
         let logoPath = currentData?.logoPath || "";
         let newSlug = currentData?.slug || "";
 
-        if (settingsData.name && currentData?.name !== settingsData.name) {
+        if (settingsData.name && (!currentData || currentData.name !== settingsData.name)) {
             let baseSlug = generateSlug(settingsData.name);
             let potentialSlug = baseSlug;
             let counter = 1;
@@ -225,7 +237,7 @@ export async function saveEstablishmentSettings(formData: FormData, userId: stri
             }
             newSlug = potentialSlug;
         } else if (!currentData?.slug && settingsData.name) {
-            newSlug = generateSlug(settingsData.name);
+            newSlug = generateSlug(settingsData.name) + '-' + userId.substring(0,5);
         }
 
         if (logoFile && logoFile instanceof File) {
