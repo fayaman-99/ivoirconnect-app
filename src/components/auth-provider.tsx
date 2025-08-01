@@ -61,7 +61,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Pour éviter un flash de contenu protégé, on peut ne rien afficher pendant la redirection
   const isProtectedPage = !['/login', '/signup', '/', '/menu/'].some(p => pathname.startsWith(p) || p === pathname);
   if (!user && isProtectedPage) {
-      return <div>Redirection...</div>;
+      return null;
   }
 
   return (

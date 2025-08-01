@@ -311,8 +311,9 @@ function MenuClientContent({ settings, initialCategories, establishmentId }: Men
                                             <Image
                                               src={product.imageUrl}
                                               alt={`Photo de ${product.name}`}
-                                              fill={true}
-                                              style={{objectFit: 'cover'}}
+                                              fill
+                                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                              objectFit="cover"
                                               className="rounded-t-lg"
                                             />
                                           </div>
