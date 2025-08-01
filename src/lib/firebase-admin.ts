@@ -34,10 +34,9 @@ L'application ne peut pas fonctionner sans elles.`;
 
 if (getApps().length === 0) {
     try {
-      // Nettoie la clé privée : supprime les guillemets et remplace les sauts de ligne
-      const privateKey = requiredEnvVars.privateKey!
-        .replace(/^"(.*)"$/, '$1') // Supprime les guillemets de début et de fin
-        .replace(/\\n/g, '\n');    // Remplace les caractères d'échappement par des sauts de ligne
+      // La clé privée est utilisée TELLE QUELLE depuis .env.local.
+      // Le formatage correct (avec les \n) doit être dans le fichier .env.local.
+      const privateKey = requiredEnvVars.privateKey!;
 
       admin.initializeApp({
         credential: cert({
