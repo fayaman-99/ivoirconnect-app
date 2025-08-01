@@ -32,6 +32,7 @@ export default function ProductsPage() {
     const { user } = useAuth()
     const [data, setData] = useState<CategoryWithProducts[]>([])
     const [pageIsLoading, setPageIsLoading] = useState(true)
+    const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null)
     
     // --- État pour le produit en cours d'édition/création ---
@@ -95,6 +96,7 @@ export default function ProductsPage() {
         if (!user || !window.confirm("Êtes-vous sûr de vouloir supprimer ce produit ? Cette action est irréversible.")) return
 
         setError(null)
+        setIsDeleting(productId);
         try {
             const result = await deleteProductAction(productId, user.uid)
              if (result.error) {
@@ -105,10 +107,13 @@ export default function ProductsPage() {
         } catch (err: any) {
              console.error("Erreur détaillée lors de la suppression du produit :", err)
              setError(err.message || "Une erreur est survenue lors de la suppression.")
+        } finally {
+            setIsDeleting(null);
         }
     }
 
     const categories: Category[] = data.map(({ id, name, createdAt }) => ({ id, name, createdAt }))
+    const hasCategories = categories.length > 0;
 
     // --- Rendu du composant ---
     if (pageIsLoading) {
@@ -119,12 +124,12 @@ export default function ProductsPage() {
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
-                <Button onClick={() => handleOpenProductForm()} disabled={categories.length === 0}>
+                <Button onClick={() => handleOpenProductForm()} disabled={!hasCategories || !!editingProduct}>
                     <PlusCircle className="mr-2 h-4 w-4" /> 
                     Ajouter un Produit
                 </Button>
             </div>
-             {categories.length === 0 && !editingProduct && (
+             {!hasCategories && !editingProduct && (
                 <div className="text-center p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
                     <p className="font-bold">Action requise</p>
                     <p>Vous devez d'abord créer au moins une catégorie dans l'onglet "Paramètres" avant de pouvoir ajouter des produits.</p>
@@ -152,12 +157,12 @@ export default function ProductsPage() {
 
             {/* --- Affichage des produits --- */}
             {!editingProduct && (
-                data.length === 0 ? (
+                !hasCategories && data.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm py-12">
                         <div className="flex flex-col items-center gap-1 text-center">
-                            <h3 className="text-2xl font-bold tracking-tight">Vous n'avez aucun produit</h3>
+                            <h3 className="text-2xl font-bold tracking-tight">Commencez par créer une catégorie</h3>
                             <p className="text-sm text-muted-foreground">
-                                Commencez par ajouter une catégorie pour pouvoir ensuite ajouter vos produits.
+                                Allez dans l'onglet "Paramètres" pour ajouter votre première catégorie de produits.
                             </p>
                         </div>
                     </div>
@@ -193,11 +198,11 @@ export default function ProductsPage() {
                                                         <p className="font-semibold">{product.price} FCFA</p>
                                                     </CardContent>
                                                     <CardFooter className="flex gap-2 bg-muted/50 p-2">
-                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)}>
+                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
                                                         </Button>
-                                                        <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)}>
-                                                            <Trash2 className="mr-2 h-4 w-4" /> Supprimer
+                                                        <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={!!isDeleting}>
+                                                            {isDeleting === product.id ? 'Suppression...' : <><Trash2 className="mr-2 h-4 w-4" /> Supprimer</>}
                                                         </Button>
                                                     </CardFooter>
                                                 </Card>
