@@ -6,8 +6,6 @@ import { saveProductAction } from "@/lib/actions";
 import { Category } from "@/lib/database";
 import { ProductFormData } from "@/app/dashboard/products/page";
 import Image from "next/image";
-import { Sparkles } from "lucide-react";
-import { generateProductDescription } from "@/ai/flows/generate-product-description-flow";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +42,6 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewURL, setPreviewURL] = useState<string | undefined>(productData.imageUrl);
   const [loading, setLoading] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -74,28 +71,6 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
   const handleStockChange = (checked: boolean) => {
     setProductData({ ...productData, isOutOfStock: checked });
   };
-
-  const handleGenerateDescription = async () => {
-    if (!productData.name || !productData.categoryId) {
-        setError("Veuillez d'abord renseigner le nom et la catégorie du produit.");
-        return;
-    }
-    setError(null);
-    setIsGenerating(true);
-    try {
-        const categoryName = categories.find(c => c.id === productData.categoryId)?.name || '';
-        const result = await generateProductDescription({
-            name: productData.name,
-            category: categoryName
-        });
-        setProductData(prev => ({...prev, description: result.description}));
-    } catch(err) {
-        console.error("Erreur lors de la génération de la description:", err);
-        setError("Une erreur est survenue lors de la génération de la description.");
-    } finally {
-        setIsGenerating(false);
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,13 +136,7 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 </div>
 
                 <div className="grid gap-2">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="product-description">Description (optionnel)</Label>
-                      <Button type="button" size="sm" variant="outline" onClick={handleGenerateDescription} disabled={isGenerating || !productData.name || !productData.categoryId}>
-                          <Sparkles className="mr-2 h-4 w-4" />
-                          {isGenerating ? "Génération..." : "Générer avec l'IA"}
-                      </Button>
-                    </div>
+                    <Label htmlFor="product-description">Description (optionnel)</Label>
                     <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Ex: Accompagné d'attiéké et d'une sauce piquante." disabled={loading} />
                 </div>
 
