@@ -222,6 +222,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
+        console.error("Erreur serveur lors de la suppression:", err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
