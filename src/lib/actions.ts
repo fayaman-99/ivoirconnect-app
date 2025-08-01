@@ -114,6 +114,7 @@ export async function generateDescriptionAction(productName: string, categoryNam
         return { description };
     } catch (error: any) {
         console.error("Erreur brute de Genkit:", error);
+        // On s'assure de renvoyer une erreur détaillée au client pour le débogage.
         const detailedError = error.cause instanceof Error ? error.cause.message : error.message;
         return { error: `La génération a échoué: ${detailedError}` };
     }
