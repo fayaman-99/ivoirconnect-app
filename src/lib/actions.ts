@@ -2,7 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Order } from "./interfaces";
+import { Order, GenerateDescriptionInput } from "./interfaces";
 import { 
     saveProduct as saveProductDb, 
     deleteProduct as deleteProductFromDb, 
@@ -105,14 +105,16 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
 }
 
 export async function generateDescriptionAction(productName: string, categoryName: string): Promise<{description?: string, error?: string}> {
-    if (!productName || !categoryName) {
+    const input: GenerateDescriptionInput = { productName, categoryName };
+    if (!input.productName || !input.categoryName) {
         return { error: "Le nom du produit et la catégorie sont requis." };
     }
     try {
-        const description = await generateDescription({ productName, categoryName });
+        const description = await generateDescription(input);
         return { description };
     } catch (error: any) {
-        console.error("Erreur lors de la génération de la description:", error);
-        return { error: "La génération de la description a échoué. Veuillez réessayer." };
+        console.error("Erreur brute de Genkit:", error);
+        const detailedError = error.cause instanceof Error ? error.cause.message : error.message;
+        return { error: `La génération a échoué: ${detailedError}` };
     }
 }
