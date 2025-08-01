@@ -3,23 +3,19 @@
 
 /**
  * @fileOverview Flow to generate a product description using AI.
- * 
- * - generateDescription - A function that generates a product description.
- * - GenerateDescriptionInput - The input type for the generateDescription function.
  */
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
+import { GenerateDescriptionInput } from '@/lib/actions';
 
-const GenerateDescriptionInputSchema = z.object({
-  productName: z.string().describe('The name of the product.'),
-  categoryName: z.string().describe('The name of the product category.'),
-});
-export type GenerateDescriptionInput = z.infer<typeof GenerateDescriptionInputSchema>;
 
 const descriptionGenerationPrompt = ai.definePrompt({
     name: 'productDescriptionPrompt',
-    input: { schema: GenerateDescriptionInputSchema },
+    input: { schema: z.object({
+        productName: z.string(),
+        categoryName: z.string(),
+    }) },
     prompt: `
         Tu es un expert en marketing digital spécialisé dans le marché de la Côte d'Ivoire.
         Ta mission est de rédiger une description de produit courte (2-3 phrases maximum), percutante et attractive pour un menu en ligne.
@@ -38,7 +34,10 @@ const descriptionGenerationPrompt = ai.definePrompt({
 const generateDescriptionFlow = ai.defineFlow(
     {
         name: 'generateDescriptionFlow',
-        inputSchema: GenerateDescriptionInputSchema,
+        inputSchema: z.object({
+            productName: z.string(),
+            categoryName: z.string(),
+        }),
         outputSchema: z.string(),
     },
     async (input) => {
