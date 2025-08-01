@@ -2,8 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, storage } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
-import { serverTimestamp } from "firebase-admin/firestore";
+import { db, storage, admin } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
 import { Product, EstablishmentSettings } from "./database";
 
 // Type pour les données venant du formulaire
@@ -74,7 +73,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
-            updatedAt: serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         };
 
         if (imageUrl) {
@@ -83,7 +82,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
         }
         
         if (!id) {
-            dataToSave.createdAt = serverTimestamp();
+            dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
         }
 
         delete dataToSave.id;

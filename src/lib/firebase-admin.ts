@@ -32,9 +32,7 @@ L'application ne peut pas fonctionner sans elles.`;
 
 if (getApps().length === 0) {
     try {
-      // La clé privée est utilisée TELLE QUELLE depuis .env.local.
-      // Le formatage correct (avec les \n) doit être dans le fichier .env.local.
-      const privateKey = requiredEnvVars.privateKey!;
+      const privateKey = requiredEnvVars.privateKey!.replace(/\\n/g, '\n');
 
       admin.initializeApp({
         credential: cert({
@@ -61,6 +59,7 @@ const authAdmin = admin.auth();
 
 
 export { 
+  admin,
   db, 
   storage, 
   authAdmin 
