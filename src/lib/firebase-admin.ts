@@ -7,7 +7,6 @@ import { Category, CategoryWithProducts, EstablishmentSettings, Product, Order, 
 import { generateSlug } from './utils';
 
 // --- Type Definitions ---
-// Note: FormData types are handled in the actions/components that use them.
 type ProductData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
     id?: string, 
     imageUrl?: string, 
