@@ -210,38 +210,35 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Informations sur l'établissement</CardTitle>
-          <CardDescription>
-            Gérez les informations de base de votre établissement.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSettingsSubmit} className="grid gap-6">
-            <div className="grid gap-3">
-              <Label htmlFor="name">Nom de l'établissement</Label>
-              <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
-            </div>
-            <div className="grid gap-3">
-              <Label htmlFor="description">Description</Label>
-              <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
-             <div className="grid gap-3">
-              <Label htmlFor="logo">Logo</Label>
-              {logoPreview && <img src={logoPreview} alt="Aperçu du logo" className="w-32 h-32 object-cover rounded-md" />}
-              <Input id="logo" type="file" onChange={handleLogoChange} accept="image/*" />
-            </div>
-             <div className="grid gap-3">
-              <Label htmlFor="hours">Horaires d'ouverture</Label>
-              <Textarea id="hours" placeholder="Ex: Lundi - Vendredi: 9h - 18h..." value={hours} onChange={(e) => setHours(e.target.value)} />
-            </div>
-            <Button type="submit" disabled={isLoadingSettings}>
-              {isLoadingSettings ? 'Enregistrement...' : 'Enregistrer les modifications'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <form id="settings-form" onSubmit={handleSettingsSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Informations sur l'établissement</CardTitle>
+            <CardDescription>
+              Gérez les informations de base de votre établissement.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6">
+              <div className="grid gap-3">
+                <Label htmlFor="name">Nom de l'établissement</Label>
+                <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+              </div>
+              <div className="grid gap-3">
+                <Label htmlFor="description">Description</Label>
+                <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
+               <div className="grid gap-3">
+                <Label htmlFor="logo">Logo</Label>
+                {logoPreview && <img src={logoPreview} alt="Aperçu du logo" className="w-32 h-32 object-cover rounded-md" />}
+                <Input id="logo" type="file" onChange={handleLogoChange} accept="image/*" />
+              </div>
+               <div className="grid gap-3">
+                <Label htmlFor="hours">Horaires d'ouverture</Label>
+                <Textarea id="hours" placeholder="Ex: Lundi - Vendredi: 9h - 18h..." value={hours} onChange={(e) => setHours(e.target.value)} />
+              </div>
+          </CardContent>
+        </Card>
+      </form>
 
       <Card>
         <CardHeader>
@@ -283,8 +280,12 @@ export default function SettingsPage() {
             </div>
         </CardContent>
       </Card>
+      
+      <div className="flex justify-end">
+        <Button type="submit" form="settings-form" disabled={isLoadingSettings} size="lg">
+          {isLoadingSettings ? 'Enregistrement...' : 'Enregistrer les modifications'}
+        </Button>
+      </div>
     </div>
   )
 }
-
-    
