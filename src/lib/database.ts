@@ -41,6 +41,26 @@ export interface CategoryWithProducts extends Category {
     products: Product[];
 }
 
+export interface OrderItem {
+    productId: string;
+    name: string;
+    quantity: number;
+    price: number;
+}
+
+export interface Order {
+    id: string;
+    createdAt: any; // Firestore Timestamp
+    customerName?: string;
+    deliveryInfo: string; // Adresse ou N° de Table
+    customerPhone?: string;
+    paymentMethod: 'Espèce' | 'Mobile Money';
+    items: OrderItem[];
+    total: number;
+    status: 'pending' | 'completed' | 'cancelled';
+    userId: string;
+}
+
 
 // --- Fonctions pour l'établissement ---
 
@@ -145,4 +165,17 @@ export const getProductById = async (userId: string, productId: string): Promise
         return { id: docSnap.id, ...docSnap.data() } as Product;
     }
     return null;
+};
+
+// --- Fonctions pour les Commandes ---
+
+/**
+ * Récupère toutes les commandes pour un utilisateur donné.
+ */
+export const getOrders = async (userId: string): Promise<Order[]> => {
+    if (!userId) return [];
+    const ordersCol = collection(db, "establishments", userId, "orders");
+    const ordersQuery = query(ordersCol, orderBy("createdAt", "desc"));
+    const ordersSnapshot = await getDocs(ordersQuery);
+    return ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
 };

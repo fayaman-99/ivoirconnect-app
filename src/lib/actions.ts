@@ -1,9 +1,11 @@
 
+
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { admin, db, storage } from "./firebase-admin";
-import { Product, EstablishmentSettings, Category } from "./database";
+import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./database";
+import { WriteBatch } from "firebase-admin/firestore";
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -12,6 +14,14 @@ export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'
     imagePath?: string 
 };
 export type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
+
+export type OrderFormData = {
+    customerName?: string;
+    deliveryInfo: string;
+    customerPhone?: string;
+    paymentMethod: 'Espèce' | 'Mobile Money';
+    items: OrderItem[];
+};
 
 
 export async function saveProductAction(formData: FormData, userId: string) {
@@ -257,39 +267,62 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
     }
 
-    try {
-        const productsRef = db.collection(`establishments/${userId}/products`);
-        const productsQuery = productsRef.where('categoryId', '==', categoryId);
-        const productsSnapshot = await productsQuery.get();
-        
-        // Étape 1: Supprimer tous les produits de la catégorie
-        if (!productsSnapshot.empty) {
-            const productDeletions = productsSnapshot.docs.map(doc => {
-                // Appeler la fonction de suppression de produit fiabilisée
-                return deleteProductAction(doc.id, userId);
-            });
-            // Attendre que tous les produits soient supprimés
-            const results = await Promise.all(productDeletions);
-            const aFailedDeletion = results.find(res => res.error);
-            if (aFailedDeletion) {
-                // Si la suppression d'un produit échoue, on arrête et on remonte l'erreur
-                throw new Error(`La suppression d'un produit a échoué: ${aFailedDeletion.error}`);
-            }
-        }
+    const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
+    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
 
-        // Étape 2: Une fois tous les produits supprimés, supprimer la catégorie elle-même
-        const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-        await categoryRef.delete();
+    try {
+        const productsSnapshot = await productsQuery.get();
+        if (productsSnapshot.empty) {
+            // No products, just delete the category
+            await categoryRef.delete();
+            revalidatePath('/dashboard/settings');
+            revalidatePath('/dashboard/products');
+            revalidatePath(`/menu/${userId}`);
+            return { success: true };
+        }
         
+        // Products exist, delete them first
+        const productDeletions = productsSnapshot.docs.map(doc => deleteProductAction(doc.id, userId));
+        await Promise.all(productDeletions);
+
+        // Finally, delete the category itself
+        await categoryRef.delete();
+
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
         revalidatePath(`/menu/${userId}`);
 
         return { success: true };
 
-    } catch (err: any)
-    {
+    } catch (err: any) {
         console.error(`Erreur grave dans deleteCategoryAction pour la catégorie ${categoryId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression de la catégorie." };
+    }
+}
+
+export async function saveOrderAction(orderData: OrderFormData, userId: string) {
+    if (!userId) return { error: "ID de l'établissement manquant." };
+    if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
+    if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
+
+    const total = orderData.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+    const docRef = db.collection(`establishments/${userId}/orders`).doc();
+
+    const newOrder: Omit<Order, 'id'> = {
+        ...orderData,
+        userId,
+        total,
+        status: 'pending',
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    try {
+        await docRef.set(newOrder);
+        revalidatePath('/dashboard');
+        return { success: true, orderId: docRef.id };
+    } catch (err: any) {
+        console.error("Erreur dans saveOrderAction :", err);
+        return { error: err.message || "Une erreur inconnue est survenue lors de la création de la commande." };
     }
 }
