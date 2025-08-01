@@ -30,6 +30,7 @@ export default function SettingsPage() {
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [isLoadingSettings, setIsLoadingSettings] = useState(false)
+  const [currentSlug, setCurrentSlug] = useState<string | undefined>("")
   
   // State for categories
   const [categories, setCategories] = useState<{id: string, name: string}[]>([])
@@ -60,6 +61,7 @@ export default function SettingsPage() {
         setHours(settings.hours || "");
         setWhatsappNumber(settings.whatsappNumber || "");
         setLogoPreview(settings.logoUrl || null);
+        setCurrentSlug(settings.slug);
       }
       setCategories(userCategories);
 
@@ -74,13 +76,18 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
-      const url = `${window.location.origin}/menu/${user.uid}`
-      setPublicUrl(url)
       fetchPageData()
     } else if (!authLoading) {
       setInitialLoading(false);
     }
   }, [user, authLoading]);
+
+  useEffect(() => {
+    if (currentSlug) {
+      const url = `${window.location.origin}/menu/${currentSlug}`
+      setPublicUrl(url)
+    }
+  }, [currentSlug]);
 
 
   const handleSettingsSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -105,6 +112,9 @@ export default function SettingsPage() {
       
       if(result.newLogoUrl) {
         setLogoPreview(`${result.newLogoUrl}?t=${new Date().getTime()}`);
+      }
+      if (result.newSlug) {
+        setCurrentSlug(result.newSlug);
       }
       setLogoFile(null); 
       const fileInput = document.getElementById('logo') as HTMLInputElement;
@@ -200,10 +210,10 @@ export default function SettingsPage() {
         <CardContent>
             <div className="flex w-full items-center space-x-2">
                 <Input value={publicUrl} readOnly />
-                <Button variant="secondary" size="icon" onClick={handleCopyUrl} aria-label="Copier le lien">
+                <Button variant="secondary" size="icon" onClick={handleCopyUrl} aria-label="Copier le lien" disabled={!publicUrl}>
                     <Copy className="h-4 w-4" />
                 </Button>
-                <Button variant="secondary" size="icon" asChild>
+                <Button variant="secondary" size="icon" asChild disabled={!publicUrl}>
                     <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Voir la page">
                         <ExternalLink className="h-4 w-4" />
                     </a>

@@ -1,5 +1,5 @@
 
-import { doc, getDoc, setDoc, collection, getDocs, query, orderBy, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, getDocs, query, where, orderBy, updateDoc } from "firebase/firestore";
 import { getFirestore } from "firebase/firestore";
 import { app } from "./firebase"; // client-side firebase
 
@@ -15,6 +15,7 @@ export interface EstablishmentSettings {
     whatsappNumber?: string;
     logoUrl?: string;
     logoPath?: string;
+    slug?: string;
 }
 
 export interface Category {
@@ -61,6 +62,20 @@ export interface Order {
     userId: string;
 }
 
+// --- Helper Functions ---
+export const generateSlug = (name: string) => {
+    return name
+        .toLowerCase()
+        .trim()
+        .replace(/[éèêë]/g, 'e')
+        .replace(/[àâä]/g, 'a')
+        .replace(/[ôö]/g, 'o')
+        .replace(/[ùûü]/g, 'u')
+        .replace(/[ç]/g, 'c')
+        .replace(/[^a-z0-9\s-]/g, '') // remove special chars
+        .replace(/\s+/g, '-') // collapse whitespace and replace by -
+        .replace(/-+/g, '-'); // collapse dashes
+}
 
 // --- Fonctions pour l'établissement ---
 
@@ -70,20 +85,22 @@ export interface Order {
  */
 export const createInitialEstablishment = async (userId: string): Promise<EstablishmentSettings> => {
     const docRef = doc(db, "establishments", userId);
+    const initialName = "Mon Établissement";
     const initialData: EstablishmentSettings = {
-        name: "Mon Établissement", // Nom par défaut
+        name: initialName,
         description: "",
         hours: "",
         whatsappNumber: "",
         logoUrl: "",
         logoPath: "",
+        slug: generateSlug(initialName) + '-' + userId.substring(0, 5),
     };
     await setDoc(docRef, initialData);
     return initialData;
 };
 
 /**
- * Récupère les paramètres d'un établissement.
+ * Récupère les paramètres d'un établissement par son ID.
  * Si l'établissement n'existe pas dans Firestore, il est créé à la volée.
  */
 export const getEstablishmentSettings = async (userId: string): Promise<EstablishmentSettings | null> => {
@@ -103,6 +120,29 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
             return null;
         }
     }
+};
+
+/**
+ * Récupère les données d'un établissement (settings, categories, produits) par son slug.
+ */
+export const getMenuDataBySlug = async (slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> => {
+    if (!slug) return { settings: null, categories: [], userId: null };
+
+    const establishmentsRef = collection(db, "establishments");
+    const q = query(establishmentsRef, where("slug", "==", slug));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+        return { settings: null, categories: [], userId: null };
+    }
+
+    const establishmentDoc = querySnapshot.docs[0];
+    const userId = establishmentDoc.id;
+    const settings = establishmentDoc.data() as EstablishmentSettings;
+
+    const categories = await getCategoriesAndProducts(userId);
+    
+    return { settings, categories, userId };
 };
 
 

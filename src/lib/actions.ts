@@ -3,7 +3,8 @@
 
 import { revalidatePath } from "next/cache";
 import { admin, db, storage } from "./firebase-admin";
-import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus } from "./database";
+import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus, generateSlug } from "./database";
+import { FieldValue } from "firebase-admin/firestore";
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -100,7 +101,13 @@ export async function saveProductAction(formData: FormData, userId: string) {
         await docRef.set(dataToSave, { merge: true });
         
         revalidatePath('/dashboard/products');
-        revalidatePath(`/menu/${userId}`);
+        
+        // Revalidate menu path using slug
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        const slug = establishmentSnap.data()?.slug;
+        if (slug) {
+            revalidatePath(`/menu/${slug}`);
+        }
 
         return { success: true, id: docId };
 
@@ -138,13 +145,29 @@ export async function deleteProductAction(productId: string, userId: string) {
         await productRef.delete();
         
         revalidatePath('/dashboard/products');
-        revalidatePath(`/menu/${userId}`);
+        
+        // Revalidate menu path using slug
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        const slug = establishmentSnap.data()?.slug;
+        if (slug) {
+            revalidatePath(`/menu/${slug}`);
+        }
         return { success: true };
 
     } catch (err: any) {
         console.error(`Erreur grave dans deleteProductAction pour le produit ${productId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
+}
+
+async function isSlugUnique(slug: string, currentUserId: string): Promise<boolean> {
+    const query = db.collection('establishments').where('slug', '==', slug);
+    const snapshot = await query.get();
+    if (snapshot.empty) {
+        return true;
+    }
+    // If a document with this slug exists, check if it's the current user's document
+    return snapshot.docs.every(doc => doc.id === currentUserId);
 }
 
 export async function saveEstablishmentSettingsAction(formData: FormData, userId: string) {
@@ -158,7 +181,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         return { error: "L'ID de l'utilisateur est manquant." };
     }
 
-    let settingsData: Omit<EstablishmentSettings, 'logoUrl' | 'logoPath'>;
+    let settingsData: Omit<EstablishmentSettings, 'logoUrl' | 'logoPath' | 'slug'>;
     try {
         settingsData = JSON.parse(settingsJSON);
     } catch(e) {
@@ -172,6 +195,20 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
 
         let logoUrl = currentData?.logoUrl || "";
         let logoPath = currentData?.logoPath || "";
+        let newSlug = currentData?.slug || "";
+
+        // Slug generation logic
+        if (currentData?.name !== settingsData.name) {
+            let baseSlug = generateSlug(settingsData.name);
+            let potentialSlug = baseSlug;
+            let counter = 1;
+            // Ensure slug uniqueness
+            while (!(await isSlugUnique(potentialSlug, userId))) {
+                potentialSlug = `${baseSlug}-${counter}`;
+                counter++;
+            }
+            newSlug = potentialSlug;
+        }
 
         if (logoFile && logoFile instanceof File) {
              if (!logoFile.type.startsWith("image/")) {
@@ -201,14 +238,18 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
             ...settingsData,
             logoUrl,
             logoPath,
+            slug: newSlug,
         };
 
         await docRef.set(dataToSave, { merge: true });
 
         revalidatePath('/dashboard/settings');
-        revalidatePath(`/menu/${userId}`);
+        if (currentData?.slug) {
+            revalidatePath(`/menu/${currentData.slug}`);
+        }
+        revalidatePath(`/menu/${newSlug}`);
 
-        return { success: true, newLogoUrl: logoUrl };
+        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug };
 
     } catch (err: any) {
         console.error("Erreur dans saveEstablishmentSettingsAction :", err);
@@ -238,7 +279,13 @@ export async function saveCategoryAction(categoryData: CategoryFormData, userId:
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        revalidatePath(`/menu/${userId}`);
+        
+        // Revalidate menu path using slug
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        const slug = establishmentSnap.data()?.slug;
+        if (slug) {
+            revalidatePath(`/menu/${slug}`);
+        }
         
         return { success: true, id: docId };
 
@@ -269,7 +316,12 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        revalidatePath(`/menu/${userId}`);
+        // Revalidate menu path using slug
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        const slug = establishmentSnap.data()?.slug;
+        if (slug) {
+            revalidatePath(`/menu/${slug}`);
+        }
 
         return { success: true };
 

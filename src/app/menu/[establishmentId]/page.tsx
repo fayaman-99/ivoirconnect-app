@@ -1,13 +1,12 @@
 
-
 "use client"
 
-import { useState, useMemo } from 'react';
-import { getEstablishmentSettings, getCategoriesAndProducts, CategoryWithProducts, Product } from "@/lib/database";
+import { useState, useMemo, useEffect } from 'react';
+import { getMenuDataBySlug, CategoryWithProducts, Product, EstablishmentSettings } from "@/lib/database";
 import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { notFound } from "next/navigation";
-import { Clock, ShoppingCart, Plus, Minus, Trash2, Send } from "lucide-react";
+import { Clock, ShoppingCart, Plus, Minus, Trash2, Send, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
@@ -53,15 +52,16 @@ const WhatsAppButton = ({ phoneNumber }: { phoneNumber: string }) => {
 // --- Page principale du Menu ---
 type MenuPageProps = {
   params: {
-    establishmentId: string
+    slug: string
   }
 }
 
 // Ce composant doit rester côté client pour gérer l'état du panier
 export default function MenuPage({ params }: MenuPageProps) {
   // --- États ---
-  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getEstablishmentSettings>> | null>(null);
+  const [settings, setSettings] = useState<EstablishmentSettings | null>(null);
   const [categoriesAndProducts, setCategoriesAndProducts] = useState<CategoryWithProducts[]>([]);
+  const [establishmentId, setEstablishmentId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -75,21 +75,19 @@ export default function MenuPage({ params }: MenuPageProps) {
   });
 
   // --- Chargement des données ---
-  useState(() => {
+  useEffect(() => {
     async function fetchData() {
       setIsLoading(true);
       try {
-        const [settingsData, productsData] = await Promise.all([
-          getEstablishmentSettings(params.establishmentId),
-          getCategoriesAndProducts(params.establishmentId)
-        ]);
+        const { settings: settingsData, categories: productsData, userId } = await getMenuDataBySlug(params.slug);
         
-        if (!settingsData) {
+        if (!settingsData || !userId) {
           notFound();
         }
         
         setSettings(settingsData);
         setCategoriesAndProducts(productsData);
+        setEstablishmentId(userId);
       } catch (error) {
         console.error("Failed to fetch menu data:", error);
       } finally {
@@ -97,7 +95,7 @@ export default function MenuPage({ params }: MenuPageProps) {
       }
     }
     fetchData();
-  });
+  }, [params.slug]);
 
 
   // --- Logique du panier ---
@@ -148,6 +146,7 @@ export default function MenuPage({ params }: MenuPageProps) {
   };
 
   const handleSubmitOrder = async () => {
+      if (!establishmentId) return;
       setOrderStatus('loading');
       setOrderError(null);
 
@@ -162,7 +161,7 @@ export default function MenuPage({ params }: MenuPageProps) {
       };
       
       try {
-          const result = await saveOrderAction(orderData, params.establishmentId);
+          const result = await saveOrderAction(orderData, establishmentId);
           if (result.error) throw new Error(result.error);
           
           setOrderStatus('success');
@@ -397,26 +396,5 @@ export default function MenuPage({ params }: MenuPageProps) {
         <p className="text-xs text-muted-foreground">&copy; 2024 {settings.name || "IvoirConnecT"}.</p>
       </footer>
     </div>
-  )
-}
-
-// Icone pour le message de succès
-function CheckCircle(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-      <polyline points="22 4 12 14.01 9 11.01" />
-    </svg>
   )
 }
