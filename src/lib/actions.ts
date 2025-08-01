@@ -1,10 +1,9 @@
 
-
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { admin, db, storage } from "./firebase-admin";
-import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./database";
+import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus } from "./database";
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -52,13 +51,11 @@ export async function saveProductAction(formData: FormData, userId: string) {
             if (!imageFile.type.startsWith("image/")) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
             }
-
-            // Supprimer l'ancienne image si elle existe et qu'on en upload une nouvelle
             if (id && imagePath) {
                  try {
                     await storage.bucket().file(imagePath).delete();
                 } catch (e: any) {
-                    if (e.code !== 404) { // Ignorer si l'ancienne image n'existe pas
+                    if (e.code !== 404) { 
                        console.warn("L'ancienne image n'a pas pu être supprimée :", e.message);
                     }
                 }
@@ -66,7 +63,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
             
             const path = `products/${userId}/${Date.now()}_${imageFile.name}`;
             const bucketFile = storage.bucket().file(path);
-            
             const buffer = Buffer.from(await imageFile.arrayBuffer());
 
             await bucketFile.save(buffer, {
@@ -74,7 +70,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
                     contentType: imageFile.type,
                 },
             });
-            
             await bucketFile.makePublic();
             imageUrl = bucketFile.publicUrl();
             imagePath = path;
@@ -126,26 +121,20 @@ export async function deleteProductAction(productId: string, userId: string) {
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
-            console.warn(`Produit ${productId} non trouvé, suppression de la base de données ignorée.`);
-            return { success: true }; 
+            return { success: true };
         }
-
         const product = productSnap.data() as Product;
 
-        // Étape 1: Supprimer l'image du stockage si elle existe
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
-                // On ne bloque pas si l'image n'est pas trouvée (code 404),
-                // car cela ne doit pas empêcher la suppression du document.
                 if (error.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath} de Storage, mais on continue:`, error);
+                    console.error(`Impossible de supprimer l'image ${product.imagePath}, mais on continue:`, error);
                 }
             }
         }
         
-        // Étape 2: Supprimer le document de la base de données
         await productRef.delete();
         
         revalidatePath('/dashboard/products');
@@ -153,7 +142,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
-         console.error(`Erreur grave dans deleteProductAction pour le produit ${productId}:`, err);
+        console.error(`Erreur grave dans deleteProductAction pour le produit ${productId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
@@ -188,7 +177,6 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
              if (!logoFile.type.startsWith("image/")) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées pour le logo.");
             }
-
             if (currentData?.logoPath) {
                 try {
                     await storage.bucket().file(currentData.logoPath).delete();
@@ -204,7 +192,6 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
             const buffer = Buffer.from(await logoFile.arrayBuffer());
 
             await bucketFile.save(buffer, { metadata: { contentType: logoFile.type } });
-            
             await bucketFile.makePublic();
             logoUrl = bucketFile.publicUrl();
             logoPath = path;
@@ -242,9 +229,9 @@ export async function saveCategoryAction(categoryData: CategoryFormData, userId:
             name: categoryData.name,
         }
 
-        if (categoryId) { // Update
+        if (categoryId) { 
             await docRef.update(dataToSave);
-        } else { // Create
+        } else {
             dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
             await docRef.set(dataToSave);
         }
@@ -271,18 +258,13 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     try {
         const productsSnapshot = await productsQuery.get();
-        
-        // Si des produits existent, les supprimer d'abord
         if (!productsSnapshot.empty) {
             const productDeletions = productsSnapshot.docs.map(doc => {
-                // Utiliser la fonction de suppression de produit déjà existante et fiabilisée
                 return deleteProductAction(doc.id, userId);
             });
-            // Attendre que toutes les suppressions de produits soient terminées
             await Promise.all(productDeletions);
         }
         
-        // Une fois tous les produits associés supprimés, supprimer la catégorie elle-même
         await categoryRef.delete();
 
         revalidatePath('/dashboard/settings');
@@ -322,5 +304,20 @@ export async function saveOrderAction(orderData: OrderFormData, userId: string) 
     } catch (err: any) {
         console.error("Erreur dans saveOrderAction :", err);
         return { error: err.message || "Une erreur inconnue est survenue lors de la création de la commande." };
+    }
+}
+
+export async function updateOrderStatusAction(orderId: string, newStatus: Order['status'], userId: string) {
+    if (!orderId || !newStatus || !userId) {
+        return { error: "Les informations sont incomplètes pour mettre à jour le statut." };
+    }
+
+    try {
+        await updateOrderStatus(userId, orderId, newStatus);
+        revalidatePath('/dashboard');
+        return { success: true };
+    } catch (err: any) {
+        console.error(`Erreur dans updateOrderStatusAction pour la commande ${orderId}:`, err);
+        return { error: "Une erreur est survenue lors de la mise à jour du statut." };
     }
 }
