@@ -10,9 +10,8 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { defineFlow, definePrompt } from 'genkit/ai';
 
-export const GenerateDescriptionInputSchema = z.object({
+const GenerateDescriptionInputSchema = z.object({
   productName: z.string().describe('The name of the product.'),
   categoryName: z.string().describe('The name of the product category.'),
 });
@@ -44,8 +43,10 @@ const generateDescriptionFlow = ai.defineFlow(
     },
     async (input) => {
         const llmResponse = await ai.generate({
-            prompt: descriptionGenerationPrompt,
-            input: input,
+            prompt: {
+                ...descriptionGenerationPrompt,
+                input,
+            },
             config: {
                 temperature: 0.8,
             },
