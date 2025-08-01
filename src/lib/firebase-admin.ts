@@ -3,8 +3,26 @@ import admin from 'firebase-admin';
 import { getApps } from 'firebase-admin/app';
 import fs from 'fs';
 import path from 'path';
-import { Category, CategoryWithProducts, EstablishmentSettings, Product } from './interfaces';
+import { generateSlug } from './utils';
+import { Category, CategoryWithProducts, EstablishmentSettings, Product, Order, OrderItem } from './interfaces';
 
+// --- Type Definitions ---
+type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
+    id?: string, 
+    imageUrl?: string, 
+    imagePath?: string 
+};
+type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
+type OrderFormData = {
+    customerName?: string;
+    deliveryInfo: string;
+    customerPhone?: string;
+    paymentMethod: 'Espèce' | 'Mobile Money';
+    items: OrderItem[];
+};
+
+
+// --- Environment Variable Check ---
 const requiredEnvVars = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   googleAppCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS,
@@ -22,6 +40,8 @@ L'application ne peut pas fonctionner sans elles.`;
   throw new Error(errorMessage);
 }
 
+
+// --- Firebase Admin SDK Initialization ---
 if (getApps().length === 0) {
     try {
         const credentialsPath = path.resolve(process.cwd(), requiredEnvVars.googleAppCredentials!);
@@ -48,12 +68,302 @@ const storage = admin.storage();
 const authAdmin = admin.auth();
 
 
-/**
- * Récupère les données d'un établissement (settings, categories, produits) par son slug.
- * CÔTÉ SERVEUR UNIQUEMENT
- * Retourne des objets Firestore bruts (avec Timestamps).
- */
-export const getMenuDataBySlug = async (slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> => {
+// --- Helper Functions ---
+const isSlugUnique = async (slug: string, currentUserId: string): Promise<boolean> => {
+    const query = db.collection('establishments').where('slug', '==', slug);
+    const snapshot = await query.get();
+    if (snapshot.empty) {
+        return true;
+    }
+    // If a document with this slug exists, check if it's the current user's document
+    return snapshot.docs.every(doc => doc.id === currentUserId);
+}
+
+const toMillis = (timestamp: any): number | null => {
+    if (timestamp && typeof timestamp.toMillis === 'function') {
+        return timestamp.toMillis();
+    }
+    if(typeof timestamp === 'number') return timestamp; // Already serialized
+    return null;
+};
+
+
+// --- Database Functions ---
+
+export const saveProduct = async (formData: FormData, userId: string) => {
+    const imageFile = formData.get('imageFile') as File | null;
+    const productDataJSON = formData.get('productData') as string;
+
+    if (!productDataJSON) return { error: "Les données du produit sont manquantes." };
+    if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
+    
+    let productData: ProductFormData;
+    try {
+        productData = JSON.parse(productDataJSON);
+    } catch(e) {
+        return { error: "Les données du produit sont mal formattées."};
+    }
+
+    const { id } = productData;
+
+    try {
+        let imageUrl = productData.imageUrl || "";
+        let imagePath = productData.imagePath || "";
+
+        if (imageFile && imageFile instanceof File) {
+            if (!imageFile.type.startsWith("image/")) {
+                throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
+            }
+            if (id && imagePath) {
+                 try {
+                    await storage.bucket().file(imagePath).delete();
+                } catch (e: any) {
+                    if (e.code !== 404) { 
+                       console.warn("L'ancienne image n'a pas pu être supprimée :", e.message);
+                    }
+                }
+            }
+            
+            const path = `products/${userId}/${Date.now()}_${imageFile.name}`;
+            const bucketFile = storage.bucket().file(path);
+            const buffer = Buffer.from(await imageFile.arrayBuffer());
+
+            await bucketFile.save(buffer, { metadata: { contentType: imageFile.type } });
+            await bucketFile.makePublic();
+            imageUrl = bucketFile.publicUrl();
+            imagePath = path;
+        }
+
+        const docId = id || db.collection(`establishments/${userId}/products`).doc().id;
+        const docRef = db.doc(`establishments/${userId}/products/${docId}`);
+
+        const dataToSave: any = {
+            ...productData,
+            userId,
+            price: Number(productData.price) || 0,
+            isOutOfStock: productData.isOutOfStock || false,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+        if (imageUrl) dataToSave.imageUrl = imageUrl;
+        if (imagePath) dataToSave.imagePath = imagePath;
+        if (!id) dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
+
+        delete dataToSave.id;
+        
+        await docRef.set(dataToSave, { merge: true });
+        
+        return { success: true, id: docId };
+
+    } catch (err: any) {
+        return { error: err.message || "Une erreur inconnue est survenue." };
+    }
+}
+
+export const deleteProduct = async (productId: string, userId: string) => {
+    if (!productId || !userId) {
+        return { error: "Les informations sont incomplètes pour supprimer le produit." };
+    }
+    
+    const productRef = db.doc(`establishments/${userId}/products/${productId}`);
+
+    try {
+        const productSnap = await productRef.get();
+        if (!productSnap.exists) {
+            return { success: true };
+        }
+        const product = productSnap.data() as Product;
+
+        if (product.imagePath) {
+            try {
+                await storage.bucket().file(product.imagePath).delete();
+            } catch (error: any) {
+                if (error.code !== 404) {
+                    console.error(`Impossible de supprimer l'image ${product.imagePath}, mais on continue:`, error);
+                }
+            }
+        }
+        
+        await productRef.delete();
+
+        return { success: true };
+
+    } catch (err: any) {
+        return { error: "Une erreur est survenue lors de la suppression du produit." };
+    }
+}
+
+export async function saveEstablishmentSettings(formData: FormData, userId: string) {
+    const settingsJSON = formData.get('settings') as string;
+    const logoFile = formData.get('logoFile') as File | null;
+    
+    if (!settingsJSON) return { error: "Les données des paramètres sont manquantes." };
+    if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
+
+    let settingsData: Omit<EstablishmentSettings, 'logoUrl' | 'logoPath' | 'slug'>;
+    try {
+        settingsData = JSON.parse(settingsJSON);
+    } catch(e) {
+        return { error: "Les données des paramètres sont mal formattées."};
+    }
+
+    try {
+        const docRef = db.doc(`establishments/${userId}`);
+        const docSnap = await docRef.get();
+        const currentData = docSnap.exists ? docSnap.data() as EstablishmentSettings : null;
+
+        let logoUrl = currentData?.logoUrl || "";
+        let logoPath = currentData?.logoPath || "";
+        let newSlug = currentData?.slug || "";
+
+        if (settingsData.name && currentData?.name !== settingsData.name) {
+            let baseSlug = generateSlug(settingsData.name);
+            let potentialSlug = baseSlug;
+            let counter = 1;
+            while (!(await isSlugUnique(potentialSlug, userId))) {
+                potentialSlug = `${baseSlug}-${counter}`;
+                counter++;
+            }
+            newSlug = potentialSlug;
+        } else if (!currentData?.slug && settingsData.name) {
+            newSlug = generateSlug(settingsData.name);
+        }
+
+        if (logoFile && logoFile instanceof File) {
+             if (!logoFile.type.startsWith("image/")) {
+                throw new Error("Format de fichier non supporté. Seules les images sont autorisées pour le logo.");
+            }
+            if (currentData?.logoPath) {
+                try {
+                    await storage.bucket().file(currentData.logoPath).delete();
+                } catch (e: any) {
+                     if (e.code !== 404) console.warn("L'ancien logo n'a pas pu être supprimé :", e);
+                }
+            }
+            
+            const path = `logos/${userId}/${Date.now()}_${logoFile.name}`;
+            const bucketFile = storage.bucket().file(path);
+            const buffer = Buffer.from(await logoFile.arrayBuffer());
+
+            await bucketFile.save(buffer, { metadata: { contentType: logoFile.type } });
+            await bucketFile.makePublic();
+            logoUrl = bucketFile.publicUrl();
+            logoPath = path;
+        }
+
+        const dataToSave: Partial<EstablishmentSettings> = {
+            ...settingsData,
+            logoUrl,
+            logoPath,
+            slug: newSlug,
+        };
+
+        await docRef.set(dataToSave, { merge: true });
+
+        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug, oldSlug: currentData?.slug };
+
+    } catch (err: any) {
+        return { error: err.message || "Une erreur inconnue est survenue." };
+    }
+}
+
+export async function saveCategory(categoryData: CategoryFormData, userId: string, categoryId?: string) {
+    if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
+    if (!categoryData.name?.trim()) return { error: "Le nom de la catégorie ne peut pas être vide." };
+
+    const docId = categoryId || db.collection(`establishments/${userId}/categories`).doc().id;
+    const docRef = db.doc(`establishments/${userId}/categories/${docId}`);
+
+    try {
+        const dataToSave: any = { name: categoryData.name };
+
+        if (categoryId) { 
+            await docRef.update(dataToSave);
+        } else {
+            dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
+            await docRef.set(dataToSave);
+        }
+        
+        return { success: true, id: docId };
+
+    } catch (err: any) {
+        return { error: err.message || "Une erreur inconnue est survenue." };
+    }
+}
+
+export async function deleteCategory(categoryId: string, userId: string) {
+    if (!categoryId || !userId) return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+
+    const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
+    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
+
+    try {
+        const batch = db.batch();
+        const productsSnapshot = await productsQuery.get();
+
+        if (!productsSnapshot.empty) {
+            const imageDeletionPromises: Promise<any>[] = [];
+            productsSnapshot.docs.forEach(doc => {
+                const product = doc.data() as Product;
+                if (product.imagePath) {
+                    const imageRef = storage.bucket().file(product.imagePath);
+                    imageDeletionPromises.push(imageRef.delete().catch(err => {
+                        if (err.code !== 404) console.error(`Failed to delete image ${product.imagePath}:`, err);
+                    }));
+                }
+                batch.delete(doc.ref);
+            });
+            await Promise.all(imageDeletionPromises);
+        }
+        
+        batch.delete(categoryRef);
+        await batch.commit();
+
+        return { success: true };
+
+    } catch (err: any) {
+        return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
+    }
+}
+
+export async function saveOrder(orderData: OrderFormData, userId: string) {
+    if (!userId) return { error: "ID de l'établissement manquant." };
+    if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
+    if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
+
+    const total = orderData.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const docRef = db.collection(`establishments/${userId}/orders`).doc();
+
+    const newOrder: Omit<Order, 'id'> = {
+        ...orderData,
+        userId,
+        total,
+        status: 'pending',
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    try {
+        await docRef.set(newOrder);
+        return { success: true, orderId: docRef.id };
+    } catch (err: any) {
+        return { error: err.message || "Une erreur inconnue est survenue lors de la création de la commande." };
+    }
+}
+
+export async function updateOrderStatus(orderId: string, newStatus: Order['status'], userId: string) {
+    if (!orderId || !newStatus || !userId) {
+        return { error: "Les informations sont incomplètes pour mettre à jour le statut." };
+    }
+
+    const orderRef = db.doc(`establishments/${userId}/orders/${orderId}`);
+    try {
+        await orderRef.update({ status: newStatus });
+        return { success: true };
+    } catch (err: any) {
+        return { error: "Une erreur est survenue lors de la mise à jour du statut." };
+    }
+}
+
+export async function getMenuDataBySlug(slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> {
     if (!slug) return { settings: null, categories: [], userId: null };
 
     const establishmentsRef = db.collection("establishments");
@@ -68,17 +378,14 @@ export const getMenuDataBySlug = async (slug: string): Promise<{ settings: Estab
     const userId = establishmentDoc.id;
     const settings = establishmentDoc.data() as EstablishmentSettings;
 
-    // Récupérer les catégories
     const categoriesCol = db.collection(`establishments/${userId}/categories`).orderBy("createdAt", "asc");
     const categoriesSnapshot = await categoriesCol.get();
     const categoriesData = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
     
-    // Récupérer les produits
     const productsCol = db.collection(`establishments/${userId}/products`).orderBy("createdAt", "asc");
     const productsSnapshot = await productsCol.get();
     const productsData = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
-    // Grouper les produits par catégorie
     const categoryMap = new Map<string, Product[]>();
     productsData.forEach(p => {
         if (!categoryMap.has(p.categoryId)) {
@@ -95,6 +402,43 @@ export const getMenuDataBySlug = async (slug: string): Promise<{ settings: Estab
     return { settings, categories: categoriesWithProducts, userId };
 };
 
+export async function getSerializableMenuDataBySlug(slug: string) {
+    const { settings, categories, userId } = await getMenuDataBySlug(slug);
+
+    if (!settings || !userId) {
+        return { settings: null, categories: [], userId: null };
+    }
+
+    const serializableSettings = { ...settings };
+    const serializableCategories = categories.map(category => ({
+        ...category,
+        createdAt: toMillis(category.createdAt),
+        products: category.products.map(product => ({
+            ...product,
+            createdAt: toMillis(product.createdAt),
+            updatedAt: toMillis(product.updatedAt)
+        }))
+    }));
+    
+    return { 
+        settings: serializableSettings, 
+        categories: serializableCategories, 
+        userId 
+    };
+}
+
+export async function getEstablishmentSlug(userId: string): Promise<string | null> {
+    try {
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        if (establishmentSnap.exists) {
+            return establishmentSnap.data()?.slug || null;
+        }
+        return null;
+    } catch (error) {
+        console.error("Erreur pour récupérer le slug:", error);
+        return null;
+    }
+}
 
 export { 
   admin,
@@ -102,5 +446,3 @@ export {
   storage, 
   authAdmin 
 };
-
-    

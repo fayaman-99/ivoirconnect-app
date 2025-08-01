@@ -3,23 +3,10 @@ import { doc, getDoc, setDoc, collection, getDocs, query, orderBy } from "fireba
 import { getFirestore } from "firebase/firestore";
 import { app } from "./firebase";
 import { EstablishmentSettings, Category, Product, CategoryWithProducts } from "./interfaces";
+import { generateSlug } from "./utils";
 
 const db = getFirestore(app);
 
-const generateSlug = (name: string) => {
-    if (!name) return '';
-    return name
-        .toLowerCase()
-        .trim()
-        .replace(/[éèêë]/g, 'e')
-        .replace(/[àâä]/g, 'a')
-        .replace(/[ôö]/g, 'o')
-        .replace(/[ùûü]/g, 'u')
-        .replace(/[ç]/g, 'c')
-        .replace(/[^a-z0-9\s-]/g, '')
-        .replace(/\s+/g, '-')
-        .replace(/-+/g, '-');
-}
 
 export const createInitialEstablishment = async (userId: string): Promise<EstablishmentSettings> => {
     const docRef = doc(db, "establishments", userId);
@@ -89,3 +76,4 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
 
     return result;
 };
+

@@ -2,17 +2,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Order, OrderItem } from "./interfaces";
+import { Order } from "./interfaces";
 import { 
-    saveProduct, 
+    saveProduct as saveProductDb, 
     deleteProduct as deleteProductFromDb, 
-    saveEstablishmentSettings, 
-    saveCategory, 
+    saveEstablishmentSettings as saveEstablishmentSettingsDb, 
+    saveCategory as saveCategoryDb, 
     deleteCategory as deleteCategoryFromDb,
-    saveOrder,
-    updateOrderStatus,
+    saveOrder as saveOrderDb,
+    updateOrderStatus as updateOrderStatusDb,
     getEstablishmentSlug
-} from "./server-database";
+} from "./firebase-admin";
 
 export type CategoryFormData = { name: string };
 export type OrderFormData = {
@@ -20,17 +20,26 @@ export type OrderFormData = {
     deliveryInfo: string;
     customerPhone?: string;
     paymentMethod: 'Espèce' | 'Mobile Money';
-    items: OrderItem[];
+    items: {
+        productId: string;
+        name: string;
+        quantity: number;
+        price: number;
+    }[];
 };
 
+async function revalidatePublicMenu(userId: string) {
+    const slug = await getEstablishmentSlug(userId);
+    if (slug) {
+        revalidatePath(`/menu/${slug}`);
+    }
+}
+
 export async function saveProductAction(formData: FormData, userId: string) {
-    const result = await saveProduct(formData, userId);
+    const result = await saveProductDb(formData, userId);
     if(result.success) {
         revalidatePath('/dashboard/products');
-        const slug = await getEstablishmentSlug(userId);
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
+        await revalidatePublicMenu(userId);
     }
     return result;
 }
@@ -39,16 +48,13 @@ export async function deleteProductAction(productId: string, userId: string) {
     const result = await deleteProductFromDb(productId, userId);
     if(result.success) {
         revalidatePath('/dashboard/products');
-        const slug = await getEstablishmentSlug(userId);
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
+        await revalidatePublicMenu(userId);
     }
     return result;
 }
 
 export async function saveEstablishmentSettingsAction(formData: FormData, userId: string) {
-     const result = await saveEstablishmentSettings(formData, userId);
+     const result = await saveEstablishmentSettingsDb(formData, userId);
      if(result.success) {
         revalidatePath('/dashboard/settings');
         if (result.oldSlug) {
@@ -62,14 +68,11 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
 }
 
 export async function saveCategoryAction(categoryData: CategoryFormData, userId: string, categoryId?: string) {
-    const result = await saveCategory(categoryData, userId, categoryId);
+    const result = await saveCategoryDb(categoryData, userId, categoryId);
      if(result.success) {
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        const slug = await getEstablishmentSlug(userId);
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
+        await revalidatePublicMenu(userId);
      }
      return result;
 }
@@ -79,25 +82,19 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
     if(result.success) {
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        const slug = await getEstablishmentSlug(userId);
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
+        await revalidatePublicMenu(userId);
     }
     return result;
 }
 
 export async function saveOrderAction(orderData: OrderFormData, userId: string) {
-    const result = await saveOrder(orderData, userId);
-    if(result.success) {
-        // La revalidation pour les commandes est gérée par le listener en temps réel sur le dashboard,
-        // donc un revalidatePath n'est pas strictement nécessaire ici, mais peut être ajouté si besoin.
-    }
+    const result = await saveOrderDb(orderData, userId);
+    // Pas de revalidation nécessaire, le dashboard utilise un listener temps réel.
     return result;
 }
 
 export async function updateOrderStatusAction(orderId: string, newStatus: Order['status'], userId: string) {
-    const result = await updateOrderStatus(orderId, newStatus, userId);
+    const result = await updateOrderStatusDb(orderId, newStatus, userId);
      if(result.success) {
         revalidatePath('/dashboard');
     }
