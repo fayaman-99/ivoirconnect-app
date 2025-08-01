@@ -2,7 +2,7 @@
 'use server';
 /**
  * @fileOverview Flux Genkit pour la génération de descriptions de produits.
- * Cette version utilise un appel direct et explicite à `ai.generate` et passe
+ * Cette version utilise un appel direct et explicite à `ai.generate` en passant
  * l'ID du modèle en tant que chaîne de caractères pour une fiabilité maximale.
  */
 import { ai } from '@/ai/genkit';
