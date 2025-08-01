@@ -7,8 +7,9 @@
  * consistently configured and easily accessible.
  */
 
-import {genkit} from 'genkit';
+import {genkit, configureGenkit} from '@genkit-ai/ai';
 import {googleAI} from '@genkit-ai/googleai';
+import { z } from 'zod';
 
 // Initialize the Genkit platform with the Google AI plugin.
 // This makes Google's generative AI models, like Gemini, available for use.
