@@ -149,10 +149,12 @@ export async function deleteProductAction(productId: string, userId: string) {
         }
         const product = productSnap.data() as Product;
 
+        // Utiliser imagePath pour la suppression, pas imageUrl
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
+                // Si le fichier n'existe pas, on ne lance pas d'erreur, on continue.
                 if (error.code !== 404) {
                     console.error(`Impossible de supprimer l'image ${product.imagePath}, mais on continue:`, error);
                 }
@@ -327,19 +329,39 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
     const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
 
     try {
+        const batch = db.batch();
+
+        // 1. Suppression des produits et de leurs images
         const productsSnapshot = await productsQuery.get();
         if (!productsSnapshot.empty) {
-            const productDeletions = productsSnapshot.docs.map(doc => {
-                return deleteProductAction(doc.id, userId);
+            const imageDeletionPromises: Promise<any>[] = [];
+
+            productsSnapshot.docs.forEach(doc => {
+                const product = doc.data() as Product;
+                // Ajouter la suppression de l'image aux promesses
+                if (product.imagePath) {
+                    const imageRef = storage.bucket().file(product.imagePath);
+                    imageDeletionPromises.push(imageRef.delete().catch(err => {
+                        // On ne bloque pas si l'image n'existe pas, on log l'erreur pour les autres cas
+                        if (err.code !== 404) console.error(`Failed to delete image ${product.imagePath}:`, err);
+                    }));
+                }
+                // Ajouter la suppression du document produit au batch
+                batch.delete(doc.ref);
             });
-            await Promise.all(productDeletions);
+            // Attendre que toutes les suppressions d'images soient terminées
+            await Promise.all(imageDeletionPromises);
         }
         
-        await categoryRef.delete();
+        // 2. Suppression de la catégorie
+        batch.delete(categoryRef);
+
+        // 3. Exécuter le batch
+        await batch.commit();
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        // Revalidate menu path using slug
+        
         const establishmentSnap = await db.doc(`establishments/${userId}`).get();
         const slug = establishmentSnap.data()?.slug;
         if (slug) {

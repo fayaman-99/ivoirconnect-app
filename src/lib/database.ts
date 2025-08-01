@@ -4,9 +4,7 @@ import {
   getFirestore
 } from "firebase/firestore";
 import { app } from "./firebase"; // client-side firebase
-import {
-  getMenuDataBySlug as getMenuDataBySlugAdmin
-} from "./firebase-admin";
+import { getMenuDataBySlug as getMenuDataBySlugAdmin } from "./firebase-admin";
 
 // Get client-side instances
 const db = getFirestore(app);

@@ -1,8 +1,7 @@
 
-"use client"
-
 import { useState, useMemo, useEffect } from 'react';
-import { getMenuDataBySlug, CategoryWithProducts, Product, EstablishmentSettings } from "@/lib/database";
+import { CategoryWithProducts, Product, EstablishmentSettings } from "@/lib/database";
+import { getMenuDataBySlug } from '@/lib/firebase-admin';
 import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { notFound } from "next/navigation";
@@ -46,6 +45,7 @@ interface MenuClientContentProps {
 
 // --- Composant Client pour l'interactivité ---
 function MenuClientContent({ settings, initialCategories, establishmentId }: MenuClientContentProps) {
+  "use client"
   // --- États ---
   const [categoriesAndProducts, setCategoriesAndProducts] = useState<CategoryWithProducts[]>(initialCategories);
   const [cart, setCart] = useState<CartItem[]>([]);
