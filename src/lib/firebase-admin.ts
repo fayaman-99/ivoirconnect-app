@@ -3,7 +3,7 @@ import admin from 'firebase-admin';
 import { getApps } from 'firebase-admin/app';
 import fs from 'fs';
 import path from 'path';
-import { Category, CategoryWithProducts, EstablishmentSettings, Product } from './database';
+import { Category, CategoryWithProducts, EstablishmentSettings, Product } from './interfaces';
 
 const requiredEnvVars = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,

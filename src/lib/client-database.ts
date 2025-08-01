@@ -2,7 +2,7 @@
 import { doc, getDoc, setDoc, collection, getDocs, query, where, orderBy, updateDoc } from "firebase/firestore";
 import { getFirestore } from "firebase/firestore";
 import { app } from "./firebase";
-import { EstablishmentSettings, Category, Product, CategoryWithProducts, Order } from "./database";
+import { EstablishmentSettings, Category, Product, CategoryWithProducts, Order } from "./interfaces";
 
 // Get client-side instances
 const db = getFirestore(app);
@@ -153,4 +153,3 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
     const orderRef = doc(db, "establishments", userId, "orders", orderId);
     await updateDoc(orderRef, { status });
 };
-

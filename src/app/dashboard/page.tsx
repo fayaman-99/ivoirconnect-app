@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useAuth } from "@/lib/auth"
-import { Order } from "@/lib/database"
+import { Order } from "@/lib/interfaces"
 import { updateOrderStatusAction } from "@/lib/actions"
 import {
   Table,
