@@ -34,12 +34,16 @@ L'application ne peut pas fonctionner sans elles.`;
 
 if (getApps().length === 0) {
     try {
+      // Nettoie la clé privée : supprime les guillemets et remplace les sauts de ligne
+      const privateKey = requiredEnvVars.privateKey!
+        .replace(/^"(.*)"$/, '$1') // Supprime les guillemets de début et de fin
+        .replace(/\\n/g, '\n');    // Remplace les caractères d'échappement par des sauts de ligne
+
       admin.initializeApp({
         credential: cert({
           projectId: requiredEnvVars.projectId,
           clientEmail: requiredEnvVars.clientEmail,
-          // Remplacer les caractères d'échappement par des sauts de ligne
-          privateKey: requiredEnvVars.privateKey!.replace(/\\n/g, '\n'),
+          privateKey: privateKey,
         }),
         storageBucket: requiredEnvVars.storageBucket,
       });
