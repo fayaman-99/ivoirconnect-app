@@ -69,7 +69,6 @@ if (getApps().length === 0) {
 
 const db = admin.firestore();
 const storage = admin.storage();
-const authAdmin = admin.auth();
 
 
 // --- Helper Functions ---
@@ -81,15 +80,6 @@ const isSlugUnique = async (slug: string, currentUserId: string): Promise<boolea
     }
     return snapshot.docs.every(doc => doc.id === currentUserId);
 }
-
-const toMillis = (timestamp: any): number | null => {
-    if (timestamp && typeof timestamp.toMillis === 'function') {
-        return timestamp.toMillis();
-    }
-    if(typeof timestamp === 'number') return timestamp;
-    return null;
-};
-
 
 // --- Database Functions ---
 
@@ -366,69 +356,6 @@ export async function updateOrderStatus(orderId: string, newStatus: Order['statu
     }
 }
 
-export async function getMenuDataBySlug(slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> {
-    if (!slug) return { settings: null, categories: [], userId: null };
-
-    const establishmentsRef = db.collection("establishments");
-    const q = establishmentsRef.where("slug", "==", slug);
-    const querySnapshot = await q.get();
-
-    if (querySnapshot.empty) {
-        return { settings: null, categories: [], userId: null };
-    }
-
-    const establishmentDoc = querySnapshot.docs[0];
-    const userId = establishmentDoc.id;
-    const settings = establishmentDoc.data() as EstablishmentSettings;
-
-    const categoriesCol = db.collection(`establishments/${userId}/categories`).orderBy("createdAt", "asc");
-    const categoriesSnapshot = await categoriesCol.get();
-    const categoriesData = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
-    
-    const productsCol = db.collection(`establishments/${userId}/products`).orderBy("createdAt", "asc");
-    const productsSnapshot = await productsCol.get();
-    const productsData = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-
-    const categoryMap = new Map<string, Product[]>();
-    productsData.forEach(p => {
-        if (!categoryMap.has(p.categoryId)) {
-            categoryMap.set(p.categoryId, []);
-        }
-        categoryMap.get(p.categoryId)!.push(p);
-    });
-    
-    const categoriesWithProducts: CategoryWithProducts[] = categoriesData.map(cat => ({
-        ...cat,
-        products: categoryMap.get(cat.id) || []
-    }));
-
-    return { settings, categories: categoriesWithProducts, userId };
-};
-
-export async function getSerializableMenuDataBySlug(slug: string) {
-    const { settings, categories, userId } = await getMenuDataBySlug(slug);
-
-    if (!settings || !userId) {
-        return { settings: null, categories: [], userId: null };
-    }
-
-    const serializableSettings = { ...settings };
-    const serializableCategories = categories.map(category => ({
-        ...category,
-        createdAt: toMillis(category.createdAt),
-        products: category.products.map(product => ({
-            ...product,
-            createdAt: toMillis(product.createdAt),
-            updatedAt: toMillis(product.updatedAt)
-        }))
-    }));
-    
-    return { 
-        settings: serializableSettings, 
-        categories: serializableCategories, 
-        userId 
-    };
-}
 
 export async function getEstablishmentSlug(userId: string): Promise<string | null> {
     try {
@@ -456,13 +383,5 @@ export async function saveContactRequest(data: ContactFormData) {
         throw new Error("Impossible d'enregistrer la demande de contact.");
     }
 }
-
-
-export { 
-  admin,
-  db, 
-  storage, 
-  authAdmin 
-};
 
     

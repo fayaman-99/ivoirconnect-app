@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { MenuClientContent } from '@/components/MenuClientContent';
-import { getSerializableMenuDataBySlug } from "@/lib/firebase-admin";
+import { getMenuDataBySlug, getSerializableMenuDataBySlug } from "@/lib/server-database";
 
 type MenuPageProps = {
   params: {
@@ -20,3 +20,15 @@ export default async function MenuPage({ params }: MenuPageProps) {
     // en lui passant les données déjà sérialisées.
     return <MenuClientContent settings={settings} initialCategories={categories} establishmentId={userId} />;
 }
+
+
+// --- Helper Functions ---
+const toMillis = (timestamp: any): number | null => {
+    if (timestamp && typeof timestamp.toMillis === 'function') {
+        return timestamp.toMillis();
+    }
+    if(typeof timestamp === 'number') return timestamp;
+    return null;
+};
+
+    
