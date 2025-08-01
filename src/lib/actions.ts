@@ -5,7 +5,6 @@
 import { revalidatePath } from "next/cache";
 import { admin, db, storage } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./database";
-import { WriteBatch } from "firebase-admin/firestore";
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -272,20 +271,18 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     try {
         const productsSnapshot = await productsQuery.get();
-        if (productsSnapshot.empty) {
-            // No products, just delete the category
-            await categoryRef.delete();
-            revalidatePath('/dashboard/settings');
-            revalidatePath('/dashboard/products');
-            revalidatePath(`/menu/${userId}`);
-            return { success: true };
+        
+        // Si des produits existent, les supprimer d'abord
+        if (!productsSnapshot.empty) {
+            const productDeletions = productsSnapshot.docs.map(doc => {
+                // Utiliser la fonction de suppression de produit déjà existante et fiabilisée
+                return deleteProductAction(doc.id, userId);
+            });
+            // Attendre que toutes les suppressions de produits soient terminées
+            await Promise.all(productDeletions);
         }
         
-        // Products exist, delete them first
-        const productDeletions = productsSnapshot.docs.map(doc => deleteProductAction(doc.id, userId));
-        await Promise.all(productDeletions);
-
-        // Finally, delete the category itself
+        // Une fois tous les produits associés supprimés, supprimer la catégorie elle-même
         await categoryRef.delete();
 
         revalidatePath('/dashboard/settings');
@@ -296,9 +293,10 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     } catch (err: any) {
         console.error(`Erreur grave dans deleteCategoryAction pour la catégorie ${categoryId}:`, err);
-        return { error: "Une erreur est survenue lors de la suppression de la catégorie." };
+        return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
     }
 }
+
 
 export async function saveOrderAction(orderData: OrderFormData, userId: string) {
     if (!userId) return { error: "ID de l'établissement manquant." };
