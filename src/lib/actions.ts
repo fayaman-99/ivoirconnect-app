@@ -414,7 +414,7 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
     }
 }
 
-export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean, error?: string }> {
+export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean; error?: string }> {
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
