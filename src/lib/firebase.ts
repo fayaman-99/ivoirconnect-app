@@ -11,13 +11,22 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+// Vérification cruciale avant l'initialisation côté client
+const missingClientEnvVars = Object.entries(firebaseConfig)
+  .filter(([, value]) => !value)
+  .map(([key]) => key);
+
+if (missingClientEnvVars.length > 0) {
+  const errorMessage = `--- ERREUR DE CONFIGURATION CLIENT FIREBASE ---
+Les variables d'environnement suivantes sont manquantes pour le client :
+- ${missingClientEnvVars.join('\n- ')}
+Veuillez les ajouter à votre fichier .env.local. L'application ne peut pas communiquer avec Firebase sans elles.`;
+   throw new Error(errorMessage);
+}
+
+
 // Initialize Firebase for the CLIENT
 let app: FirebaseApp;
-
-// Vérification cruciale avant l'initialisation
-if (!firebaseConfig.apiKey) {
-  throw new Error("Clé API Firebase manquante. Veuillez vérifier vos variables d'environnement (NEXT_PUBLIC_FIREBASE_API_KEY).");
-}
 
 if (!getApps().length) {
     app = initializeApp(firebaseConfig);

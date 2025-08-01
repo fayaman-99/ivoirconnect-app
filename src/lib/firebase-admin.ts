@@ -4,77 +4,63 @@
 import admin from 'firebase-admin';
 import { getApps, cert } from 'firebase-admin/app';
 
-// --- Configuration des variables d'environnement requises ---
+// --- Configuration et validation des variables d'environnement requises ---
+
 const requiredEnvVars = {
-  // Côté Client, mais requis pour l'initialisation du bucket
-  NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  // Côté Serveur (Admin SDK)
-  FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL,
-  FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  privateKey: process.env.FIREBASE_PRIVATE_KEY,
 };
 
 const missingEnvVars = Object.entries(requiredEnvVars)
   .filter(([, value]) => !value)
   .map(([key]) => key);
 
-// --- Initialisation de Firebase Admin ---
-if (getApps().length === 0) {
-  if (missingEnvVars.length > 0) {
-    const errorMessage = `--- VARIABLES D'ENVIRONNEMENT FIREBASE MANQUANTES ---
-Veuillez vérifier et définir les variables suivantes dans votre fichier .env.local :
+// --- Point de rupture : Si une variable manque, on arrête TOUT avec une erreur claire ---
+
+if (missingEnvVars.length > 0) {
+  const errorMessage = `--- ERREUR CRITIQUE: VARIABLES D'ENVIRONNEMENT FIREBASE MANQUANTES ---
+Le serveur n'a pas pu démarrer car les variables suivantes ne sont pas définies dans votre fichier .env.local :
 - ${missingEnvVars.join('\n- ')}
-Les fonctionnalités back-end (actions serveur) sont désactivées.`;
-    
-    // En développement, on affiche une erreur claire.
-    if (process.env.NODE_ENV !== 'production') {
-        console.error(errorMessage);
-    }
-    // En production, on log une erreur plus simple pour ne pas exposer de détails.
-    else {
-        console.error("Erreur de configuration du serveur Firebase. Contactez l'administrateur.");
-    }
-  } else {
+
+Veuillez consulter la documentation ou le fichier README pour savoir comment les obtenir.
+L'application ne peut pas fonctionner sans elles.`;
+
+  throw new Error(errorMessage);
+}
+
+// --- Initialisation de Firebase Admin ---
+
+if (getApps().length === 0) {
     try {
       admin.initializeApp({
         credential: cert({
-          projectId: requiredEnvVars.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-          clientEmail: requiredEnvVars.FIREBASE_CLIENT_EMAIL,
+          projectId: requiredEnvVars.projectId,
+          clientEmail: requiredEnvVars.clientEmail,
           // Remplacer les caractères d'échappement par des sauts de ligne
-          privateKey: requiredEnvVars.FIREBASE_PRIVATE_KEY!.replace(/\\n/g, '\n'),
+          privateKey: requiredEnvVars.privateKey!.replace(/\\n/g, '\n'),
         }),
-        storageBucket: requiredEnvVars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+        storageBucket: requiredEnvVars.storageBucket,
       });
+      console.log("Firebase Admin SDK initialisé avec succès.");
     } catch (error: any) {
       console.error("Erreur critique d'initialisation de Firebase Admin:", error.message);
+      // On propage l'erreur pour arrêter le processus si l'initialisation échoue
+      throw new Error("L'initialisation de Firebase Admin a échoué. Vérifiez la validité de vos clés dans .env.local.");
     }
-  }
 }
 
-// --- Exportations sécurisées des instances Firebase ---
-// Ces fonctions lèveront une erreur si l'initialisation a échoué.
+// --- Exportations des instances Firebase Admin ---
+// Ces fonctions sont maintenant garanties de fonctionner si le code a passé le point de rupture.
 
-const dbInstance = getApps().length ? admin.firestore() : null;
-const storageInstance = getApps().length ? admin.storage() : null;
-const authAdminInstance = getApps().length ? admin.auth() : null;
+const db = admin.firestore();
+const storage = admin.storage();
+const authAdmin = admin.auth();
 
-function getDb() {
-  if (!dbInstance) throw new Error("Firestore n'est pas initialisé. Vérifiez vos variables d'environnement.");
-  return dbInstance;
-}
-
-function getStorage() {
-  if (!storageInstance) throw new Error("Storage n'est pas initialisé. Vérifiez vos variables d'environnement.");
-  return storageInstance;
-}
-
-function getAuthAdmin() {
-  if (!authAdminInstance) throw new Error("Auth Admin n'est pas initialisé. Vérifiez vos variables d'environnement.");
-  return authAdminInstance;
-}
 
 export { 
-  getDb as db, 
-  getStorage as storage, 
-  getAuthAdmin as authAdmin 
+  db, 
+  storage, 
+  authAdmin 
 };
