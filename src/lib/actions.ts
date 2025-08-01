@@ -157,29 +157,27 @@ export async function deleteProductAction(productId: string, userId: string) {
     if (!productId || !userId) {
         return { error: "Informations manquantes pour la suppression." };
     }
-
+    
     const productRef = db.doc(`establishments/${userId}/products/${productId}`);
 
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
-            console.log(`Produit ${productId} non trouvé. Suppression annulée.`);
-            // Si le produit n'existe plus, on revalide au cas où et on retourne un succès.
-            revalidatePath('/dashboard/products', 'page');
-            await revalidatePublicMenu(userId);
+            console.warn(`Produit ${productId} non trouvé pour la suppression.`);
+            // Le produit n'existe déjà plus, l'opération est un succès du point de vue de l'utilisateur.
             return { success: true };
         }
 
         const product = productSnap.data() as Product;
 
-        // Étape 1 : Supprimer l'image associée du Storage, si elle existe.
+        // Étape 1 : Supprimer l'image du Storage si elle existe.
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
                 // Ne pas bloquer la suppression si l'image n'est pas trouvée (code 404).
                 if (error.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath}. On continue quand même.`, error);
+                    console.error(`Impossible de supprimer l'image ${product.imagePath}, mais la suppression du produit continue.`, error);
                 }
             }
         }
@@ -194,7 +192,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
-        console.error(`[DELETE_PRODUCT_ERROR] Erreur lors de la suppression du produit ${productId}:`, err);
+        console.error(`[DELETE_PRODUCT_ERROR] pour le produit ${productId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
@@ -319,31 +317,36 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
 }
 
 export async function deleteCategoryAction(categoryId: string, userId: string) {
-    if (!categoryId || !userId) return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+    if (!categoryId || !userId) {
+        return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+    }
 
     const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
     const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
 
     try {
-        const batch = db.batch();
         const productsSnapshot = await productsQuery.get();
+        const batch = db.batch();
 
-        if (!productsSnapshot.empty) {
-            const imageDeletionPromises: Promise<any>[] = [];
-            productsSnapshot.docs.forEach(doc => {
-                const product = doc.data() as Product;
-                if (product.imagePath) {
-                    const imageRef = storage.bucket().file(product.imagePath);
-                    imageDeletionPromises.push(imageRef.delete().catch(err => {
-                        if (err.code !== 404) console.error(`Failed to delete image ${product.imagePath}:`, err);
-                    }));
+        // Pour chaque produit, supprimer l'image associée puis ajouter la suppression du document au batch.
+        for (const doc of productsSnapshot.docs) {
+            const product = doc.data() as Product;
+            if (product.imagePath) {
+                try {
+                    await storage.bucket().file(product.imagePath).delete();
+                } catch (error: any) {
+                     if (error.code !== 404) {
+                        console.error(`Impossible de supprimer l'image ${product.imagePath}, mais la suppression continue.`, error);
+                    }
                 }
-                batch.delete(doc.ref);
-            });
-            await Promise.all(imageDeletionPromises);
+            }
+            batch.delete(doc.ref); // Ajouter la suppression du produit au batch
         }
         
+        // Ajouter la suppression de la catégorie au batch
         batch.delete(categoryRef);
+        
+        // Exécuter toutes les suppressions de documents en une seule fois
         await batch.commit();
 
         revalidatePath('/dashboard/settings', 'page');
@@ -353,7 +356,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
-        console.error("[DELETE_CATEGORY_ERROR]", err);
+        console.error(`[DELETE_CATEGORY_ERROR] pour la catégorie ${categoryId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
     }
 }
