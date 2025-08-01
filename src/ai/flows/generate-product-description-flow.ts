@@ -7,6 +7,8 @@
  */
 import { ai } from '@/ai/genkit';
 import { GenerateDescriptionInput } from '@/lib/interfaces';
+import { geminiPro } from '@genkit-ai/googleai';
+
 
 /**
  * Génère une description de produit en utilisant un appel direct à l'API Genkit.
@@ -29,7 +31,7 @@ Description générée :`;
   // Appel direct et explicite à `ai.generate` avec l'ID du modèle correct.
   // C'est la méthode la plus robuste pour éviter les erreurs de référence de modèle.
   const llmResponse = await ai.generate({
-    model: 'gemini-1.5-flash', // Utilisation de l'identifiant de modèle fourni par l'utilisateur
+    model: 'gemini-pro',
     prompt: prompt,
     config: {
         // Optionnel: vous pouvez ajouter une configuration de température ici si besoin
