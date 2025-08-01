@@ -26,10 +26,10 @@ Catégorie : ${categoryName}
 
 Description générée :`;
 
-  // Appel direct et explicite à `ai.generate` avec l'ID du modèle en chaîne de caractères.
+  // Appel direct et explicite à `ai.generate` avec l'ID du modèle correct.
   // C'est la méthode la plus robuste pour éviter les erreurs de référence de modèle.
   const llmResponse = await ai.generate({
-    model: 'gemini-pro',
+    model: 'gemini-1.5-flash', // Utilisation du bon identifiant de modèle fourni par l'utilisateur
     prompt: prompt,
     config: {
         // Optionnel: vous pouvez ajouter une configuration de température ici si besoin
