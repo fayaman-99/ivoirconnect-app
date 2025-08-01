@@ -29,7 +29,7 @@ Description générée :`;
   // Appel direct et explicite à `ai.generate` avec l'ID du modèle en chaîne de caractères.
   // C'est la méthode la plus robuste pour éviter les erreurs de référence de modèle.
   const llmResponse = await ai.generate({
-    model: 'googleai/gemini-pro',
+    model: 'gemini-pro', // Correction de l'identifiant du modèle
     prompt: prompt,
     config: {
         // Optionnel: vous pouvez ajouter une configuration de température ici si besoin
