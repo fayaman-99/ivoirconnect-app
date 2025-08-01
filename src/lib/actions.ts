@@ -282,7 +282,8 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
         return { success: true };
 
-    } catch (err: any) {
+    } catch (err: any)
+     {
         console.error("Erreur dans deleteCategoryAction :", err);
         return { error: err.message || "Une erreur inconnue est survenue lors de la suppression." };
     }
