@@ -42,8 +42,9 @@ const statusColors: Record<OrderStatus, string> = {
 
 function formatTimestamp(timestamp: any) {
     if (!timestamp) return 'Date inconnue';
-    if (timestamp.seconds) {
+    try {
         const date = new Date(timestamp.seconds * 1000);
+        if (isNaN(date.getTime())) return "Date invalide";
         return date.toLocaleString('fr-FR', {
             day: '2-digit',
             month: '2-digit',
@@ -51,8 +52,9 @@ function formatTimestamp(timestamp: any) {
             hour: '2-digit',
             minute: '2-digit'
         });
+    } catch(e) {
+        return "Date invalide";
     }
-    return String(timestamp);
 }
 
 export default function Dashboard() {
@@ -62,10 +64,11 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<OrderStatus | "all">("all")
   const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
-  const initialLoadRef = useRef(true);
+  const initialLoadHandled = useRef(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    // Initialise l'objet Audio une seule fois côté client
+    if (typeof window !== "undefined" && !notificationSoundRef.current) {
       notificationSoundRef.current = new Audio('/notification.mp3');
     }
   }, []);
@@ -85,10 +88,13 @@ export default function Dashboard() {
         (snapshot) => {
             const userOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
             
-            if (initialLoadRef.current) {
-                initialLoadRef.current = false;
-            } else if (notificationSoundRef.current) {
-                notificationSoundRef.current.play().catch(e => console.error("Erreur lecture audio:", e));
+            // Jouer le son uniquement pour les nouvelles commandes après le chargement initial
+            if (initialLoadHandled.current) {
+                if (notificationSoundRef.current) {
+                    notificationSoundRef.current.play().catch(e => console.error("Erreur lecture audio:", e));
+                }
+            } else {
+                initialLoadHandled.current = true;
             }
 
             setOrders(userOrders);
@@ -270,4 +276,3 @@ export default function Dashboard() {
     </>
   )
 }
-

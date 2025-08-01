@@ -11,12 +11,14 @@ export interface EstablishmentSettings {
   logoUrl?: string;
   logoPath?: string;
   slug?: string;
+  updatedAt?: any; // Firestore Timestamp
 }
 
 export interface Category {
   id: string;
   name: string;
   createdAt: any; // Firestore Timestamp
+  updatedAt?: any; // Firestore Timestamp
 }
 
 export interface Product {

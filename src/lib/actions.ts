@@ -163,9 +163,8 @@ export async function deleteProductAction(productId: string, userId: string) {
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
-            console.warn(`Produit ${productId} non trouvé pour la suppression.`);
-            // Le produit n'existe déjà plus, l'opération est un succès du point de vue de l'utilisateur.
-            return { success: true };
+            console.warn(`Produit ${productId} non trouvé. Suppression annulée.`);
+            return { error: "Le produit n'existe pas." };
         }
 
         const product = productSnap.data() as Product;
@@ -193,7 +192,7 @@ export async function deleteProductAction(productId: string, userId: string) {
 
     } catch (err: any) {
         console.error(`[DELETE_PRODUCT_ERROR] pour le produit ${productId}:`, err);
-        return { error: "Une erreur est survenue lors de la suppression du produit." };
+        return { error: `Erreur interne du serveur lors de la suppression du produit: ${err.message}` };
     }
 }
 
@@ -265,6 +264,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
             logoUrl,
             logoPath,
             slug: newSlug,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         };
 
         await docRef.set(dataToSave, { merge: true });
@@ -318,7 +318,7 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
 
 export async function deleteCategoryAction(categoryId: string, userId: string) {
     if (!categoryId || !userId) {
-        return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+        return { error: "Informations manquantes pour la suppression." };
     }
 
     const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
@@ -326,28 +326,34 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     try {
         const productsSnapshot = await productsQuery.get();
-        const batch = db.batch();
+        if (productsSnapshot.empty) {
+            // Pas de produits, on supprime juste la catégorie
+            await categoryRef.delete();
+        } else {
+             // Il y a des produits à supprimer
+            const batch = db.batch();
 
-        // Pour chaque produit, supprimer l'image associée puis ajouter la suppression du document au batch.
-        for (const doc of productsSnapshot.docs) {
-            const product = doc.data() as Product;
-            if (product.imagePath) {
-                try {
-                    await storage.bucket().file(product.imagePath).delete();
-                } catch (error: any) {
-                     if (error.code !== 404) {
-                        console.error(`Impossible de supprimer l'image ${product.imagePath}, mais la suppression continue.`, error);
+            for (const doc of productsSnapshot.docs) {
+                const product = doc.data() as Product;
+                // Supprimer l'image associée
+                if (product.imagePath) {
+                    try {
+                        await storage.bucket().file(product.imagePath).delete();
+                    } catch (error: any) {
+                        if (error.code !== 404) {
+                            console.error(`Impossible de supprimer l'image du produit ${doc.id} (${product.imagePath}), mais la suppression continue.`, error);
+                        }
                     }
                 }
+                // Ajouter la suppression du produit au batch
+                batch.delete(doc.ref);
             }
-            batch.delete(doc.ref); // Ajouter la suppression du produit au batch
+            // Exécuter la suppression de tous les produits
+            await batch.commit();
+
+             // Maintenant que les produits sont supprimés, on peut supprimer la catégorie
+            await categoryRef.delete();
         }
-        
-        // Ajouter la suppression de la catégorie au batch
-        batch.delete(categoryRef);
-        
-        // Exécuter toutes les suppressions de documents en une seule fois
-        await batch.commit();
 
         revalidatePath('/dashboard/settings', 'page');
         revalidatePath('/dashboard/products', 'page');
@@ -357,7 +363,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     } catch (err: any) {
         console.error(`[DELETE_CATEGORY_ERROR] pour la catégorie ${categoryId}:`, err);
-        return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
+        return { error: `Erreur interne du serveur lors de la suppression de la catégorie: ${err.message}` };
     }
 }
 
@@ -426,6 +432,10 @@ const toMillis = (timestamp: any): number | null => {
     if (timestamp instanceof admin.firestore.Timestamp) {
         return timestamp.toMillis();
     }
+    // Pour les cas où les données pourraient déjà être sérialisées
+    if (typeof timestamp.seconds === 'number' && typeof timestamp.nanoseconds === 'number') {
+        return timestamp.seconds * 1000 + timestamp.nanoseconds / 1000000;
+    }
     if (typeof timestamp === 'number') {
         return timestamp;
     }
@@ -443,7 +453,7 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     }
 
     const establishmentDoc = snapshot.docs[0];
-    const settings = establishmentDoc.data() as EstablishmentSettings;
+    const settingsData = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
     const categoriesPromise = db.collection(`establishments/${userId}/categories`).orderBy("createdAt", "asc").get();
@@ -475,13 +485,16 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         products: categoryMap.get(cat.id) || []
     }));
 
+    // Sérialisation des données pour le passage du serveur au client
     const serializableSettings = {
-        ...settings,
+      ...settingsData,
+      updatedAt: toMillis(settingsData.updatedAt),
     };
 
     const serializableCategories = categoriesWithProducts.map(category => ({
         ...category,
         createdAt: toMillis(category.createdAt),
+        updatedAt: toMillis(category.updatedAt),
         products: category.products.map(product => ({
             ...product,
             createdAt: toMillis(product.createdAt),
