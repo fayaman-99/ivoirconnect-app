@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect } from "react"
@@ -10,7 +9,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -53,6 +51,7 @@ export default function SettingsPage() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [publicUrl, setPublicUrl] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
 
   const fetchPageData = async () => {
@@ -107,7 +106,7 @@ export default function SettingsPage() {
         setError("Vous devez être connecté pour enregistrer les modifications.")
         return
     }
-    setIsLoadingSettings(true)
+    setIsSaving(true)
     setError(null);
     
     const formData = new FormData()
@@ -136,7 +135,7 @@ export default function SettingsPage() {
       console.error("Erreur lors de l'enregistrement :", error)
       setError("Paramètres: " + error.message)
     } finally {
-      setIsLoadingSettings(false)
+      setIsSaving(false)
     }
   }
 
@@ -269,6 +268,11 @@ export default function SettingsPage() {
                 <Textarea id="hours" placeholder="Ex: Lundi - Vendredi: 9h - 18h..." value={hours} onChange={(e) => setHours(e.target.value)} />
               </div>
           </CardContent>
+          <CardFooter>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+            </Button>
+          </CardFooter>
         </Card>
       </form>
 
@@ -313,11 +317,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       
-      <div className="flex justify-end">
-        <Button type="submit" form="settings-form" disabled={isLoadingSettings} size="lg">
-          {isLoadingSettings ? 'Enregistrement...' : 'Enregistrer les modifications'}
-        </Button>
-      </div>
     </div>
     <AlertDialog open={!!categoryToDelete} onOpenChange={(open) => !open && setCategoryToDelete(null)}>
         <AlertDialogContent>
