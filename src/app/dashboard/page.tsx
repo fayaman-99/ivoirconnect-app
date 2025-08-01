@@ -1,9 +1,9 @@
 
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useAuth } from "@/lib/auth"
-import { getOrders, Order } from "@/lib/database"
+import { Order } from "@/lib/database"
 import { updateOrderStatusAction } from "@/lib/actions"
 import {
   Table,
@@ -20,9 +20,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { getFirestore, collection, query, where, onSnapshot, orderBy } from "firebase/firestore"
+import { app } from "@/lib/firebase"
 
 type OrderStatus = Order['status'];
 
@@ -59,31 +60,50 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<OrderStatus | "all">("all")
-  
-  const fetchOrders = async () => {
-      if (!user) return;
-      setIsLoading(true);
-      setError(null);
-      try {
-        const userOrders = await getOrders(user.uid);
-        setOrders(userOrders);
-      } catch (err) {
-        console.error("Erreur lors de la récupération des commandes:", err);
-        setError("Impossible de charger les commandes.");
-      } finally {
-        setIsLoading(false);
-      }
-  };
+  const notificationSoundRef = useRef<HTMLAudioElement>(null);
+  const pendingOrdersCountRef = useRef<number>(0);
 
 
   useEffect(() => {
-    fetchOrders();
+    if (!user) {
+        setIsLoading(false);
+        return;
+    }
+
+    setIsLoading(true);
+    const db = getFirestore(app);
+    const ordersCol = collection(db, "establishments", user.uid, "orders");
+    const q = query(ordersCol, orderBy("createdAt", "desc"));
+
+    const unsubscribe = onSnapshot(q, 
+        (snapshot) => {
+            const userOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+            
+            const newPendingCount = userOrders.filter(o => o.status === 'pending').length;
+            // Ne pas jouer le son au premier chargement
+            if (pendingOrdersCountRef.current > 0 && newPendingCount > pendingOrdersCountRef.current) {
+                notificationSoundRef.current?.play().catch(e => console.error("Erreur lecture audio:", e));
+            }
+            pendingOrdersCountRef.current = newPendingCount;
+
+            setOrders(userOrders);
+            setIsLoading(false);
+            setError(null);
+        },
+        (err) => {
+            console.error("Erreur avec le listener de commandes:", err);
+            setError("Impossible de charger les commandes en temps réel.");
+            setIsLoading(false);
+        }
+    );
+
+    // Cleanup: se désabonner du listener quand le composant est démonté
+    return () => unsubscribe();
   }, [user]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
     
-    // Optimistic UI update
     const originalOrders = [...orders];
     setOrders(prevOrders => 
         prevOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o)
@@ -93,7 +113,7 @@ export default function Dashboard() {
 
     if (result.error) {
         setError(result.error);
-        setOrders(originalOrders); // Revert on error
+        setOrders(originalOrders); 
     }
   };
   
@@ -113,6 +133,7 @@ export default function Dashboard() {
 
   return (
     <>
+      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" />
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Commandes</h1>
         <div className="flex items-center gap-2">
@@ -131,7 +152,7 @@ export default function Dashboard() {
               {filter === 'all' ? "Vous n'avez pas encore de commandes" : `Aucune commande avec le statut "${statusTranslations[filter]}"`}
             </h3>
             <p className="text-sm text-muted-foreground">
-              Les nouvelles commandes apparaîtront ici.
+              Les nouvelles commandes apparaîtront ici en temps réel.
             </p>
           </div>
         </div>
