@@ -78,3 +78,4 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     return result;
 };
 
+export type { Category, Product, CategoryWithProducts };
