@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { saveProductAction } from "@/lib/actions";
-import { Category, Product } from "@/lib/interfaces";
+import { Category, ProductFormData } from "@/lib/interfaces";
 import Image from "next/image";
 
 import { Button } from "@/components/ui/button";
@@ -26,13 +26,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-
-// --- Type partiel pour la création/modification ---
-export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
-    id?: string, 
-    imageUrl?: string, 
-    imagePath?: string 
-};
 
 interface Props {
   productInitial: ProductFormData;

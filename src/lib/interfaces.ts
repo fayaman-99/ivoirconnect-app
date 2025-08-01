@@ -33,6 +33,14 @@ export interface Product {
   userId: string;
 }
 
+// Type partiel pour la création/modification de produit, utilisé dans le formulaire
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
+    id?: string, 
+    imageUrl?: string, 
+    imagePath?: string 
+};
+
+
 export interface CategoryWithProducts extends Category {
   products: Product[];
 }

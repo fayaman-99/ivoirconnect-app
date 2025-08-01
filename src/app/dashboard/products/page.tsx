@@ -20,7 +20,8 @@ import {
 } from "@/lib/client-database"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
-import { ProductForm, ProductFormData } from "@/components/ProductForm"
+import { ProductForm } from "@/components/ProductForm"
+import { ProductFormData } from "@/lib/interfaces"
 import { cn } from "@/lib/utils"
 import { deleteProductAction } from "@/lib/actions"
 import {

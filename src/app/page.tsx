@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Crown, ClipboardList, MessageCircle, Sparkles } from 'lucide-react';
+import { ArrowRight, Crown, ClipboardList, MessageCircle } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ContactForm } from "@/components/ContactForm";
@@ -62,7 +62,7 @@ export default function Home() {
                 </p>
               </div>
             </div>
-            <div className="mx-auto grid max-w-5xl items-start gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12">
+            <div className="mx-auto grid max-w-5xl items-start gap-8 py-12 sm:grid-cols-2 lg:grid-cols-3">
               <div className="grid gap-2 text-center">
                  <Crown className="h-10 w-10 mx-auto text-primary"/>
                 <h3 className="text-xl font-bold">Gestion de produits complète</h3>
@@ -82,13 +82,6 @@ export default function Home() {
                 <h3 className="text-xl font-bold">Intégration WhatsApp</h3>
                 <p className="text-sm text-muted-foreground">
                   Connectez votre numéro pour recevoir les commandes et discuter avec vos clients.
-                </p>
-              </div>
-               <div className="grid gap-2 text-center">
-                 <Sparkles className="h-10 w-10 mx-auto text-primary"/>
-                <h3 className="text-xl font-bold">Descriptions par IA</h3>
-                <p className="text-sm text-muted-foreground">
-                  Générez des descriptions de produits attractives grâce à l'intelligence artificielle.
                 </p>
               </div>
             </div>
