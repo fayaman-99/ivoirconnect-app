@@ -152,28 +152,37 @@ export async function deleteProductAction(productId: string, userId: string) {
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
+            console.warn(`Tentative de suppression d'un produit non trouvé: ${productId}`);
+            // Le produit n'existe plus, on considère que la suppression a réussi.
             return { success: true };
         }
+        
         const product = productSnap.data() as Product;
 
+        // Étape 1 : Supprimer l'image du stockage si elle existe
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
+                // Si l'image n'est pas trouvée (code 404), on continue sans erreur.
+                // Pour les autres erreurs, on logue mais on continue la suppression du produit.
                 if (error.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath}, mais on continue:`, error);
+                    console.error(`Impossible de supprimer l'image ${product.imagePath} du produit ${productId}. Erreur:`, error);
                 }
             }
         }
         
+        // Étape 2 : Supprimer le document du produit de Firestore
         await productRef.delete();
 
+        // Étape 3 : Revalider les caches pour mettre à jour l'interface utilisateur
         revalidatePath('/dashboard/products');
         await revalidatePublicMenu(userId);
+        
         return { success: true };
 
     } catch (err: any) {
-        console.error("Erreur serveur lors de la suppression:", err);
+        console.error(`Erreur serveur lors de la suppression du produit ${productId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
