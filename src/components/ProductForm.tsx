@@ -162,20 +162,18 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 </div>
 
                 <div className="grid gap-2">
-                     <div className="flex items-center justify-between">
-                         <Label htmlFor="product-description">Description (optionnel)</Label>
-                         <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={generatingDesc || loading}>
-                           {generatingDesc ? (
-                             "Génération..."
-                           ) : (
-                             <>
-                               <Sparkles className="mr-2 h-4 w-4" />
-                               Générer avec l'IA
-                             </>
-                           )}
-                         </Button>
-                     </div>
+                    <Label htmlFor="product-description">Description (optionnel)</Label>
                     <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Écrivez une description ou générez-en une avec l'IA." disabled={loading} />
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={generatingDesc || loading} className="w-fit self-end">
+                       {generatingDesc ? (
+                         "Génération..."
+                       ) : (
+                         <>
+                           <Sparkles className="mr-2 h-4 w-4" />
+                           Générer avec l'IA
+                         </>
+                       )}
+                    </Button>
                 </div>
 
                 <div className="grid gap-2">
