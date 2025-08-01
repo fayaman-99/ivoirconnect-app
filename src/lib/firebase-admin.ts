@@ -7,13 +7,14 @@ import { Category, CategoryWithProducts, EstablishmentSettings, Product, Order, 
 import { generateSlug } from './utils';
 
 // --- Type Definitions ---
-type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
+// Note: FormData types are handled in the actions/components that use them.
+type ProductData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
     id?: string, 
     imageUrl?: string, 
     imagePath?: string 
 };
-type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
-type OrderFormData = {
+type CategoryData = Omit<Category, 'id' | 'createdAt'>;
+type OrderData = {
     customerName?: string;
     deliveryInfo: string;
     customerPhone?: string;
@@ -99,7 +100,7 @@ export const saveProduct = async (formData: FormData, userId: string) => {
     if (!productDataJSON) return { error: "Les données du produit sont manquantes." };
     if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
     
-    let productData: ProductFormData;
+    let productData: ProductData;
     try {
         productData = JSON.parse(productDataJSON);
     } catch(e) {
@@ -268,7 +269,7 @@ export async function saveEstablishmentSettings(formData: FormData, userId: stri
     }
 }
 
-export async function saveCategory(categoryData: CategoryFormData, userId: string, categoryId?: string) {
+export async function saveCategory(categoryData: CategoryData, userId: string, categoryId?: string) {
     if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
     if (!categoryData.name?.trim()) return { error: "Le nom de la catégorie ne peut pas être vide." };
 
@@ -327,7 +328,7 @@ export async function deleteCategory(categoryId: string, userId: string) {
     }
 }
 
-export async function saveOrder(orderData: OrderFormData, userId: string) {
+export async function saveOrder(orderData: OrderData, userId: string) {
     if (!userId) return { error: "ID de l'établissement manquant." };
     if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
     if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
@@ -448,5 +449,3 @@ export {
   storage, 
   authAdmin 
 };
-
-    

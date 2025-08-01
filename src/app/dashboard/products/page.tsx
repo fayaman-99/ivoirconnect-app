@@ -20,7 +20,7 @@ import {
 } from "@/lib/client-database"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
-import { ProductForm } from "@/components/ProductForm"
+import { ProductForm, ProductFormData } from "@/components/ProductForm"
 import { cn } from "@/lib/utils"
 import { deleteProductAction } from "@/lib/actions"
 import {
@@ -33,14 +33,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-
-// --- Type partiel pour la création/modification ---
-export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
-    id?: string, 
-    imageUrl?: string, 
-    imagePath?: string 
-};
-
 
 // --- Page principale des produits ---
 export default function ProductsPage() {

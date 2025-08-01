@@ -4,9 +4,6 @@ import { app } from "./firebase";
 
 const storage = getStorage(app);
 
-/**
- * @deprecated Use uploadImage from lib/database.ts instead
- */
 export const uploadProductImage = async (userId: string, file: File, folder: 'products' | 'logos'): Promise<{ url: string, path: string }> => {
     if (!file) {
         throw new Error("Aucun fichier fourni pour le téléversement.");
@@ -15,12 +12,10 @@ export const uploadProductImage = async (userId: string, file: File, folder: 'pr
         throw new Error("L'ID utilisateur est requis pour le téléversement.");
     }
 
-    // Crée un nom de fichier unique pour éviter les conflits
     const path = `${folder}/${userId}/${Date.now()}_${file.name}`;
     const storageRef = ref(storage, path);
     
     try {
-        // Ajout des métadonnées pour le type de contenu, crucial pour que le navigateur comprenne le fichier
         const metadata = {
             contentType: file.type,
         };
@@ -28,20 +23,14 @@ export const uploadProductImage = async (userId: string, file: File, folder: 'pr
         const snapshot = await uploadBytes(storageRef, file, metadata);
         const url = await getDownloadURL(snapshot.ref);
         
-        // Retourne l'URL publique et le chemin de stockage pour référence future (ex: suppression)
         return { url, path };
 
     } catch (error) {
         console.error(`Erreur lors du téléversement du fichier ${file.name}:`, error);
-        // Lance une erreur plus descriptive pour le débogage
         throw new Error(`Le téléversement de l'image "${file.name}" a échoué. Vérifiez vos règles de sécurité Storage et la connexion.`);
     }
 };
 
-
-/**
- * @deprecated Use actions or direct calls with a ref instead.
- */
 export const deleteFileByPath = async (path: string) => {
     if (!path) return; 
     
@@ -49,7 +38,6 @@ export const deleteFileByPath = async (path: string) => {
         const storageRef = ref(storage, path);
         await deleteObject(storageRef);
     } catch (error: any) {
-        // Ignore les erreurs "objet non trouvé" car le fichier a peut-être déjà été supprimé
         if (error.code !== 'storage/object-not-found') {
             console.error("Erreur lors de la suppression du fichier:", error);
             throw error;
