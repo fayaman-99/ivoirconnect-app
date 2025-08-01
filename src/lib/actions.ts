@@ -6,7 +6,7 @@ import { admin, db, storage } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category } from "./database";
 
 // Type pour les données venant du formulaire
-export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | 'userId'> & { id?: string };
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { id?: string };
 export type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
 
 
