@@ -1,3 +1,4 @@
+
 import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 
@@ -12,6 +13,12 @@ const firebaseConfig = {
 
 // Initialize Firebase for the CLIENT
 let app: FirebaseApp;
+
+// Vérification cruciale avant l'initialisation
+if (!firebaseConfig.apiKey) {
+  throw new Error("Clé API Firebase manquante. Veuillez vérifier vos variables d'environnement (NEXT_PUBLIC_FIREBASE_API_KEY).");
+}
+
 if (!getApps().length) {
     app = initializeApp(firebaseConfig);
 } else {

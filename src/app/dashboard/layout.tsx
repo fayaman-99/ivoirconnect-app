@@ -4,21 +4,15 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
-  Bell,
-  Home,
-  LineChart,
   LogOut,
   Package,
-  Package2,
   Settings,
   ShoppingCart,
-  Users,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { signOut } from "firebase/auth"
 import { auth } from "@/lib/firebase"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 
