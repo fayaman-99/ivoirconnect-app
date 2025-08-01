@@ -414,7 +414,7 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
     }
 }
 
-export async function submitContactFormAction(data: ContactFormData) {
+export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean; error?: string }> {
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
@@ -422,9 +422,9 @@ export async function submitContactFormAction(data: ContactFormData) {
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         return { success: true };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Erreur lors de l'enregistrement de la demande de contact:", error);
-        throw new Error("Impossible d'enregistrer la demande de contact.");
+        return { success: false, error: "Impossible d'enregistrer la demande de contact." };
     }
 }
 
