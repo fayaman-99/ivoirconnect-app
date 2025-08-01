@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, ReactNode } from 'react';
@@ -8,7 +7,9 @@ import { useRouter, usePathname } from 'next/navigation';
 import { AuthContext } from '@/lib/auth';
 import { getEstablishmentSettings } from '@/lib/client-database';
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
+// Ce composant est maintenant un pur composant client.
+// Il ne fait que gérer l'état d'authentification et la redirection.
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
@@ -18,12 +19,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       if (user) {
-          // L'utilisateur est connecté, s'assurer que ses données existent
+          // Cette fonction vient de client-database.ts, elle est donc sûre.
           try {
               await getEstablishmentSettings(user.uid);
           } catch (error) {
               console.error("Erreur lors de la vérification/création des données utilisateur:", error);
-              // Optionnel: déconnecter l'utilisateur ou afficher un message d'erreur
           }
       }
       setLoading(false);
@@ -32,34 +32,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  // Gestion des redirections
   useEffect(() => {
-    if (loading) return; // Ne rien faire tant que l'état d'authentification n'est pas connu
+    if (loading) return; 
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
     const isPublicPage = pathname === '/' || pathname.startsWith('/menu/');
 
     if (user && isAuthPage) {
-        // Utilisateur connecté sur une page d'authentification -> redirection vers le dashboard
         router.push('/dashboard');
     } else if (!user && !isPublicPage && !isAuthPage) {
-        // Utilisateur déconnecté sur une page protégée -> redirection vers le login
         router.push('/login');
     }
 
   }, [user, loading, pathname, router]);
 
 
+  // Affiche un écran de chargement global pour éviter les flashs de contenu.
   if (loading) {
-    return <div>Chargement...</div>;
+    return <div className="flex h-screen w-full items-center justify-center">Chargement...</div>;
   }
-  
-  // Pour éviter un flash de contenu protégé, on peut ne rien afficher pendant la redirection
-  const isProtectedPage = !['/login', '/signup', '/', '/menu/'].some(p => pathname.startsWith(p) || p === pathname);
-  if (!user && isProtectedPage) {
-      return null;
-  }
-
 
   return (
     <AuthContext.Provider value={{ user, loading }}>
