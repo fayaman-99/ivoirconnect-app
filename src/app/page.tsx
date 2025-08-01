@@ -32,7 +32,9 @@ export default function Home() {
                     La solution digitale pour votre commerce
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl mx-auto">
-                    La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez vos commandes en quelques clics. Simple, Rapide et Efficace
+                    La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire.
+                    <span className="block font-semibold text-foreground my-2">Créez votre page, gérez vos produits et recevez vos commandes en quelques clics.</span>
+                    Simple, Rapide et Efficace.
                   </p>
                   <p className="text-lg font-semibold">Votre activité en ligne en 5 minutes.</p>
                 </div>
