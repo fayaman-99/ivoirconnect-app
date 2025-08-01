@@ -164,7 +164,7 @@ export function ProductForm({ productInitial, categories, userId, onSave, onCanc
                 <div className="grid gap-2">
                     <Label htmlFor="product-description">Description (optionnel)</Label>
                     <Textarea id="product-description" name="description" value={productData.description || ''} onChange={handleChange} placeholder="Écrivez une description ou générez-en une avec l'IA." disabled={loading} />
-                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={generatingDesc || loading} className="w-fit self-end">
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateDescription} disabled={generatingDesc || loading} className="w-fit mt-2">
                        {generatingDesc ? (
                          "Génération..."
                        ) : (

@@ -2,20 +2,22 @@
 'use server';
 /**
  * @fileOverview Flow Genkit pour la génération de descriptions de produits.
+ * Cette version utilise un appel direct à `ai.generate` pour une robustesse maximale.
  */
 import { ai } from '@/ai/genkit';
 import { GenerateDescriptionInput } from '@/lib/interfaces';
 import { geminiPro } from '@genkit-ai/googleai';
 
 /**
- * Fonction wrapper exportée pour être utilisée par les actions serveur.
- * Appelle directement l'API de génération sans utiliser `defineFlow` pour plus de robustesse.
+ * Génère une description de produit en utilisant un appel direct à l'API Genkit.
+ * C'est l'approche la plus fiable pour s'assurer que tous les arguments, 
+ * y compris le modèle, sont correctement passés.
+ * @param input - Les données d'entrée contenant le nom et la catégorie du produit.
+ * @returns Une promesse qui se résout avec la description générée.
  */
 export async function generateDescription(input: GenerateDescriptionInput): Promise<string> {
   const { productName, categoryName } = input;
 
-  // L'appel direct à `ai.generate` est l'approche la plus fiable ici.
-  // Elle garantit que tous les arguments, y compris le modèle, sont correctement passés.
   const llmResponse = await ai.generate({
     model: geminiPro,
     prompt: `Tu es un expert en marketing digital spécialisé dans l'agro-alimentaire en Côte d'Ivoire.
