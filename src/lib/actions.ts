@@ -64,9 +64,13 @@ const getEstablishmentSlug = async (userId: string): Promise<string | null> => {
 }
 
 async function revalidatePublicMenu(userId: string) {
-    const slug = await getEstablishmentSlug(userId);
-    if (slug) {
-        revalidatePath(`/menu/${slug}`);
+    try {
+        const slug = await getEstablishmentSlug(userId);
+        if (slug) {
+            revalidatePath(`/menu/${slug}`, 'page');
+        }
+    } catch (error) {
+        console.error(`Erreur lors de la revalidation du menu public pour l'utilisateur ${userId}:`, error);
     }
 }
 
@@ -86,22 +90,26 @@ export async function saveProductAction(formData: FormData, userId: string) {
     }
 
     const { id } = productData;
+    const docId = id || db.collection(`establishments/${userId}/products`).doc().id;
+    const docRef = db.doc(`establishments/${userId}/products/${docId}`);
 
     try {
         let imageUrl = productData.imageUrl || "";
         let imagePath = productData.imagePath || "";
 
+        // Si une nouvelle image est fournie
         if (imageFile && imageFile instanceof File) {
             if (!imageFile.type.startsWith("image/")) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
             }
+            // Supprimer l'ancienne image si elle existe
             if (id && imagePath) {
                  try {
-                    // Supprimer l'ancienne image si elle existe
                     await storage.bucket().file(imagePath).delete();
                 } catch (e: any) {
-                    if (e.code !== 404) { // Ignorer l'erreur si le fichier n'existe pas
-                       console.warn("L'ancienne image n'a pas pu être supprimée :", e.message);
+                    // Ignorer l'erreur si le fichier n'existe pas déjà
+                    if (e.code !== 404) { 
+                       console.warn(`L'ancienne image n'a pas pu être supprimée (${imagePath}), mais on continue:`, e.message);
                     }
                 }
             }
@@ -116,25 +124,25 @@ export async function saveProductAction(formData: FormData, userId: string) {
             imagePath = path;
         }
 
-        const docId = id || db.collection(`establishments/${userId}/products`).doc().id;
-        const docRef = db.doc(`establishments/${userId}/products/${docId}`);
-
         const dataToSave: any = {
             ...productData,
             userId,
             price: Number(productData.price) || 0,
             isOutOfStock: productData.isOutOfStock || false,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            imageUrl: imageUrl,
+            imagePath: imagePath,
         };
-        if (imageUrl) dataToSave.imageUrl = imageUrl;
-        if (imagePath) dataToSave.imagePath = imagePath;
-        if (!id) dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
+        if (!id) {
+            dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
+        }
 
-        delete dataToSave.id; // Ne pas sauvegarder l'id dans le document lui-même
+        delete dataToSave.id;
         
         await docRef.set(dataToSave, { merge: true });
 
-        revalidatePath('/dashboard/products');
+        // Revalidation
+        revalidatePath('/dashboard/products', 'page');
         await revalidatePublicMenu(userId);
         
         return { success: true, id: docId };
@@ -147,42 +155,50 @@ export async function saveProductAction(formData: FormData, userId: string) {
 
 export async function deleteProductAction(productId: string, userId: string) {
     if (!productId || !userId) {
-        return { error: "Les informations sont incomplètes pour supprimer le produit." };
+        return { error: "Informations manquantes pour la suppression." };
     }
-    
+
     const productRef = db.doc(`establishments/${userId}/products/${productId}`);
 
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
-            // Le produit n'existe déjà plus, on considère la suppression comme un succès
+            console.log(`Produit ${productId} non trouvé. Suppression annulée.`);
+            // Si le produit n'existe plus, on revalide au cas où et on retourne un succès.
+            revalidatePath('/dashboard/products', 'page');
+            await revalidatePublicMenu(userId);
             return { success: true };
         }
+
         const product = productSnap.data() as Product;
 
-        // Supprimer l'image associée s'il y en a une
+        // Étape 1 : Supprimer l'image associée du Storage, si elle existe.
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
-                // Ne pas bloquer la suppression du produit si l'image n'existe plus
+                // Ne pas bloquer la suppression si l'image n'est pas trouvée (code 404).
                 if (error.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath}, mais on continue:`, error);
+                    console.error(`Impossible de supprimer l'image ${product.imagePath}. On continue quand même.`, error);
                 }
             }
         }
         
+        // Étape 2 : Supprimer le document produit de Firestore.
         await productRef.delete();
 
-        revalidatePath('/dashboard/products');
+        // Étape 3 : Revalider les chemins pour mettre à jour l'interface.
+        revalidatePath('/dashboard/products', 'page');
         await revalidatePublicMenu(userId);
+        
         return { success: true };
 
     } catch (err: any) {
-        console.error("[DELETE_PRODUCT_ERROR]", err);
+        console.error(`[DELETE_PRODUCT_ERROR] Erreur lors de la suppression du produit ${productId}:`, err);
         return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
+
 
 // --- Establishment Actions ---
 export async function saveEstablishmentSettingsAction(formData: FormData, userId:string) {
@@ -199,8 +215,9 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         return { error: "Les données des paramètres sont mal formattées."};
     }
 
+    const docRef = db.doc(`establishments/${userId}`);
+
     try {
-        const docRef = db.doc(`establishments/${userId}`);
         const docSnap = await docRef.get();
         const currentData = docSnap.exists ? docSnap.data() as EstablishmentSettings : null;
 
@@ -208,8 +225,11 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         let logoPath = currentData?.logoPath || "";
         let newSlug = currentData?.slug || "";
 
-        // Générer un nouveau slug seulement si le nom change
-        if (settingsData.name && (!currentData || currentData.name !== settingsData.name)) {
+        // Générer un nouveau slug seulement si le nom change ou s'il n'existe pas
+        const nameChanged = settingsData.name && (!currentData || currentData.name !== settingsData.name);
+        const slugMissing = !currentData?.slug && settingsData.name;
+
+        if (nameChanged || slugMissing) {
             let baseSlug = generateSlug(settingsData.name);
             let potentialSlug = baseSlug;
             let counter = 1;
@@ -218,16 +238,12 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
                 counter++;
             }
             newSlug = potentialSlug;
-        } else if (!currentData?.slug && settingsData.name) {
-            // Cas initial où le slug n'a jamais été créé
-            newSlug = generateSlug(settingsData.name) + '-' + userId.substring(0,5);
         }
 
         if (logoFile && logoFile instanceof File) {
              if (!logoFile.type.startsWith("image/")) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées pour le logo.");
             }
-            // Supprimer l'ancien logo si il existe
             if (currentData?.logoPath) {
                 try {
                     await storage.bucket().file(currentData.logoPath).delete();
@@ -255,17 +271,15 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
 
         await docRef.set(dataToSave, { merge: true });
 
-        // Revalidation des chemins
-        revalidatePath('/dashboard/settings');
-        // Si l'ancien slug existait et est différent, on revalide aussi son chemin
-        if (currentData && currentData.slug && newSlug && currentData.slug !== newSlug) {
-             revalidatePath(`/menu/${currentData.slug}`);
+        revalidatePath('/dashboard/settings', 'page');
+        if (currentData?.slug && newSlug && currentData.slug !== newSlug) {
+             revalidatePath(`/menu/${currentData.slug}`, 'page');
         }
         if(newSlug) {
-          revalidatePath(`/menu/${newSlug}`);
+          revalidatePath(`/menu/${newSlug}`, 'page');
         }
      
-        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug, oldSlug: currentData?.slug };
+        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug };
 
     } catch (err: any) {
         console.error("[SAVE_SETTINGS_ERROR]", err);
@@ -284,15 +298,16 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
     try {
         const dataToSave: any = { name: categoryData.name };
 
-        if (categoryId) { // Mise à jour
+        if (categoryId) {
+            dataToSave.updatedAt = admin.firestore.FieldValue.serverTimestamp();
             await docRef.update(dataToSave);
-        } else { // Création
+        } else {
             dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
             await docRef.set(dataToSave);
         }
 
-        revalidatePath('/dashboard/settings');
-        revalidatePath('/dashboard/products');
+        revalidatePath('/dashboard/settings', 'page');
+        revalidatePath('/dashboard/products', 'page');
         await revalidatePublicMenu(userId);
         
         return { success: true, id: docId };
@@ -319,7 +334,6 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
                 const product = doc.data() as Product;
                 if (product.imagePath) {
                     const imageRef = storage.bucket().file(product.imagePath);
-                    // On lance la suppression mais on ne bloque pas si elle échoue
                     imageDeletionPromises.push(imageRef.delete().catch(err => {
                         if (err.code !== 404) console.error(`Failed to delete image ${product.imagePath}:`, err);
                     }));
@@ -332,8 +346,8 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         batch.delete(categoryRef);
         await batch.commit();
 
-        revalidatePath('/dashboard/settings');
-        revalidatePath('/dashboard/products');
+        revalidatePath('/dashboard/settings', 'page');
+        revalidatePath('/dashboard/products', 'page');
         await revalidatePublicMenu(userId);
 
         return { success: true };
@@ -378,7 +392,7 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
     const orderRef = db.doc(`establishments/${userId}/orders/${orderId}`);
     try {
         await orderRef.update({ status: newStatus });
-        revalidatePath('/dashboard');
+        revalidatePath('/dashboard', 'page');
         return { success: true };
     } catch (err: any) {
         console.error("[UPDATE_ORDER_STATUS_ERROR]", err);
@@ -404,19 +418,18 @@ export async function submitContactFormAction(data: ContactFormData): Promise<{ 
 
 
 // --- Menu Public Data Fetching ---
-// Helper pour convertir un timestamp Firestore en millisecondes pour la sérialisation
 const toMillis = (timestamp: any): number | null => {
     if (!timestamp) return null;
-    if (timestamp && typeof timestamp.toMillis === 'function') {
+    if (timestamp instanceof admin.firestore.Timestamp) {
         return timestamp.toMillis();
     }
-    // Si c'est déjà un nombre (déjà sérialisé), on le retourne
-    if(typeof timestamp === 'number') return timestamp; 
+    if (typeof timestamp === 'number') {
+        return timestamp;
+    }
     return null;
 };
 
 
-// Cette fonction est utilisée par la page serveur `/menu/[slug]/page.tsx`
 export const getSerializableMenuDataBySlug = async (slug: string) => {
     const establishmentsRef = db.collection('establishments');
     const q = establishmentsRef.where('slug', '==', slug).limit(1);
@@ -430,7 +443,6 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     const settings = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
-    // Récupérer les catégories et les produits en parallèle
     const categoriesPromise = db.collection(`establishments/${userId}/categories`).orderBy("createdAt", "asc").get();
     const productsPromise = db.collection(`establishments/${userId}/products`).orderBy("createdAt", "asc").get();
 
@@ -446,10 +458,9 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         ...doc.data()
     } as Product));
 
-    // Organiser les produits par catégorie
     const categoryMap = new Map<string, Product[]>();
     products.forEach(p => {
-        if (!p.categoryId) return; // Ignorer les produits sans catégorie
+        if (!p.categoryId) return;
         if (!categoryMap.has(p.categoryId)) {
             categoryMap.set(p.categoryId, []);
         }
@@ -461,7 +472,6 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         products: categoryMap.get(cat.id) || []
     }));
 
-    // Sérialisation des données pour le passage du serveur au client
     const serializableSettings = {
         ...settings,
     };
