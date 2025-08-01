@@ -2,7 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, storage } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
+import { db as getDb, storage as getStorage } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
 import { serverTimestamp } from "firebase-admin/firestore";
 import { Product } from "./database";
 
@@ -11,6 +11,9 @@ export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | '
 
 
 export async function saveProductAction(formData: FormData, userId: string) {
+    const db = getDb();
+    const storage = getStorage();
+
     const imageFile = formData.get('imageFile') as File | null;
     const productDataJSON = formData.get('productData') as string;
 
@@ -95,6 +98,8 @@ export async function saveProductAction(formData: FormData, userId: string) {
 
 
 export async function deleteProductAction(productId: string, userId: string) {
+    const db = getDb();
+    const storage = getStorage();
     if (!productId || !userId) {
         return { error: "Les informations sont incomplètes pour supprimer le produit." };
     }
