@@ -5,8 +5,6 @@ import fs from 'fs';
 import path from 'path';
 import { Category, CategoryWithProducts, EstablishmentSettings, Product, Order, OrderItem } from './interfaces';
 import { generateSlug } from './utils';
-import { configureGenkit } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
 
 // --- Type Definitions ---
 type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -42,7 +40,7 @@ L'application ne peut pas fonctionner sans elles.`;
 }
 
 
-// --- Firebase / Genkit Initialization ---
+// --- Firebase Initialization ---
 if (getApps().length === 0) {
     try {
         if(process.env.GOOGLE_APPLICATION_CREDENTIALS) {
@@ -67,14 +65,6 @@ if (getApps().length === 0) {
         throw new Error(`L'initialisation de Firebase Admin a échoué.`);
     }
 }
-
-// Configure Genkit
-configureGenkit({
-  plugins: [googleAI({ apiKey: process.env.GEMINI_API_KEY })],
-  logLevel: 'debug',
-  enableTracingAndMetrics: true,
-});
-
 
 const db = admin.firestore();
 const storage = admin.storage();
@@ -458,3 +448,5 @@ export {
   storage, 
   authAdmin 
 };
+
+    
