@@ -10,7 +10,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter
+  CardFooter,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -40,7 +40,6 @@ export default function SettingsPage() {
   const [whatsappNumber, setWhatsappNumber] = useState("")
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
-  const [isLoadingSettings, setIsLoadingSettings] = useState(false)
   const [currentSlug, setCurrentSlug] = useState<string | undefined>("")
   
   // State for categories
@@ -53,6 +52,7 @@ export default function SettingsPage() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [publicUrl, setPublicUrl] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
 
   const fetchPageData = async () => {
@@ -94,7 +94,7 @@ export default function SettingsPage() {
   }, [user, authLoading]);
 
   useEffect(() => {
-    if (currentSlug) {
+    if (typeof window !== "undefined" && currentSlug) {
       const url = `${window.location.origin}/menu/${currentSlug}`
       setPublicUrl(url)
     }
@@ -107,7 +107,7 @@ export default function SettingsPage() {
         setError("Vous devez être connecté pour enregistrer les modifications.")
         return
     }
-    setIsLoadingSettings(true)
+    setIsSaving(true)
     setError(null);
     
     const formData = new FormData()
@@ -122,12 +122,14 @@ export default function SettingsPage() {
       if (result.error) throw new Error(result.error);
       
       if(result.newLogoUrl) {
+        // Ajouter un timestamp pour forcer le rafraîchissement du cache du navigateur
         setLogoPreview(`${result.newLogoUrl}?t=${new Date().getTime()}`);
       }
       if (result.newSlug) {
         setCurrentSlug(result.newSlug);
       }
       setLogoFile(null); 
+      // Vider le champ de fichier après l'envoi
       const fileInput = document.getElementById('logo') as HTMLInputElement;
       if (fileInput) fileInput.value = "";
       
@@ -136,7 +138,7 @@ export default function SettingsPage() {
       console.error("Erreur lors de l'enregistrement :", error)
       setError("Paramètres: " + error.message)
     } finally {
-      setIsLoadingSettings(false)
+      setIsSaving(false)
     }
   }
 
@@ -187,6 +189,7 @@ export default function SettingsPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
       setLogoFile(file)
+      // Crée une URL locale pour l'aperçu immédiat
       setLogoPreview(URL.createObjectURL(file));
     }
   }
@@ -269,6 +272,11 @@ export default function SettingsPage() {
                 <Textarea id="hours" placeholder="Ex: Lundi - Vendredi: 9h - 18h..." value={hours} onChange={(e) => setHours(e.target.value)} />
               </div>
           </CardContent>
+          <CardFooter>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? 'Enregistrement...' : 'Enregistrer'}
+            </Button>
+          </CardFooter>
         </Card>
       </form>
 
@@ -281,7 +289,7 @@ export default function SettingsPage() {
             <form onSubmit={handleCategorySubmit} className="flex items-center gap-2 mb-4">
                 <Input
                     type="text"
-                    placeholder="Nom de la nouvelle catégorie"
+                    placeholder="Nouvelle catégorie"
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
                     disabled={isLoadingCategories}
@@ -301,6 +309,7 @@ export default function SettingsPage() {
                                 className="text-destructive hover:text-destructive"
                                 onClick={() => setCategoryToDelete(cat)}
                                 disabled={isLoadingCategories}
+                                aria-label={`Supprimer la catégorie ${cat.name}`}
                             >
                                 <Trash2 className="h-4 w-4" />
                             </Button>
@@ -313,11 +322,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       
-      <div className="flex justify-end">
-        <Button type="submit" form="settings-form" disabled={isLoadingSettings} size="lg">
-          {isLoadingSettings ? 'Enregistrement...' : 'Enregistrer les modifications'}
-        </Button>
-      </div>
     </div>
     <AlertDialog open={!!categoryToDelete} onOpenChange={(open) => !open && setCategoryToDelete(null)}>
         <AlertDialogContent>
@@ -344,5 +348,3 @@ export default function SettingsPage() {
     </>
   )
 }
-
-    

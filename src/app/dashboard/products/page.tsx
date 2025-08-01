@@ -14,10 +14,9 @@ import {
 } from "@/components/ui/card"
 import {
     getCategoriesAndProducts,
-    CategoryWithProducts,
-    Category,
-    Product
+    Category
 } from "@/lib/client-database"
+import { CategoryWithProducts, Product } from "@/lib/interfaces"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
@@ -139,11 +138,11 @@ export default function ProductsPage() {
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
                 <Button onClick={() => handleOpenProductForm()} disabled={!hasCategories || !!editingProduct}>
                     <PlusCircle className="mr-2 h-4 w-4" /> 
-                    Ajouter un Produit
+                    Ajouter
                 </Button>
             </div>
              {!hasCategories && !editingProduct && (
-                <div className="text-center p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
+                <div className="text-center p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-md">
                     <p className="font-bold">Action requise</p>
                     <p>Vous devez d'abord créer au moins une catégorie dans l'onglet "Paramètres" avant de pouvoir ajouter des produits.</p>
                 </div>
@@ -172,7 +171,7 @@ export default function ProductsPage() {
             {!editingProduct && (
                 !hasCategories && data.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm py-12">
-                        <div className="flex flex-col items-center gap-1 text-center">
+                        <div className="flex flex-col items-center gap-1 text-center px-4">
                             <h3 className="text-2xl font-bold tracking-tight">Commencez par créer une catégorie</h3>
                             <p className="text-sm text-muted-foreground">
                                 Allez dans l'onglet "Paramètres" pour ajouter votre première catégorie de produits.
@@ -188,7 +187,7 @@ export default function ProductsPage() {
                                 </CardHeader>
                                 <CardContent>
                                     {category.products.length > 0 ? (
-                                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                        <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                                             {category.products.map(product => (
                                                 <Card key={product.id} className={cn("flex flex-col", product.isOutOfStock && "opacity-50")}>
                                                     {product.imageUrl && (
@@ -197,7 +196,9 @@ export default function ProductsPage() {
                                                                 src={product.imageUrl}
                                                                 alt={`Image de ${product.name}`}
                                                                 fill={true}
+                                                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                                                 style={{objectFit: 'cover'}}
+                                                                className="rounded-t-lg"
                                                             />
                                                         </div>
                                                     )}

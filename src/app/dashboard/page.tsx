@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { getFirestore, collection, query, where, onSnapshot, orderBy } from "firebase/firestore"
+import { getFirestore, collection, query, onSnapshot, orderBy } from "firebase/firestore"
 import { app } from "@/lib/firebase"
 
 type OrderStatus = Order['status'];
@@ -41,6 +41,7 @@ const statusColors: Record<OrderStatus, string> = {
 
 function formatTimestamp(timestamp: any) {
     if (!timestamp) return 'Date inconnue';
+    // Handle both Firestore server timestamps and client-side Date objects
     if (timestamp.seconds) {
         const date = new Date(timestamp.seconds * 1000);
         return date.toLocaleString('fr-FR', {
@@ -65,6 +66,13 @@ export default function Dashboard() {
 
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      notificationSoundRef.current = new Audio('/notification.mp3');
+      notificationSoundRef.current.preload = 'auto';
+    }
+  }, []);
+
+  useEffect(() => {
     if (!user) {
         setIsLoading(false);
         return;
@@ -80,7 +88,7 @@ export default function Dashboard() {
             const userOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
             
             const newPendingCount = userOrders.filter(o => o.status === 'pending').length;
-            // Ne pas jouer le son au premier chargement
+            // Ne pas jouer le son au premier chargement, seulement pour les nouvelles commandes
             if (pendingOrdersCountRef.current > 0 && newPendingCount > pendingOrdersCountRef.current) {
                 notificationSoundRef.current?.play().catch(e => console.error("Erreur lecture audio:", e));
             }
@@ -104,7 +112,9 @@ export default function Dashboard() {
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
     
+    // Sauvegarde l'état original pour pouvoir le restaurer en cas d'erreur
     const originalOrders = [...orders];
+    // Met à jour l'UI immédiatement pour une meilleure réactivité
     setOrders(prevOrders => 
         prevOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o)
     );
@@ -113,6 +123,7 @@ export default function Dashboard() {
 
     if (result.error) {
         setError(result.error);
+        // En cas d'erreur, on revient à l'état précédent
         setOrders(originalOrders); 
     }
   };
@@ -133,10 +144,9 @@ export default function Dashboard() {
 
   return (
     <>
-      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-lg font-semibold md:text-2xl">Commandes</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
             <Button variant={filter === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('all')}>Toutes</Button>
             <Button variant={filter === 'pending' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('pending')}>En attente</Button>
             <Button variant={filter === 'completed' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('completed')}>Terminées</Button>
@@ -149,7 +159,7 @@ export default function Dashboard() {
         >
           <div className="flex flex-col items-center gap-1 text-center">
             <h3 className="text-2xl font-bold tracking-tight">
-              {filter === 'all' ? "Vous n'avez pas encore de commandes" : `Aucune commande avec le statut "${statusTranslations[filter]}"`}
+              {filter === 'all' ? "Vous n'avez pas encore de commandes" : `Aucune commande "${statusTranslations[filter]}"`}
             </h3>
             <p className="text-sm text-muted-foreground">
               Les nouvelles commandes apparaîtront ici en temps réel.
@@ -157,7 +167,7 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border shadow-sm mt-4">
+        <div className="rounded-lg border shadow-sm mt-4 overflow-x-auto">
           <Table>
             <TableHeader>
                 <TableRow>
@@ -171,12 +181,12 @@ export default function Dashboard() {
             <TableBody>
                 {filteredOrders.map(order => (
                     <TableRow key={order.id}>
-                        <TableCell>
+                        <TableCell className="min-w-[200px]">
                             <div className="font-medium">{order.customerName || "N/A"}</div>
                             <div className="text-sm text-muted-foreground">{order.deliveryInfo}</div>
                             <div className="text-sm text-muted-foreground">{order.customerPhone || ""}</div>
                         </TableCell>
-                         <TableCell>
+                         <TableCell className="min-w-[200px]">
                             <ul className="space-y-1">
                                 {order.items.map(item => (
                                     <li key={item.productId} className="text-sm text-muted-foreground">
@@ -185,8 +195,8 @@ export default function Dashboard() {
                                 ))}
                             </ul>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{order.total} FCFA</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{formatTimestamp(order.createdAt)}</TableCell>
+                        <TableCell className="text-right font-medium min-w-[100px]">{order.total} FCFA</TableCell>
+                        <TableCell className="text-sm text-muted-foreground min-w-[150px]">{formatTimestamp(order.createdAt)}</TableCell>
                         <TableCell>
                            <Select value={order.status} onValueChange={(newStatus: OrderStatus) => handleStatusChange(order.id, newStatus)}>
                                 <SelectTrigger className="w-40">
