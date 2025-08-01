@@ -15,6 +15,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
+import {defineFlow, run} from 'genkit';
 
 // Define the schema for the input of the description generation flow.
 export const GenerateProductDescriptionInputSchema = z.object({
@@ -34,11 +35,13 @@ export type GenerateProductDescriptionOutput = z.infer<
 >;
 
 // Define the main prompt for the AI model.
-const productDescriptionPrompt = ai.definePrompt({
-  name: 'productDescriptionPrompt',
-  input: {schema: GenerateProductDescriptionInputSchema},
-  output: {schema: GenerateProductDescriptionOutputSchema},
-  prompt: `You are a marketing expert for Ivorian restaurants and shops.
+const productDescriptionPrompt = ai.definePrompt(
+  {
+    name: 'productDescriptionPrompt',
+    inputSchema: GenerateProductDescriptionInputSchema,
+    outputSchema: GenerateProductDescriptionOutputSchema,
+  },
+  `You are a marketing expert for Ivorian restaurants and shops.
 Your task is to write a short, appealing, and delicious-sounding description for a product.
 The description should be in French and make the customer want to buy it immediately.
 
@@ -48,18 +51,22 @@ Category: {{{category}}}
 Generate a single, compelling paragraph for the product description.
 Do not include the product name in the description itself.
 Keep it concise and appetizing.
-`,
-});
+`
+);
 
 // Define the flow that uses the prompt to generate the description.
-const generateProductDescriptionFlow = ai.defineFlow(
+const generateProductDescriptionFlow = defineFlow(
   {
     name: 'generateProductDescriptionFlow',
     inputSchema: GenerateProductDescriptionInputSchema,
     outputSchema: GenerateProductDescriptionOutputSchema,
   },
   async input => {
-    const {output} = await productDescriptionPrompt(input);
+    const llmResponse = await productDescriptionPrompt.generate({
+      input: input,
+    });
+
+    const output = llmResponse.output();
     if (!output) {
       throw new Error('AI failed to generate a description.');
     }
@@ -76,5 +83,5 @@ const generateProductDescriptionFlow = ai.defineFlow(
 export async function generateProductDescription(
   input: GenerateProductDescriptionInput
 ): Promise<GenerateProductDescriptionOutput> {
-  return generateProductDescriptionFlow(input);
+  return run(generateProductDescriptionFlow, input);
 }
