@@ -3,10 +3,7 @@
 
 import { revalidatePath } from "next/cache";
 import { Order } from "./interfaces";
-import admin from 'firebase-admin';
-import { getApps } from 'firebase-admin/app';
-import fs from 'fs';
-import path from 'path';
+import { db, storage } from './firebase-admin'; // Changé ici
 import { Category, CategoryWithProducts, EstablishmentSettings, Product, OrderItem } from './interfaces';
 import { generateSlug } from './utils';
 
@@ -40,35 +37,6 @@ type ProductData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & 
     imagePath?: string 
 };
 type CategoryData = Omit<Category, 'id' | 'createdAt'>;
-
-// --- Environment Variable Check ---
-const requiredEnvVars = {
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-};
-
-const missingEnvVars = Object.entries(requiredEnvVars)
-  .filter(([, value]) => !value)
-  .map(([key]) => key);
-
-if (missingEnvVars.length > 0) {
-  const errorMessage = `--- ERREUR CRITIQUE: VARIABLES D'ENVIRONNEMENT MANQUANTES ---
-Le serveur n'a pas pu démarrer car les variables suivantes ne sont pas définies dans votre fichier .env.local :
-- ${missingEnvVars.join('\n- ')}
-L'application ne peut pas fonctionner sans elles.`;
-  throw new Error(errorMessage);
-}
-
-
-// --- Firebase Initialization ---
-if (getApps().length === 0) {
-    admin.initializeApp({
-        storageBucket: requiredEnvVars.storageBucket,
-    });
-    console.log("Firebase Admin SDK initialisé.");
-}
-
-const db = admin.firestore();
-const storage = admin.storage();
 
 
 // --- Helper Functions ---
@@ -297,6 +265,9 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
 
     const docId = categoryId || db.collection(`establishments/${userId}/categories`).doc().id;
     const docRef = db.doc(`establishments/${userId}/categories/${docId}`);
+    
+    // Ajout de "admin" pour utiliser FieldValue
+    const admin = (await import('firebase-admin')).default;
 
     try {
         const dataToSave: any = { name: categoryData.name };
@@ -362,6 +333,9 @@ export async function saveOrderAction(orderData: OrderFormData, userId: string) 
     if (!userId) return { error: "ID de l'établissement manquant." };
     if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
     if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
+    
+    // Ajout de "admin" pour utiliser FieldValue
+    const admin = (await import('firebase-admin')).default;
 
     const total = orderData.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const docRef = db.collection(`establishments/${userId}/orders`).doc();
@@ -398,6 +372,8 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
 }
 
 export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean; error?: string }> {
+    // Ajout de "admin" pour utiliser FieldValue
+    const admin = (await import('firebase-admin')).default;
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
@@ -444,7 +420,7 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     } as Category));
 
     const productsRef = db.collection(`establishments/${userId}/products`);
-     const productsQuery = productsRef.orderBy("createdAt", "asc");
+    const productsQuery = productsRef.orderBy("createdAt", "asc");
     const productsSnapshot = await productsQuery.get();
     const products: Product[] = productsSnapshot.docs.map(doc => ({
         id: doc.id,
