@@ -40,12 +40,13 @@ export async function saveProductAction(formData: FormData, userId: string) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
             }
 
+            // Supprimer l'ancienne image si elle existe
             if (id && imagePath) {
                  try {
                     await storage.bucket().file(imagePath).delete();
                 } catch (e: any) {
-                    if (e.code !== 404) { // 404 Not Found
-                       console.warn("L'ancienne image n'a pas pu être supprimée :", e);
+                    if (e.code !== 404) { // Ignorer si l'ancienne image n'existe pas
+                       console.warn("L'ancienne image n'a pas pu être supprimée :", e.message);
                     }
                 }
             }
@@ -90,7 +91,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
         await docRef.set(dataToSave, { merge: true });
         
         revalidatePath('/dashboard/products');
-        revalidatePath('/dashboard/settings');
         revalidatePath(`/menu/${userId}`);
 
         return { success: true, id: docId };
@@ -117,20 +117,20 @@ export async function deleteProductAction(productId: string, userId: string) {
 
         const product = productSnap.data() as Product;
 
+        // Supprimer l'image du stockage si elle existe
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (e: any) {
-                 if (e.code !== 404) { // 404 Not Found
-                    console.warn("L'image à supprimer n'a pas été trouvée :", e);
+                 if (e.code !== 404) { // Ignorer si l'image n'existe pas
+                    console.warn(`L'image ${product.imagePath} n'a pas été trouvée pour suppression, mais on continue.`);
                 }
             }
         }
-
+        // Supprimer le document du produit de la base de données
         await productRef.delete();
         
         revalidatePath('/dashboard/products');
-        revalidatePath('/dashboard/settings');
         revalidatePath(`/menu/${userId}`);
         return { success: true };
 
@@ -254,26 +254,29 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
     try {
         const batch = db.batch();
 
-        // 1. Find all products in the category
+        // 1. Trouver tous les produits de la catégorie
         const productsSnapshot = await productsQuery.get();
         
-        // 2. Delete associated product images from storage and add product deletion to batch
+        // 2. Pour chaque produit, supprimer son image et ajouter sa suppression au batch
         for (const productDoc of productsSnapshot.docs) {
             const product = productDoc.data() as Product;
             if (product.imagePath) {
                 try {
+                    // La suppression de l'image ne peut pas faire partie d'un batch Firestore,
+                    // elle doit être exécutée directement.
                     await storage.bucket().file(product.imagePath).delete();
                 } catch (e: any) {
-                    if (e.code !== 404) console.warn(`Image ${product.imagePath} non trouvée pour suppression.`);
+                    if (e.code !== 404) console.warn(`Image ${product.imagePath} non trouvée pour suppression, on continue.`);
                 }
             }
+            // Ajouter la suppression du document produit au batch
             batch.delete(productDoc.ref);
         }
 
-        // 3. Add category deletion to batch
+        // 3. Ajouter la suppression de la catégorie au batch
         batch.delete(categoryRef);
 
-        // 4. Commit the batch
+        // 4. Exécuter le batch
         await batch.commit();
 
         revalidatePath('/dashboard/settings');
@@ -282,8 +285,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
         return { success: true };
 
-    } catch (err: any)
-     {
+    } catch (err: any) {
         console.error("Erreur dans deleteCategoryAction :", err);
         return { error: err.message || "Une erreur inconnue est survenue lors de la suppression." };
     }
