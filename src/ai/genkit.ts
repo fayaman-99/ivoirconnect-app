@@ -7,6 +7,5 @@ import { defineFlow, definePrompt } from 'genkit/ai';
 // Il ne doit PAS contenir la directive 'use server'.
 export const ai = genkit({
   plugins: [googleAI({ apiKey: process.env.GEMINI_API_KEY })],
-  logLevel: 'debug',
   enableTracingAndMetrics: true,
 });
