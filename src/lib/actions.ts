@@ -11,8 +11,9 @@ import {
     deleteCategory as deleteCategoryFromDb,
     saveOrder as saveOrderDb,
     updateOrderStatus as updateOrderStatusDb,
-    getEstablishmentSlug
-} from "./firebase-admin";
+    getEstablishmentSlug,
+    saveContactRequest
+} from "./server-database";
 
 
 // --- Form Data Types ---
@@ -29,6 +30,15 @@ export type OrderFormData = {
         price: number;
     }[];
 };
+export interface ContactFormData {
+  name: string;
+  email: string;
+  phone: string;
+  commerceName: string;
+  commerceType: string;
+  message?: string;
+}
+
 
 async function revalidatePublicMenu(userId: string) {
     const slug = await getEstablishmentSlug(userId);
@@ -101,4 +111,13 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
     }
     return result;
+}
+
+export async function submitContactFormAction(formData: ContactFormData) {
+    try {
+        await saveContactRequest(formData);
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: "Une erreur est survenue lors de l'enregistrement de votre demande." };
+    }
 }

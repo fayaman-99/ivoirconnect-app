@@ -15,22 +15,35 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle } from "lucide-react";
+import { ContactFormData, submitContactFormAction } from "@/lib/actions";
 
 export function ContactForm() {
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatus("submitting");
+    setError(null);
 
-    // Simule un envoi de formulaire
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    const formData = new FormData(event.currentTarget);
+    const data: ContactFormData = {
+        name: formData.get('name') as string,
+        email: formData.get('email') as string,
+        phone: formData.get('phone') as string,
+        commerceName: formData.get('commerceName') as string,
+        commerceType: formData.get('commerceType') as string,
+        message: formData.get('message') as string | undefined,
+    };
     
-    // Pour une vraie implémentation, vous utiliseriez une Server Action ici
-    // pour envoyer les données du formulaire.
-    
-    // Simule une réussite
-    setStatus("success");
+    const result = await submitContactFormAction(data);
+
+    if (result.success) {
+        setStatus("success");
+    } else {
+        setStatus("error");
+        setError(result.error || "Une erreur inconnue est survenue.");
+    }
   };
 
   if (status === "success") {
@@ -72,10 +85,10 @@ export function ContactForm() {
                             <SelectValue placeholder="Sélectionnez une option" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="restauration">restaurant/maquis/ fast food</SelectItem>
-                            <SelectItem value="supermarche">Grandes surfaces ou supermarchés</SelectItem>
-                            <SelectItem value="boutique">Boutiques / magasin</SelectItem>
-                            <SelectItem value="autre">autre</SelectItem>
+                            <SelectItem value="restauration">Restauration (Restaurant, Maquis, Fast-food)</SelectItem>
+                            <SelectItem value="supermarche">Grande surface / Supermarché</SelectItem>
+                            <SelectItem value="boutique">Boutique / Magasin</SelectItem>
+                            <SelectItem value="autre">Autre</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -87,6 +100,7 @@ export function ContactForm() {
                      <Button type="submit" size="lg" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={status === 'submitting'}>
                          {status === 'submitting' ? "Envoi en cours..." : "Envoyer ma demande"}
                     </Button>
+                     {status === 'error' && <p className="text-sm font-semibold text-center mt-2 text-red-200">{error}</p>}
                 </div>
             </form>
         </CardContent>

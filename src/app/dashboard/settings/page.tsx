@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getEstablishmentSettings, getCategories } from "@/lib/client-database"
 import { saveEstablishmentSettingsAction, saveCategoryAction, deleteCategoryAction } from "@/lib/actions"
-import { Copy, ExternalLink, PlusCircle, Trash2 } from "lucide-react"
+import { Copy, ExternalLink, PlusCircle, Trash2, Sparkles } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { suggestDescription } from "@/lib/ai"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -48,6 +49,9 @@ export default function SettingsPage() {
   const [newCategoryName, setNewCategoryName] = useState("")
   const [isLoadingCategories, setIsLoadingCategories] = useState(false)
   const [categoryToDelete, setCategoryToDelete] = useState<{id: string, name: string} | null>(null)
+
+  // State for AI
+  const [isSuggesting, setIsSuggesting] = useState(false);
 
 
   // General state
@@ -196,6 +200,24 @@ export default function SettingsPage() {
     navigator.clipboard.writeText(publicUrl)
     alert("Lien copié dans le presse-papiers !")
   }
+
+  const handleSuggestDescription = async () => {
+    if (!name) {
+        alert("Veuillez d'abord entrer le nom de l'établissement.");
+        return;
+    }
+    setIsSuggesting(true);
+    setError(null);
+    try {
+        const result = await suggestDescription(name);
+        if (result.error) throw new Error(result.error);
+        setDescription(result.description || "");
+    } catch(err: any) {
+        setError("IA: " + err.message);
+    } finally {
+        setIsSuggesting(false);
+    }
+  }
   
   if (initialLoading) {
       return <div className="p-4">Chargement des paramètres...</div>
@@ -248,7 +270,13 @@ export default function SettingsPage() {
                 <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
               <div className="grid gap-3">
-                <Label htmlFor="description">Description</Label>
+                <div className="flex justify-between items-center">
+                    <Label htmlFor="description">Description</Label>
+                    <Button type="button" variant="ghost" size="sm" onClick={handleSuggestDescription} disabled={isSuggesting}>
+                       <Sparkles className="h-4 w-4 mr-2" />
+                       {isSuggesting ? "Génération..." : "Suggérer avec l'IA"}
+                    </Button>
+                </div>
                 <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
               <div className="grid gap-3">
