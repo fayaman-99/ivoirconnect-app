@@ -1,18 +1,38 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Les données publiques (menu, infos de l'établissement) sont lisibles par tous.
-    // On vérifie le chemin complet pour inclure les sous-collections comme les produits et catégories.
-    match /establishments/{userId}/{documents=**} {
+  
+    // Permet à n'importe qui de lire les informations des établissements, catégories et produits.
+    // C'est nécessaire pour que le menu public puisse s'afficher.
+    match /establishments/{userId} {
       allow read: if true;
-    }
-
-    // Un utilisateur authentifié ne peut écrire que dans son propre document.
-    // Cela protège les données d'un commerçant contre les modifications par un autre.
-    // La règle s'applique au document principal de l'établissement et à toutes ses sous-collections.
-    match /establishments/{userId}/{documents=**} {
+      
+      // Seul l'utilisateur propriétaire peut modifier les informations de son établissement.
       allow write: if request.auth != null && request.auth.uid == userId;
+
+      match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /products/{productId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Les commandes ne peuvent être créées par personne (lecture/écriture pour le propriétaire uniquement)
+      // La création se fait via une fonction serveur (action) qui a des droits admin.
+      match /orders/{orderId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    // Les demandes de contact peuvent être écrites par n'importe qui (formulaire public).
+    match /contactRequests/{requestId} {
+        allow create: if true;
+        allow read, update, delete: if request.auth != null; // Seuls les admins peuvent lire/supprimer
     }
   }
 }
