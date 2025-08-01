@@ -50,3 +50,5 @@ export async function suggestDescription(establishmentName: string) {
         return { error: "Le service de suggestion est momentanément indisponible." };
     }
 }
+
+    
