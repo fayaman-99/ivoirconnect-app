@@ -6,7 +6,11 @@ import { admin, db, storage } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category } from "./database";
 
 // Type pour les données venant du formulaire
-export type ProductFormData = Partial<Omit<Product, 'id'>> & { id?: string };
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
+    id?: string, 
+    imageUrl?: string, 
+    imagePath?: string 
+};
 export type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
 
 
@@ -40,7 +44,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
                 throw new Error("Format de fichier non supporté. Seules les images sont autorisées.");
             }
 
-            // Supprimer l'ancienne image si elle existe
+            // Supprimer l'ancienne image si elle existe et qu'on en upload une nouvelle
             if (id && imagePath) {
                  try {
                     await storage.bucket().file(imagePath).delete();
@@ -118,17 +122,17 @@ export async function deleteProductAction(productId: string, userId: string) {
 
         const product = productSnap.data() as Product;
 
-        // Supprimer l'image du stockage si elle existe
+        // Étape 1: Supprimer l'image du stockage si elle existe
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (e: any) {
-                 if (e.code !== 404) { // Ignorer si l'image n'existe pas
+                 if (e.code !== 404) { // Ignorer si l'image n'existe pas, mais logger les autres erreurs
                     console.warn(`L'image ${product.imagePath} n'a pas été trouvée pour suppression, mais on continue.`);
                 }
             }
         }
-        // Supprimer le document du produit de la base de données
+        // Étape 2: Supprimer le document du produit de la base de données
         await productRef.delete();
         
         revalidatePath('/dashboard/products');
@@ -248,35 +252,18 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
     if (!categoryId || !userId) {
         return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
     }
-
-    const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
-    const batch = db.batch();
     
     try {
-        // 1. Trouver tous les produits de la catégorie
+        const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
         const productsSnapshot = await productsQuery.get();
-        
-        // 2. Pour chaque produit, supprimer son image et ajouter sa suppression au batch
-        for (const productDoc of productsSnapshot.docs) {
-            const product = productDoc.data() as Product;
-            if (product.imagePath) {
-                try {
-                    await storage.bucket().file(product.imagePath).delete();
-                } catch (e: any) {
-                    if (e.code !== 404) {
-                        console.warn(`L'image ${product.imagePath} n'a pas été trouvée ou n'a pas pu être supprimée, on continue. Erreur: ${e.message}`);
-                    }
-                }
-            }
-            batch.delete(productDoc.ref);
-        }
 
-        // 3. Ajouter la suppression de la catégorie au batch
-        batch.delete(categoryRef);
+        // Étape 1: Supprimer tous les produits (et leurs images) de la catégorie
+        // On utilise Promise.all pour s'assurer que toutes les suppressions de produits sont terminées
+        await Promise.all(productsSnapshot.docs.map(doc => deleteProductAction(doc.id, userId)));
 
-        // 4. Exécuter le batch
-        await batch.commit();
+        // Étape 2: Supprimer la catégorie elle-même
+        const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
+        await categoryRef.delete();
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
