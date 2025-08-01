@@ -117,7 +117,7 @@ export async function deleteProductAction(productId: string, userId: string) {
     try {
         const productSnap = await productRef.get();
         if (!productSnap.exists) {
-            console.warn(`Produit ${productId} non trouvé, suppression ignorée.`);
+            console.warn(`Produit ${productId} non trouvé, suppression de la base de données ignorée.`);
             return { success: true }; 
         }
 
@@ -129,10 +129,9 @@ export async function deleteProductAction(productId: string, userId: string) {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (error: any) {
                 // On ne bloque pas si l'image n'est pas trouvée (code 404),
-                // mais on signale les autres erreurs.
+                // car cela ne doit pas empêcher la suppression du document.
                 if (error.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath} de Storage:`, error);
-                    // On ne retourne pas d'erreur pour permettre la suppression du document
+                    console.error(`Impossible de supprimer l'image ${product.imagePath} de Storage, mais on continue:`, error);
                 }
             }
         }
