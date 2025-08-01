@@ -16,43 +16,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      try {
-        setUser(user);
-        
-        const isAuthPage = pathname === '/login' || pathname === '/signup';
-        const isHomePage = pathname === '/';
-        const isPublicMenuPage = pathname.startsWith('/menu/');
-
-        if (user) {
-          // Tente de récupérer/créer le document pour l'utilisateur
+      setUser(user);
+      if (user) {
+          // L'utilisateur est connecté, s'assurer que ses données existent
           try {
               await getEstablishmentSettings(user.uid);
           } catch (error) {
               console.error("Erreur lors de la vérification/création des données utilisateur:", error);
-              // Optionnel : déconnecter l'utilisateur ou afficher un message d'erreur persistant
+              // Optionnel: déconnecter l'utilisateur ou afficher un message d'erreur
           }
-
-          // Si l'utilisateur est connecté et sur une page d'authentification, le rediriger
-          if (isAuthPage) {
-            router.push('/dashboard');
-          }
-        } else {
-          // Si l'utilisateur n'est pas connecté et essaie d'accéder à une page protégée
-          if (!isAuthPage && !isHomePage && !isPublicMenuPage) {
-            router.push('/login');
-          }
-        }
-      } catch (error) {
-          console.error("Erreur inattendue dans AuthProvider:", error);
-      } finally {
-          // Cette ligne est cruciale : elle garantit que le chargement se termine
-          // que l'utilisateur soit connecté ou non.
-          setLoading(false);
       }
+      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [router, pathname]);
+  }, []);
+
+  // Gestion des redirections
+  useEffect(() => {
+    if (loading) return; // Ne rien faire tant que l'état d'authentification n'est pas connu
+
+    const isAuthPage = pathname === '/login' || pathname === '/signup';
+    const isPublicPage = pathname === '/' || pathname.startsWith('/menu/');
+
+    if (user && isAuthPage) {
+        // Utilisateur connecté sur une page d'authentification -> redirection vers le dashboard
+        router.push('/dashboard');
+    } else if (!user && !isPublicPage && !isAuthPage) {
+        // Utilisateur déconnecté sur une page protégée -> redirection vers le login
+        router.push('/login');
+    }
+
+  }, [user, loading, pathname, router]);
+
 
   if (loading) {
     return <div>Chargement...</div>;
@@ -60,10 +56,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   
   // Pour éviter un flash de contenu protégé, on peut ne rien afficher pendant la redirection
   const isProtectedPage = !['/login', '/signup', '/', '/menu/'].some(p => pathname.startsWith(p) || p === pathname);
-  // On ne retourne rien si on charge, ou si l'utilisateur n'est pas connecté et sur une page protégée
-  if (loading || (!user && isProtectedPage)) {
+  if (!user && isProtectedPage) {
       return null;
   }
+
 
   return (
     <AuthContext.Provider value={{ user, loading }}>

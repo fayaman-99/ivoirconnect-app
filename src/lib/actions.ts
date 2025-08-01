@@ -3,8 +3,9 @@
 
 import { revalidatePath } from "next/cache";
 import { admin, db, storage, getMenuDataBySlug as getMenuDataBySlugAdmin } from "./firebase-admin";
-import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus } from "./database";
+import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./database";
 import { FieldValue } from "firebase-admin/firestore";
+import { updateOrderStatus } from "./client-database";
 
 // --- Helper ---
 const generateSlug = (name: string) => {

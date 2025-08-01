@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { getEstablishmentSettings, getCategories } from "@/lib/database"
+import { getEstablishmentSettings, getCategories } from "@/lib/client-database"
 import { saveEstablishmentSettingsAction, saveCategoryAction, deleteCategoryAction } from "@/lib/actions"
 import { Copy, ExternalLink, PlusCircle, Trash2 } from "lucide-react"
 

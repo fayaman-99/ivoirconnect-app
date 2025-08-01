@@ -17,7 +17,7 @@ import {
     CategoryWithProducts,
     Category,
     Product
-} from "@/lib/database"
+} from "@/lib/client-database"
 import { deleteProductAction } from "@/lib/actions"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"

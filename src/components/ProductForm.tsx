@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { saveProductAction } from "@/lib/actions";
-import { Category } from "@/lib/database";
+import { Category } from "@/lib/client-database";
 import { ProductFormData } from "@/app/dashboard/products/page";
 import Image from "next/image";
 
