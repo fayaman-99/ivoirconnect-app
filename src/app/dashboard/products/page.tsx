@@ -207,7 +207,7 @@ export default function ProductsPage() {
                                                         )}
                                                     </CardContent>
                                                     <CardFooter className="flex gap-2 bg-muted/50 p-2">
-                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting || product.isOutOfStock}>
+                                                        <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
                                                         </Button>
                                                         <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={isDeleting === product.id}>
