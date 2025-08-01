@@ -301,39 +301,30 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
     }
 
-    const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
-
     try {
+        const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
         const productsSnapshot = await productsQuery.get();
-        
-        // Supprimer les images des produits associés
+
         if (!productsSnapshot.empty) {
-            const imageDeletionPromises = productsSnapshot.docs.map(doc => {
+            for (const doc of productsSnapshot.docs) {
                 const product = doc.data() as Product;
+                const productRef = doc.ref;
+
                 if (product.imagePath) {
-                    return storage.bucket().file(product.imagePath).delete().catch(err => {
-                        // Ne pas bloquer si l'image n'est pas trouvée
-                        if (err.code !== 404) {
-                           console.error(`Impossible de supprimer l'image ${product.imagePath}:`, err);
+                    try {
+                        await storage.bucket().file(product.imagePath).delete();
+                    } catch (error: any) {
+                        if (error.code !== 404) {
+                            console.error(`Impossible de supprimer l'image ${product.imagePath} pour le produit ${doc.id}. Erreur:`, error);
                         }
-                    });
+                    }
                 }
-                return Promise.resolve();
-            });
-            await Promise.all(imageDeletionPromises);
+                await productRef.delete();
+            }
         }
         
-        // Utiliser un batch pour supprimer les documents
-        const batch = db.batch();
-
-        productsSnapshot.docs.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-        
-        batch.delete(categoryRef);
-        
-        await batch.commit();
+        const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
+        await categoryRef.delete();
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
@@ -342,7 +333,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
-        console.error("Erreur serveur deleteCategoryAction:", err);
+        console.error(`Erreur serveur deleteCategoryAction (catId: ${categoryId}):`, err);
         return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
     }
 }
@@ -506,4 +497,5 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     }
 };
 
+    
     
