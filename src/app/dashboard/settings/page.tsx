@@ -35,6 +35,7 @@ export default function SettingsPage() {
   // State for establishment settings
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
+  const [location, setLocation] = useState("")
   const [hours, setHours] = useState("")
   const [whatsappNumber, setWhatsappNumber] = useState("")
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -68,6 +69,7 @@ export default function SettingsPage() {
       if (settings) {
         setName(settings.name || "");
         setDescription(settings.description || "");
+        setLocation(settings.location || "");
         setHours(settings.hours || "");
         setWhatsappNumber(settings.whatsappNumber || "");
         setLogoPreview(settings.logoUrl || null);
@@ -110,7 +112,7 @@ export default function SettingsPage() {
     setError(null);
     
     const formData = new FormData()
-    const settingsData = { name, description, hours, whatsappNumber }
+    const settingsData = { name, description, location, hours, whatsappNumber }
     formData.append("settings", JSON.stringify(settingsData))
     if (logoFile) {
         formData.append("logoFile", logoFile)
@@ -248,6 +250,10 @@ export default function SettingsPage() {
               <div className="grid gap-3">
                 <Label htmlFor="description">Description</Label>
                 <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
+              <div className="grid gap-3">
+                  <Label htmlFor="location">Adresse de l'établissement</Label>
+                  <Input id="location" type="text" placeholder="Ex: Cocody, Angré 7ème tranche..." value={location} onChange={(e) => setLocation(e.target.value)} />
               </div>
               <div className="grid gap-3">
                 <Label htmlFor="whatsapp">Numéro WhatsApp</Label>

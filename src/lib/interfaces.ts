@@ -6,6 +6,7 @@ export interface EstablishmentSettings {
   name: string;
   description: string;
   hours: string;
+  location?: string;
   whatsappNumber?: string;
   logoUrl?: string;
   logoPath?: string;

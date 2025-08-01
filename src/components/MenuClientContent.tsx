@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { CategoryWithProducts, Product, EstablishmentSettings } from "@/lib/interfaces";
 import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Clock, ShoppingCart, Plus, Minus, Trash2, Send, CheckCircle } from "lucide-react";
+import { Clock, MapPin, ShoppingCart, Plus, Minus, Trash2, Send, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
@@ -290,12 +290,20 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
                         <p className="text-muted-foreground">{settings.description}</p>
                     )}
                 </div>
-                {settings.hours && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="h-4 w-4" />
-                        <p className="whitespace-pre-wrap">{settings.hours}</p>
-                    </div>
-                )}
+                <div className="space-y-2">
+                    {settings.hours && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Clock className="h-4 w-4 flex-shrink-0" />
+                            <p className="whitespace-pre-wrap">{settings.hours}</p>
+                        </div>
+                    )}
+                    {settings.location && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <MapPin className="h-4 w-4 flex-shrink-0" />
+                            <p>{settings.location}</p>
+                        </div>
+                    )}
+                </div>
                 {settings.whatsappNumber && <WhatsAppButton phoneNumber={settings.whatsappNumber} />}
             </div>
           </div>

@@ -16,6 +16,7 @@ export const createInitialEstablishment = async (userId: string): Promise<Establ
         name: initialName,
         description: "",
         hours: "",
+        location: "",
         whatsappNumber: "",
         logoUrl: "",
         logoPath: "",
