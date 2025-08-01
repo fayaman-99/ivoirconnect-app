@@ -91,7 +91,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
         
         revalidatePath('/dashboard/products');
         revalidatePath('/dashboard/settings');
-
+        revalidatePath(`/menu/${userId}`);
 
         return { success: true, id: docId };
 
@@ -131,6 +131,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         
         revalidatePath('/dashboard/products');
         revalidatePath('/dashboard/settings');
+        revalidatePath(`/menu/${userId}`);
         return { success: true };
 
     } catch (err: any) {
@@ -232,6 +233,7 @@ export async function saveCategoryAction(categoryData: CategoryFormData, userId:
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
+        revalidatePath(`/menu/${userId}`);
         
         return { success: true, id: docId };
 
@@ -276,6 +278,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
+        revalidatePath(`/menu/${userId}`);
 
         return { success: true };
 

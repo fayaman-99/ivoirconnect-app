@@ -201,7 +201,7 @@ export default function ProductsPage() {
                                                         <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)} disabled={!!isDeleting}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
                                                         </Button>
-                                                        <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={!!isDeleting}>
+                                                        <Button variant="destructive" size="sm" onClick={() => handleDeleteProduct(product.id)} disabled={isDeleting === product.id}>
                                                             {isDeleting === product.id ? 'Suppression...' : <><Trash2 className="mr-2 h-4 w-4" /> Supprimer</>}
                                                         </Button>
                                                     </CardFooter>
