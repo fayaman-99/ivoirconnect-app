@@ -54,6 +54,10 @@ export function ContactForm() {
                     <Input id="contact-name" name="name" placeholder="Ex: Jean Dupont" required disabled={status === 'submitting'} />
                 </div>
                 <div className="grid gap-2 text-left">
+                    <Label htmlFor="contact-email">Votre email</Label>
+                    <Input id="contact-email" name="email" type="email" placeholder="Ex: jean.dupont@email.com" required disabled={status === 'submitting'} />
+                </div>
+                <div className="grid gap-2 text-left">
                     <Label htmlFor="contact-phone">Numéro de téléphone</Label>
                     <Input id="contact-phone" name="phone" type="tel" placeholder="Ex: 07 XX XX XX XX" required disabled={status === 'submitting'} />
                 </div>
@@ -61,7 +65,7 @@ export function ContactForm() {
                     <Label htmlFor="contact-commerce-name">Nom du commerce</Label>
                     <Input id="contact-commerce-name" name="commerceName" placeholder="Ex: Le bon Goût" required disabled={status === 'submitting'} />
                 </div>
-                <div className="grid gap-2 text-left">
+                <div className="sm:col-span-2 grid gap-2 text-left">
                     <Label htmlFor="contact-commerce-type">Type de commerce</Label>
                      <Select name="commerceType" required disabled={status === 'submitting'}>
                         <SelectTrigger id="contact-commerce-type">
