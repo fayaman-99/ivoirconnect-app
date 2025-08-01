@@ -5,14 +5,7 @@
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-
-// Schéma d'entrée pour la génération de description
-const GenerateDescriptionInputSchema = z.object({
-  productName: z.string().describe("Le nom du produit."),
-  categoryName: z.string().describe("La catégorie à laquelle le produit appartient."),
-});
-type GenerateDescriptionInput = z.infer<typeof GenerateDescriptionInputSchema>;
-
+import { GenerateDescriptionInputSchema, GenerateDescriptionInput } from '@/lib/interfaces';
 
 // Définition du prompt pour l'IA
 const descriptionGenerationPrompt = ai.definePrompt({
