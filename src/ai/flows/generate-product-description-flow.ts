@@ -15,7 +15,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import {defineFlow, run} from 'genkit';
+import { defineFlow, run } from '@genkit-ai/ai';
 
 // Define the schema for the input of the description generation flow.
 export const GenerateProductDescriptionInputSchema = z.object({
@@ -39,7 +39,7 @@ const productDescriptionPrompt = ai.definePrompt(
   {
     name: 'productDescriptionPrompt',
     inputSchema: GenerateProductDescriptionInputSchema,
-    outputSchema: GenerateProductDescriptionOutputSchema,
+    output: { schema: GenerateProductDescriptionOutputSchema },
   },
   `You are a marketing expert for Ivorian restaurants and shops.
 Your task is to write a short, appealing, and delicious-sounding description for a product.

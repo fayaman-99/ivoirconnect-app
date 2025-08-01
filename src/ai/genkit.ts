@@ -9,7 +9,7 @@
  * consistently configured and easily accessible.
  */
 
-import {genkit, configureGenkit} from 'genkit';
+import {genkit, configureGenkit} from '@genkit-ai/ai';
 import {googleAI} from '@genkit-ai/googleai';
 
 configureGenkit({
