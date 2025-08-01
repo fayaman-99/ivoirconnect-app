@@ -1,6 +1,4 @@
 
-"use server";
-
 import admin from 'firebase-admin';
 import { getApps, cert } from 'firebase-admin/app';
 
