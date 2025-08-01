@@ -452,7 +452,7 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     const settings = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
-    const categoriesRef = db.collection('establishments', userId, 'categories');
+    const categoriesRef = db.collection(`establishments/${userId}/categories`);
     const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
     const categoriesSnapshot = await categoriesQuery.get();
     const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
@@ -460,8 +460,8 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         ...doc.data()
     } as Category));
 
-    const productsRef = db.collection('establishments', userId, 'products');
-     const productsQuery = productsRef.orderBy("createdAt", "asc");
+    const productsRef = db.collection(`establishments/${userId}/products`);
+    const productsQuery = productsRef.orderBy("createdAt", "asc");
     const productsSnapshot = await productsQuery.get();
     const products: Product[] = productsSnapshot.docs.map(doc => ({
         id: doc.id,
@@ -502,5 +502,3 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         userId: userId
     };
 };
-
-    
