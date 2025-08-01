@@ -2,6 +2,7 @@
 import { doc, getDoc, setDoc, collection, getDocs, query, where, orderBy, updateDoc } from "firebase/firestore";
 import { getFirestore } from "firebase/firestore";
 import { app } from "./firebase"; // client-side firebase
+import { getMenuDataBySlug as getMenuDataBySlugAdmin } from "./firebase-admin";
 
 // Get client-side instances
 const db = getFirestore(app);
@@ -86,6 +87,7 @@ export const generateSlug = (name: string) => {
 export const createInitialEstablishment = async (userId: string): Promise<EstablishmentSettings> => {
     const docRef = doc(db, "establishments", userId);
     const initialName = "Mon Établissement";
+    const initialSlug = generateSlug(initialName) + '-' + userId.substring(0, 5);
     const initialData: EstablishmentSettings = {
         name: initialName,
         description: "",
@@ -93,22 +95,23 @@ export const createInitialEstablishment = async (userId: string): Promise<Establ
         whatsappNumber: "",
         logoUrl: "",
         logoPath: "",
-        slug: generateSlug(initialName) + '-' + userId.substring(0, 5),
+        slug: initialSlug,
     };
-    await setDoc(docRef, initialData);
+    await setDoc(docRef, initialData, { merge: true });
     return initialData;
 };
 
 /**
  * Récupère les paramètres d'un établissement par son ID.
  * Si l'établissement n'existe pas dans Firestore, il est créé à la volée.
+ * CÔTÉ CLIENT UNIQUEMENT
  */
 export const getEstablishmentSettings = async (userId: string): Promise<EstablishmentSettings | null> => {
     if (!userId) return null
     const docRef = doc(db, "establishments", userId);
     const docSnap = await getDoc(docRef);
 
-    if (docSnap.exists) {
+    if (docSnap.exists()) {
         return docSnap.data() as EstablishmentSettings;
     } else {
         try {
@@ -124,25 +127,12 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 
 /**
  * Récupère les données d'un établissement (settings, categories, produits) par son slug.
+ * CÔTÉ SERVEUR : Utilise la fonction admin pour éviter les erreurs client/serveur.
  */
-export const getMenuDataBySlug = async (slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> => {
-    if (!slug) return { settings: null, categories: [], userId: null };
-
-    const establishmentsRef = collection(db, "establishments");
-    const q = query(establishmentsRef, where("slug", "==", slug));
-    const querySnapshot = await getDocs(q);
-
-    if (querySnapshot.empty) {
-        return { settings: null, categories: [], userId: null };
-    }
-
-    const establishmentDoc = querySnapshot.docs[0];
-    const userId = establishmentDoc.id;
-    const settings = establishmentDoc.data() as EstablishmentSettings;
-
-    const categories = await getCategoriesAndProducts(userId);
-    
-    return { settings, categories, userId };
+export const getMenuDataBySlug = async (slug: string) => {
+    // Cette fonction est maintenant un wrapper pour la fonction admin
+    // Elle est appelée depuis un composant serveur (la page menu)
+    return getMenuDataBySlugAdmin(slug);
 };
 
 
@@ -150,6 +140,7 @@ export const getMenuDataBySlug = async (slug: string): Promise<{ settings: Estab
 
 /**
  * Récupère toutes les catégories pour un utilisateur donné.
+ * CÔTÉ CLIENT
  */
 export const getCategories = async (userId: string): Promise<Category[]> => {
     if (!userId) return [];
@@ -163,6 +154,7 @@ export const getCategories = async (userId: string): Promise<Category[]> => {
 /**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
  * Trie les catégories et les produits par date de création.
+ * CÔTÉ CLIENT
  */
 export const getCategoriesAndProducts = async (userId: string): Promise<CategoryWithProducts[]> => {
     if (!userId) return [];

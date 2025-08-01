@@ -2,9 +2,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { admin, db, storage } from "./firebase-admin";
-import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus, generateSlug } from "./database";
+import { admin, db, storage, getMenuDataBySlug as getMenuDataBySlugAdmin } from "./firebase-admin";
+import { Product, EstablishmentSettings, Category, Order, OrderItem, updateOrderStatus } from "./database";
 import { FieldValue } from "firebase-admin/firestore";
+
+// --- Helper ---
+const generateSlug = (name: string) => {
+    if (!name) return '';
+    return name
+        .toLowerCase()
+        .trim()
+        .replace(/[éèêë]/g, 'e')
+        .replace(/[àâä]/g, 'a')
+        .replace(/[ôö]/g, 'o')
+        .replace(/[ùûü]/g, 'u')
+        .replace(/[ç]/g, 'c')
+        .replace(/[^a-z0-9\s-]/g, '') // remove special chars
+        .replace(/\s+/g, '-') // collapse whitespace and replace by -
+        .replace(/-+/g, '-'); // collapse dashes
+}
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -198,7 +214,8 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         let newSlug = currentData?.slug || "";
 
         // Slug generation logic
-        if (currentData?.name !== settingsData.name) {
+        // Only generate a new slug if the name has changed AND the name is not empty
+        if (settingsData.name && currentData?.name !== settingsData.name) {
             let baseSlug = generateSlug(settingsData.name);
             let potentialSlug = baseSlug;
             let counter = 1;
@@ -208,6 +225,9 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
                 counter++;
             }
             newSlug = potentialSlug;
+        } else if (!currentData?.slug && settingsData.name) {
+             // Case where a slug doesn't exist yet
+            newSlug = generateSlug(settingsData.name);
         }
 
         if (logoFile && logoFile instanceof File) {
@@ -234,7 +254,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
             logoPath = path;
         }
 
-        const dataToSave: EstablishmentSettings = {
+        const dataToSave: Partial<EstablishmentSettings> = {
             ...settingsData,
             logoUrl,
             logoPath,
@@ -247,7 +267,9 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         if (currentData?.slug) {
             revalidatePath(`/menu/${currentData.slug}`);
         }
-        revalidatePath(`/menu/${newSlug}`);
+        if(newSlug && newSlug !== currentData?.slug) {
+          revalidatePath(`/menu/${newSlug}`);
+        }
 
         return { success: true, newLogoUrl: logoUrl, newSlug: newSlug };
 

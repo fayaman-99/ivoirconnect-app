@@ -3,6 +3,7 @@ import admin from 'firebase-admin';
 import { getApps } from 'firebase-admin/app';
 import fs from 'fs';
 import path from 'path';
+import { Category, CategoryWithProducts, EstablishmentSettings, Product } from './database';
 
 const requiredEnvVars = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
@@ -45,6 +46,54 @@ if (getApps().length === 0) {
 const db = admin.firestore();
 const storage = admin.storage();
 const authAdmin = admin.auth();
+
+
+/**
+ * Récupère les données d'un établissement (settings, categories, produits) par son slug.
+ * CÔTÉ SERVEUR UNIQUEMENT
+ */
+export const getMenuDataBySlug = async (slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> => {
+    if (!slug) return { settings: null, categories: [], userId: null };
+
+    const establishmentsRef = db.collection("establishments");
+    const q = establishmentsRef.where("slug", "==", slug);
+    const querySnapshot = await q.get();
+
+    if (querySnapshot.empty) {
+        return { settings: null, categories: [], userId: null };
+    }
+
+    const establishmentDoc = querySnapshot.docs[0];
+    const userId = establishmentDoc.id;
+    const settings = establishmentDoc.data() as EstablishmentSettings;
+
+    // Récupérer les catégories
+    const categoriesCol = db.collection(`establishments/${userId}/categories`).orderBy("createdAt", "asc");
+    const categoriesSnapshot = await categoriesCol.get();
+    const categoriesData = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+    
+    // Récupérer les produits
+    const productsCol = db.collection(`establishments/${userId}/products`).orderBy("createdAt", "asc");
+    const productsSnapshot = await productsCol.get();
+    const productsData = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+
+    // Grouper les produits par catégorie
+    const categoryMap = new Map<string, Product[]>();
+    productsData.forEach(p => {
+        if (!categoryMap.has(p.categoryId)) {
+            categoryMap.set(p.categoryId, []);
+        }
+        categoryMap.get(p.categoryId)!.push(p);
+    });
+    
+    const categoriesWithProducts: CategoryWithProducts[] = categoriesData.map(cat => ({
+        ...cat,
+        products: categoryMap.get(cat.id) || []
+    }));
+
+    return { settings, categories: categoriesWithProducts, userId };
+};
+
 
 export { 
   admin,
