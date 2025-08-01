@@ -14,7 +14,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { getEstablishmentSettings, saveEstablishmentSettings } from "@/lib/database"
+import { getEstablishmentSettings } from "@/lib/database"
+import { saveEstablishmentSettingsAction } from "@/lib/actions"
 import { Copy, ExternalLink } from "lucide-react"
 
 export default function SettingsPage() {
@@ -22,7 +23,7 @@ export default function SettingsPage() {
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [hours, setHours] = useState("")
-  const [logo, setLogo] = useState<File | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -64,20 +65,31 @@ export default function SettingsPage() {
         return
     }
     setIsLoading(true)
+    
+    const formData = new FormData()
+    const settingsData = { name, description, hours }
+    formData.append("settings", JSON.stringify(settingsData))
+    if (logoFile) {
+        formData.append("logoFile", logoFile)
+    }
+
     try {
-      const { newLogoUrl } = await saveEstablishmentSettings(user.uid, { name, description, hours, logoFile: logo })
-      if(newLogoUrl) {
-        // Mettre à jour l'aperçu avec la nouvelle URL de production
-        // On ajoute un timestamp pour forcer le rechargement et éviter les pbs de cache navigateur
-        setLogoPreview(`${newLogoUrl}?t=${new Date().getTime()}`);
+      const result = await saveEstablishmentSettingsAction(formData, user.uid);
+      if (result.error) {
+          throw new Error(result.error);
       }
-      setLogo(null); // Réinitialiser le fichier après le téléversement
+      
+      if(result.newLogoUrl) {
+        setLogoPreview(`${result.newLogoUrl}?t=${new Date().getTime()}`);
+      }
+      setLogoFile(null); 
       const fileInput = document.getElementById('logo') as HTMLInputElement;
       if (fileInput) fileInput.value = "";
+      
       alert("Paramètres enregistrés avec succès !")
-    } catch (error) {
+    } catch (error: any) {
       console.error("Erreur lors de l'enregistrement :", error)
-      alert("Une erreur est survenue lors de l'enregistrement.")
+      alert("Une erreur est survenue lors de l'enregistrement: " + error.message)
     } finally {
       setIsLoading(false)
     }
@@ -86,7 +98,7 @@ export default function SettingsPage() {
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
-      setLogo(file)
+      setLogoFile(file)
       // Crée un aperçu local temporaire
       setLogoPreview(URL.createObjectURL(file));
     }

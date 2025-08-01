@@ -58,48 +58,6 @@ export const createInitialEstablishment = async (userId: string): Promise<Establ
     return initialData;
 };
 
-
-export const saveEstablishmentSettings = async (
-    userId: string, 
-    settings: { name: string; description: string; hours: string; logoFile: File | null }
-): Promise<{ newLogoUrl?: string }> => {
-    const docRef = doc(db, "establishments", userId);
-
-    try {
-        const docSnap = await getDoc(docRef);
-        const currentData = docSnap.exists() ? docSnap.data() : null;
-        
-        const oldLogoPath = currentData?.logoPath;
-
-        let newLogoUrl = currentData?.logoUrl;
-        let newLogoPath = currentData?.logoPath;
-
-        if (settings.logoFile) {
-            // Note: l'upload est maintenant géré par une action serveur sécurisée.
-            // Ce code client ne fera pas l'upload directement, il prépare les données.
-            // L'appel à l'action serveur qui gère l'upload n'est pas montré ici.
-            // On ne peut pas appeler une action serveur depuis ce fichier.
-            console.warn("La logique d'upload de logo doit être déplacée dans une Server Action.");
-        }
-
-        const dataToSave: EstablishmentSettings = {
-            name: settings.name,
-            description: settings.description,
-            hours: settings.hours,
-            logoUrl: newLogoUrl,
-            logoPath: newLogoPath,
-        };
-        
-        await setDoc(docRef, dataToSave, { merge: true });
-        
-        return { newLogoUrl: newLogoUrl };
-
-    } catch (error) {
-        console.error("Erreur lors de la sauvegarde des paramètres :", error);
-        throw error;
-    }
-};
-
 /**
  * Récupère les paramètres d'un établissement.
  * Si l'établissement n'existe pas dans Firestore, il est créé à la volée.
