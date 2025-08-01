@@ -116,10 +116,9 @@ export async function deleteProductAction(productId: string, userId: string) {
 
     try {
         const productSnap = await productRef.get();
-
         if (!productSnap.exists) {
-            console.log(`Produit ${productId} non trouvé, suppression ignorée.`);
-            return { success: true }; // On considère que c'est un succès car le produit n'existe plus.
+            console.warn(`Produit ${productId} non trouvé, suppression ignorée.`);
+            return { success: true }; 
         }
 
         const product = productSnap.data() as Product;
@@ -128,26 +127,26 @@ export async function deleteProductAction(productId: string, userId: string) {
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
-                console.log(`Image ${product.imagePath} supprimée.`);
-            } catch (e: any) {
-                 // On ne bloque pas si l'image n'est pas trouvée, mais on log les autres erreurs.
-                if (e.code !== 404) {
-                    console.error(`Impossible de supprimer l'image ${product.imagePath}:`, e.message);
+            } catch (error: any) {
+                // On ne bloque pas si l'image n'est pas trouvée (code 404),
+                // mais on signale les autres erreurs.
+                if (error.code !== 404) {
+                    console.error(`Impossible de supprimer l'image ${product.imagePath} de Storage:`, error);
+                    // On ne retourne pas d'erreur pour permettre la suppression du document
                 }
             }
         }
         
         // Étape 2: Supprimer le document de la base de données
         await productRef.delete();
-        console.log(`Produit ${productId} supprimé de Firestore.`);
         
         revalidatePath('/dashboard/products');
         revalidatePath(`/menu/${userId}`);
         return { success: true };
 
     } catch (err: any) {
-         console.error("Erreur dans deleteProductAction :", err);
-        return { error: "Une erreur inconnue est survenue lors de la suppression du produit." };
+         console.error(`Erreur grave dans deleteProductAction pour le produit ${productId}:`, err);
+        return { error: "Une erreur est survenue lors de la suppression du produit." };
     }
 }
 
@@ -264,17 +263,22 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         const productsQuery = productsRef.where('categoryId', '==', categoryId);
         const productsSnapshot = await productsQuery.get();
         
-        // Supprimer tous les produits de la catégorie
+        // Étape 1: Supprimer tous les produits de la catégorie
         if (!productsSnapshot.empty) {
-            console.log(`Suppression de ${productsSnapshot.size} produits de la catégorie ${categoryId}.`);
             const productDeletions = productsSnapshot.docs.map(doc => {
+                // Appeler la fonction de suppression de produit fiabilisée
                 return deleteProductAction(doc.id, userId);
             });
-            await Promise.all(productDeletions);
+            // Attendre que tous les produits soient supprimés
+            const results = await Promise.all(productDeletions);
+            const aFailedDeletion = results.find(res => res.error);
+            if (aFailedDeletion) {
+                // Si la suppression d'un produit échoue, on arrête et on remonte l'erreur
+                throw new Error(`La suppression d'un produit a échoué: ${aFailedDeletion.error}`);
+            }
         }
 
-        // Une fois tous les produits supprimés, supprimer la catégorie elle-même
-        console.log(`Suppression de la catégorie ${categoryId}.`);
+        // Étape 2: Une fois tous les produits supprimés, supprimer la catégorie elle-même
         const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
         await categoryRef.delete();
         
@@ -286,7 +290,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
     } catch (err: any)
     {
-        console.error("Erreur dans deleteCategoryAction :", err);
-        return { error: "Une erreur inconnue est survenue lors de la suppression de la catégorie." };
+        console.error(`Erreur grave dans deleteCategoryAction pour la catégorie ${categoryId}:`, err);
+        return { error: "Une erreur est survenue lors de la suppression de la catégorie." };
     }
 }
