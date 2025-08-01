@@ -2,16 +2,14 @@
 'use server';
 /**
  * @fileOverview Flux Genkit pour la génération de descriptions de produits.
- * Cette version utilise un appel direct et explicite à `ai.generate` pour une robustesse maximale,
- * en s'assurant que tous les arguments, y compris le modèle, sont correctement passés.
+ * Cette version utilise un appel direct et explicite à `ai.generate` et passe
+ * l'ID du modèle en tant que chaîne de caractères pour une fiabilité maximale.
  */
 import { ai } from '@/ai/genkit';
-import { geminiPro } from '@genkit-ai/googleai'; // Importation directe depuis la source
 import { GenerateDescriptionInput } from '@/lib/interfaces';
 
 /**
  * Génère une description de produit en utilisant un appel direct à l'API Genkit.
- * C'est l'approche la plus fiable pour résoudre les erreurs "Must supply a model".
  * @param input - Les données d'entrée contenant le nom et la catégorie du produit.
  * @returns Une promesse qui se résout avec la description générée.
  */
@@ -28,9 +26,10 @@ Catégorie : ${categoryName}
 
 Description générée :`;
 
-  // Appel direct et explicite à `ai.generate` avec le modèle spécifié
+  // Appel direct et explicite à `ai.generate` avec l'ID du modèle en chaîne de caractères.
+  // C'est la méthode la plus robuste pour éviter les erreurs de référence de modèle.
   const llmResponse = await ai.generate({
-    model: geminiPro,
+    model: 'googleai/gemini-pro',
     prompt: prompt,
     config: {
         // Optionnel: vous pouvez ajouter une configuration de température ici si besoin
