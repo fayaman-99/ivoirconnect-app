@@ -284,5 +284,3 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { error: err.message || "Une erreur inconnue est survenue lors de la suppression." };
     }
 }
-
-    

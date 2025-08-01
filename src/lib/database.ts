@@ -1,4 +1,5 @@
 
+
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc, getFirestore } from "firebase/firestore";
 import { app } from "./firebase"; // client-side firebase
 
@@ -11,6 +12,7 @@ export interface EstablishmentSettings {
     name: string;
     description: string;
     hours: string;
+    whatsappNumber?: string;
     logoUrl?: string;
     logoPath?: string;
 }
@@ -51,6 +53,7 @@ export const createInitialEstablishment = async (userId: string): Promise<Establ
         name: "Mon Établissement", // Nom par défaut
         description: "",
         hours: "",
+        whatsappNumber: "",
         logoUrl: "",
         logoPath: "",
     };
@@ -142,5 +145,3 @@ export const getProductById = async (userId: string, productId: string): Promise
     }
     return null;
 };
-
-    
