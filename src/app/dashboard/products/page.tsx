@@ -24,7 +24,7 @@ import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
 
 // --- Type partiel pour la création ---
-export type ProductFormData = Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'> & { id?: string };
+export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { id?: string };
 
 
 // --- Page principale des produits ---
