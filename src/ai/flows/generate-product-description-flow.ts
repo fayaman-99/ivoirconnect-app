@@ -13,8 +13,8 @@
  * - GenerateProductDescriptionOutput: The Zod schema for the output.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'zod';
+import { ai } from '@/ai/genkit';
+import { z } from 'zod';
 import { defineFlow } from '@genkit-ai/ai';
 
 // Define the schema for the input of the description generation flow.
@@ -34,24 +34,24 @@ export type GenerateProductDescriptionOutput = z.infer<
   typeof GenerateProductDescriptionOutputSchema
 >;
 
-// Define the main prompt for the AI model.
+// Define the main prompt for the AI model based on user feedback.
 const productDescriptionPrompt = ai.definePrompt({
-    name: 'productDescriptionPrompt',
-    inputSchema: GenerateProductDescriptionInputSchema,
-    output: { schema: GenerateProductDescriptionOutputSchema },
-    prompt: `You are a marketing expert for Ivorian restaurants and shops.
-Your task is to write a short, appealing, and delicious-sounding description for a product.
-The description should be in French and make the customer want to buy it immediately.
+  name: 'productDescriptionPrompt',
+  inputSchema: GenerateProductDescriptionInputSchema,
+  output: { schema: GenerateProductDescriptionOutputSchema },
+  prompt: `Tu es un expert en marketing pour des restaurants et commerces ivoiriens.
+Ta tâche est de rédiger une description de produit en 2 ou 3 phrases.
+Le ton doit être à la fois familier, convivial, et avoir une petite touche de sophistication.
+La description doit être en français et donner envie au client de l'acheter immédiatement.
 
-Product Name: {{{name}}}
-Category: {{{category}}}
+Nom du produit : {{{name}}}
+Catégorie : {{{category}}}
 
-Generate a single, compelling paragraph for the product description.
-Do not include the product name in the description itself.
-Keep it concise and appetizing.
+Génère un petit paragraphe de 2 à 3 phrases maximum pour la description du produit.
+N'inclus pas le nom du produit dans la description elle-même.
+Rends la description concise et appétissante.
 `,
 });
-
 
 // Define the flow that uses the prompt to generate the description.
 const generateProductDescriptionFlow = defineFlow(
@@ -65,12 +65,11 @@ const generateProductDescriptionFlow = defineFlow(
     const output = llmResponse.output;
 
     if (!output) {
-      throw new Error('AI failed to generate a description.');
+      throw new Error("L'IA n'a pas réussi à générer une description.");
     }
     return output;
   }
 );
-
 
 /**
  * A server action that generates a product description by running the AI flow.
@@ -81,5 +80,6 @@ const generateProductDescriptionFlow = defineFlow(
 export async function generateProductDescription(
   input: GenerateProductDescriptionInput
 ): Promise<GenerateProductDescriptionOutput> {
+  // We directly call the flow function with the provided input.
   return await generateProductDescriptionFlow(input);
 }

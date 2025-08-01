@@ -9,10 +9,11 @@
  * consistently configured and easily accessible.
  */
 
-import {genkit, configureGenkit} from '@genkit-ai/ai';
-import {googleAI} from '@genkit-ai/googleai';
+import { genkit } from '@genkit-ai/ai';
+import { googleAI } from '@genkit-ai/googleai';
 
-configureGenkit({
+// This is the correct initialization for Genkit v0.5.1
+export const ai = genkit({
   plugins: [
     googleAI({
       // The API version can be specified if needed, e.g., 'v1beta'.
@@ -20,10 +21,9 @@ configureGenkit({
     }),
   ],
   // Log level can be set to 'debug' for detailed operational logging, or 'info' for less noise.
-  logLevel: 'debug',
+  // We keep it minimal for production.
+  logLevel: 'warn', 
   // Enable OpenTelemetry for tracing and metrics. This is useful for monitoring
   // and debugging AI flows in production environments.
   enableTracingAndMetrics: true,
 });
-
-export {genkit as ai};
