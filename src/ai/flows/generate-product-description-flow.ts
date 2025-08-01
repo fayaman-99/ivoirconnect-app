@@ -26,9 +26,6 @@ Catégorie : ${categoryName}
 
 Description générée :`;
 
-  // Appel direct et explicite à `ai.generate` avec l'ID du modèle.
-  // Si cela échoue encore avec NOT_FOUND, le problème est lié à la configuration
-  // de la clé API ou du projet Google Cloud, pas au code.
   try {
     const llmResponse = await ai.generate({
       model: 'gemini-pro',
