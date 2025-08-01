@@ -1,3 +1,4 @@
+
 /**
  * @fileoverview This file initializes the Genkit AI platform with the Google AI plugin.
  * It configures and exports a global `ai` object that can be used throughout the application
@@ -7,13 +8,12 @@
  * consistently configured and easily accessible.
  */
 
-import {genkit, configureGenkit} from '@genkit-ai/ai';
-import {googleAI} from '@genkit-ai/googleai';
-import { z } from 'zod';
+import { genkit, configureGenkit } from '@genkit-ai/ai';
+import { googleAI } from '@genkit-ai/googleai';
 
-// Initialize the Genkit platform with the Google AI plugin.
+// Configure the Genkit platform with the Google AI plugin.
 // This makes Google's generative AI models, like Gemini, available for use.
-export const ai = genkit({
+configureGenkit({
   plugins: [
     googleAI({
       // The API version can be specified if needed, e.g., 'v1beta'.
@@ -26,3 +26,6 @@ export const ai = genkit({
   // and debugging AI flows in production environments.
   enableTracingAndMetrics: true,
 });
+
+// Export the configured genkit instance for use in other parts of the application.
+export { genkit as ai };
