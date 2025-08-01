@@ -384,7 +384,8 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         await orderRef.update({ status: newStatus });
         revalidatePath('/dashboard');
         return { success: true };
-    } catch (err: any) {
+    } catch (err: any)
+{
         console.error("Erreur serveur updateOrderStatusAction:", err);
         return { error: "Une erreur est survenue lors de la mise à jour du statut." };
     }
