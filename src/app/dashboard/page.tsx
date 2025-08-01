@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { getFirestore, collection, query, onSnapshot, orderBy } from "firebase/firestore"
 import { app } from "@/lib/firebase"
+import { Card, CardContent } from "@/components/ui/card"
 
 type OrderStatus = Order['status'];
 
@@ -41,7 +42,6 @@ const statusColors: Record<OrderStatus, string> = {
 
 function formatTimestamp(timestamp: any) {
     if (!timestamp) return 'Date inconnue';
-    // Handle both Firestore server timestamps and client-side Date objects
     if (timestamp.seconds) {
         const date = new Date(timestamp.seconds * 1000);
         return date.toLocaleString('fr-FR', {
@@ -61,14 +61,12 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<OrderStatus | "all">("all")
-  const notificationSoundRef = useRef<HTMLAudioElement>(null);
-  const pendingOrdersCountRef = useRef<number>(0);
-
+  const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
+  const initialLoadRef = useRef(true);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       notificationSoundRef.current = new Audio('/notification.mp3');
-      notificationSoundRef.current.preload = 'auto';
     }
   }, []);
 
@@ -87,12 +85,11 @@ export default function Dashboard() {
         (snapshot) => {
             const userOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
             
-            const newPendingCount = userOrders.filter(o => o.status === 'pending').length;
-            // Ne pas jouer le son au premier chargement, seulement pour les nouvelles commandes
-            if (pendingOrdersCountRef.current > 0 && newPendingCount > pendingOrdersCountRef.current) {
-                notificationSoundRef.current?.play().catch(e => console.error("Erreur lecture audio:", e));
+            if (initialLoadRef.current) {
+                initialLoadRef.current = false;
+            } else if (notificationSoundRef.current) {
+                notificationSoundRef.current.play().catch(e => console.error("Erreur lecture audio:", e));
             }
-            pendingOrdersCountRef.current = newPendingCount;
 
             setOrders(userOrders);
             setIsLoading(false);
@@ -105,16 +102,13 @@ export default function Dashboard() {
         }
     );
 
-    // Cleanup: se désabonner du listener quand le composant est démonté
     return () => unsubscribe();
   }, [user]);
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     if (!user) return;
     
-    // Sauvegarde l'état original pour pouvoir le restaurer en cas d'erreur
     const originalOrders = [...orders];
-    // Met à jour l'UI immédiatement pour une meilleure réactivité
     setOrders(prevOrders => 
         prevOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o)
     );
@@ -123,7 +117,6 @@ export default function Dashboard() {
 
     if (result.error) {
         setError(result.error);
-        // En cas d'erreur, on revient à l'état précédent
         setOrders(originalOrders); 
     }
   };
@@ -167,7 +160,58 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border shadow-sm mt-4 overflow-x-auto">
+        <>
+        {/* --- Vue Mobile (Cartes) --- */}
+        <div className="md:hidden mt-4 space-y-4">
+            {filteredOrders.map(order => (
+                <Card key={order.id}>
+                    <CardContent className="p-4 space-y-3">
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <p className="font-bold">{order.customerName || "N/A"}</p>
+                                <p className="text-sm text-muted-foreground">{order.deliveryInfo}</p>
+                                <p className="text-sm text-muted-foreground">{order.customerPhone || ""}</p>
+                                <p className="text-xs text-muted-foreground mt-1">{formatTimestamp(order.createdAt)}</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="font-bold text-lg">{order.total} FCFA</p>
+                            </div>
+                        </div>
+                        
+                        <div>
+                             <p className="text-sm font-medium">Produits :</p>
+                             <ul className="space-y-1 text-sm text-muted-foreground list-disc list-inside">
+                                {order.items.map(item => (
+                                    <li key={item.productId}>
+                                       {item.quantity}x {item.name}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                         <Select value={order.status} onValueChange={(newStatus: OrderStatus) => handleStatusChange(order.id, newStatus)}>
+                            <SelectTrigger>
+                                <SelectValue>
+                                    <div className="flex items-center gap-2">
+                                        <span className={cn("h-2 w-2 rounded-full", statusColors[order.status])} />
+                                        {statusTranslations[order.status]}
+                                    </div>
+                                </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(Object.keys(statusTranslations) as OrderStatus[]).map(statusKey => (
+                                    <SelectItem key={statusKey} value={statusKey}>
+                                        {statusTranslations[statusKey]}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </CardContent>
+                </Card>
+            ))}
+        </div>
+        {/* --- Vue Desktop (Tableau) --- */}
+        <div className="hidden md:block rounded-lg border shadow-sm mt-4 overflow-x-auto">
           <Table>
             <TableHeader>
                 <TableRow>
@@ -221,7 +265,9 @@ export default function Dashboard() {
             </TableBody>
           </Table>
         </div>
+        </>
       )}
     </>
   )
 }
+
