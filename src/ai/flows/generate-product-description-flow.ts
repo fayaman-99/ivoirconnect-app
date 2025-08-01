@@ -83,5 +83,5 @@ const generateProductDescriptionFlow = defineFlow(
 export async function generateProductDescription(
   input: GenerateProductDescriptionInput
 ): Promise<GenerateProductDescriptionOutput> {
-  return run(generateProductDescriptionFlow, input);
+  return await run(generateProductDescriptionFlow, input);
 }
