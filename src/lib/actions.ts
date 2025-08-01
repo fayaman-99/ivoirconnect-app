@@ -118,20 +118,28 @@ export async function deleteProductAction(productId: string, userId: string) {
         const productSnap = await productRef.get();
 
         if (!productSnap.exists) {
-             return { error: "Le produit que vous essayez de supprimer n'existe pas." };
+            console.log(`Produit ${productId} non trouvé, suppression ignorée.`);
+            return { success: true }; // On considère que c'est un succès car le produit n'existe plus.
         }
 
         const product = productSnap.data() as Product;
 
+        // Étape 1: Supprimer l'image du stockage si elle existe
         if (product.imagePath) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
+                console.log(`Image ${product.imagePath} supprimée.`);
             } catch (e: any) {
-                 console.warn(`L'image ${product.imagePath} n'a pas été trouvée ou n'a pas pu être supprimée, mais on continue. Erreur: ${e.message}`);
+                 // On ne bloque pas si l'image n'est pas trouvée, mais on log les autres erreurs.
+                if (e.code !== 404) {
+                    console.error(`Impossible de supprimer l'image ${product.imagePath}:`, e.message);
+                }
             }
         }
         
+        // Étape 2: Supprimer le document de la base de données
         await productRef.delete();
+        console.log(`Produit ${productId} supprimé de Firestore.`);
         
         revalidatePath('/dashboard/products');
         revalidatePath(`/menu/${userId}`);
@@ -139,7 +147,7 @@ export async function deleteProductAction(productId: string, userId: string) {
 
     } catch (err: any) {
          console.error("Erreur dans deleteProductAction :", err);
-        return { error: err.message || "Une erreur inconnue est survenue lors de la suppression." };
+        return { error: "Une erreur inconnue est survenue lors de la suppression du produit." };
     }
 }
 
@@ -256,37 +264,19 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         const productsQuery = productsRef.where('categoryId', '==', categoryId);
         const productsSnapshot = await productsQuery.get();
         
-        const imageDeletionPromises: Promise<any>[] = [];
-        
-        const batch = db.batch();
+        // Supprimer tous les produits de la catégorie
+        if (!productsSnapshot.empty) {
+            console.log(`Suppression de ${productsSnapshot.size} produits de la catégorie ${categoryId}.`);
+            const productDeletions = productsSnapshot.docs.map(doc => {
+                return deleteProductAction(doc.id, userId);
+            });
+            await Promise.all(productDeletions);
+        }
 
-        productsSnapshot.docs.forEach(doc => {
-            const product = doc.data() as Product;
-            if (product.imagePath) {
-                const imageRef = storage.bucket().file(product.imagePath);
-                // On lance la suppression de l'image sans attendre
-                imageDeletionPromises.push(
-                    imageRef.delete().catch(e => {
-                        // On ignore l'erreur si le fichier n'existe pas, mais on log les autres erreurs
-                        if (e.code !== 404) {
-                            console.error(`Impossible de supprimer l'image ${product.imagePath}:`, e);
-                        }
-                    })
-                );
-            }
-            // On ajoute la suppression du document produit au batch
-            batch.delete(doc.ref);
-        });
-        
-        // On supprime la catégorie elle-même
+        // Une fois tous les produits supprimés, supprimer la catégorie elle-même
+        console.log(`Suppression de la catégorie ${categoryId}.`);
         const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-        batch.delete(categoryRef);
-        
-        // On exécute toutes les suppressions de documents en une seule transaction
-        await batch.commit();
-
-        // On attend que toutes les suppressions d'images soient terminées
-        await Promise.all(imageDeletionPromises);
+        await categoryRef.delete();
         
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
@@ -294,7 +284,8 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
 
         return { success: true };
 
-    } catch (err: any) {
+    } catch (err: any)
+    {
         console.error("Erreur dans deleteCategoryAction :", err);
         return { error: "Une erreur inconnue est survenue lors de la suppression de la catégorie." };
     }
