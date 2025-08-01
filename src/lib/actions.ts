@@ -117,7 +117,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         const productSnap = await productRef.get();
 
         if (!productSnap.exists) {
-             throw new Error("Le produit que vous essayez de supprimer n'existe pas.");
+             return { error: "Le produit que vous essayez de supprimer n'existe pas." };
         }
 
         const product = productSnap.data() as Product;
@@ -127,9 +127,8 @@ export async function deleteProductAction(productId: string, userId: string) {
             try {
                 await storage.bucket().file(product.imagePath).delete();
             } catch (e: any) {
-                 if (e.code !== 404) { // Ignorer si l'image n'existe pas, mais logger les autres erreurs
-                    console.warn(`L'image ${product.imagePath} n'a pas été trouvée pour suppression, mais on continue.`);
-                }
+                 // Ne pas bloquer la suppression du produit si l'image n'existe pas.
+                 console.warn(`L'image ${product.imagePath} n'a pas été trouvée pour suppression, mais on continue.`);
             }
         }
         // Étape 2: Supprimer le document du produit de la base de données
@@ -253,13 +252,18 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
     }
     
+    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
+    
     try {
-        const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
         const productsSnapshot = await productsQuery.get();
 
-        // Étape 1: Supprimer tous les produits (et leurs images) de la catégorie
-        // On utilise Promise.all pour s'assurer que toutes les suppressions de produits sont terminées
-        await Promise.all(productsSnapshot.docs.map(doc => deleteProductAction(doc.id, userId)));
+        if (!productsSnapshot.empty) {
+            // Étape 1: Supprimer tous les produits (et leurs images) de la catégorie
+            const deletePromises = productsSnapshot.docs.map(doc => {
+                return deleteProductAction(doc.id, userId);
+            });
+            await Promise.all(deletePromises);
+        }
 
         // Étape 2: Supprimer la catégorie elle-même
         const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
