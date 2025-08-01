@@ -10,61 +10,85 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { getEstablishmentSettings } from "@/lib/database"
-import { saveEstablishmentSettingsAction } from "@/lib/actions"
-import { Copy, ExternalLink } from "lucide-react"
+import { getEstablishmentSettings, getCategories } from "@/lib/database"
+import { saveEstablishmentSettingsAction, saveCategoryAction, deleteCategoryAction } from "@/lib/actions"
+import { Copy, ExternalLink, PlusCircle, Trash2 } from "lucide-react"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
+  
+  // State for establishment settings
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [hours, setHours] = useState("")
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoadingSettings, setIsLoadingSettings] = useState(false)
+  
+  // State for categories
+  const [categories, setCategories] = useState<{id: string, name: string}[]>([])
+  const [newCategoryName, setNewCategoryName] = useState("")
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false)
+  const [isDeletingCategory, setIsDeletingCategory] = useState<string | null>(null)
+
+
+  // General state
   const [initialLoading, setInitialLoading] = useState(true)
   const [publicUrl, setPublicUrl] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+
+  const fetchPageData = async () => {
+    if (!user) return;
+    setInitialLoading(true);
+    setError(null);
+    try {
+      const [settings, userCategories] = await Promise.all([
+        getEstablishmentSettings(user.uid),
+        getCategories(user.uid)
+      ]);
+      
+      if (settings) {
+        setName(settings.name || "");
+        setDescription(settings.description || "");
+        setHours(settings.hours || "");
+        setLogoPreview(settings.logoUrl || null);
+      }
+      setCategories(userCategories);
+
+    } catch (error) {
+      console.error("Erreur lors de la récupération des données:", error);
+      setError("Erreur lors de la récupération des données de la page.");
+    } finally {
+      setInitialLoading(false);
+    }
+  };
+
 
   useEffect(() => {
     if (user) {
       const url = `${window.location.origin}/menu/${user.uid}`
       setPublicUrl(url)
-
-      const fetchSettings = async () => {
-        setInitialLoading(true);
-        try {
-          const settings = await getEstablishmentSettings(user.uid);
-          if (settings) {
-            setName(settings.name || "");
-            setDescription(settings.description || "");
-            setHours(settings.hours || "");
-            setLogoPreview(settings.logoUrl || null);
-          }
-        } catch (error) {
-          console.error("Erreur lors de la récupération des paramètres:", error);
-          alert("Erreur lors de la récupération des paramètres.");
-        } finally {
-            setInitialLoading(false)
-        }
-      };
-      fetchSettings();
+      fetchPageData()
     } else if (!authLoading) {
-        setInitialLoading(false);
+      setInitialLoading(false);
     }
   }, [user, authLoading]);
 
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSettingsSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!user) {
-        alert("Vous devez être connecté pour enregistrer les modifications.")
+        setError("Vous devez être connecté pour enregistrer les modifications.")
         return
     }
-    setIsLoading(true)
+    setIsLoadingSettings(true)
+    setError(null);
     
     const formData = new FormData()
     const settingsData = { name, description, hours }
@@ -75,9 +99,7 @@ export default function SettingsPage() {
 
     try {
       const result = await saveEstablishmentSettingsAction(formData, user.uid);
-      if (result.error) {
-          throw new Error(result.error);
-      }
+      if (result.error) throw new Error(result.error);
       
       if(result.newLogoUrl) {
         setLogoPreview(`${result.newLogoUrl}?t=${new Date().getTime()}`);
@@ -89,17 +111,60 @@ export default function SettingsPage() {
       alert("Paramètres enregistrés avec succès !")
     } catch (error: any) {
       console.error("Erreur lors de l'enregistrement :", error)
-      alert("Une erreur est survenue lors de l'enregistrement: " + error.message)
+      setError("Paramètres: " + error.message)
     } finally {
-      setIsLoading(false)
+      setIsLoadingSettings(false)
     }
   }
+
+  const handleCategorySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!user || !newCategoryName.trim()) return;
+
+    setIsLoadingCategories(true);
+    setError(null);
+    try {
+        const result = await saveCategoryAction({ name: newCategoryName }, user.uid);
+        if (result.error) throw new Error(result.error);
+        
+        setNewCategoryName('');
+        await fetchPageData(); // Re-fetch all data to get the new category
+        alert("Catégorie ajoutée avec succès !");
+
+    } catch(err: any) {
+        console.error("Erreur ajout catégorie:", err);
+        setError("Catégories: " + err.message);
+    } finally {
+        setIsLoadingCategories(false);
+    }
+  }
+  
+  const handleDeleteCategory = async (categoryId: string) => {
+    if (!user || !window.confirm("Êtes-vous sûr de vouloir supprimer cette catégorie ? Tous les produits associés seront également supprimés.")) {
+      return;
+    }
+    setIsDeletingCategory(categoryId);
+    setError(null);
+    try {
+      const result = await deleteCategoryAction(categoryId, user.uid);
+      if (result.error) throw new Error(result.error);
+      
+      await fetchPageData();
+      alert("Catégorie supprimée avec succès.");
+
+    } catch(err: any) {
+      console.error("Erreur suppression catégorie:", err);
+      setError("Catégories: " + err.message);
+    } finally {
+      setIsDeletingCategory(null);
+    }
+  };
+
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
       setLogoFile(file)
-      // Crée un aperçu local temporaire
       setLogoPreview(URL.createObjectURL(file));
     }
   }
@@ -115,6 +180,14 @@ export default function SettingsPage() {
 
   return (
     <div className="grid gap-6">
+       {error && (
+        <Card className="bg-destructive/10 border-destructive">
+          <CardContent className="p-4">
+            <p className="text-sm font-medium text-destructive">{error}</p>
+          </CardContent>
+        </Card>
+      )}
+
        <Card>
         <CardHeader>
             <CardTitle>Votre Lien Public</CardTitle>
@@ -145,49 +218,73 @@ export default function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-6">
+          <form onSubmit={handleSettingsSubmit} className="grid gap-6">
             <div className="grid gap-3">
               <Label htmlFor="name">Nom de l'établissement</Label>
-              <Input
-                id="name"
-                type="text"
-                className="w-full"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+              <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div className="grid gap-3">
               <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                className="w-full"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
+              <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
             </div>
              <div className="grid gap-3">
               <Label htmlFor="logo">Logo</Label>
               {logoPreview && <img src={logoPreview} alt="Aperçu du logo" className="w-32 h-32 object-cover rounded-md" />}
-              <Input id="logo" type="file" className="w-full" onChange={handleLogoChange} accept="image/*" />
-              <p className="text-sm text-muted-foreground">Téléchargez le logo de votre établissement.</p>
+              <Input id="logo" type="file" onChange={handleLogoChange} accept="image/*" />
             </div>
              <div className="grid gap-3">
               <Label htmlFor="hours">Horaires d'ouverture</Label>
-              <Textarea
-                id="hours"
-                placeholder="Ex: Lundi - Vendredi: 9h - 18h..."
-                className="w-full"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-              />
+              <Textarea id="hours" placeholder="Ex: Lundi - Vendredi: 9h - 18h..." value={hours} onChange={(e) => setHours(e.target.value)} />
             </div>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Enregistrement...' : 'Enregistrer les modifications'}
+            <Button type="submit" disabled={isLoadingSettings}>
+              {isLoadingSettings ? 'Enregistrement...' : 'Enregistrer les modifications'}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Catégories de produits</CardTitle>
+          <CardDescription>Gérez les catégories de votre menu. Les produits doivent appartenir à une catégorie.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <form onSubmit={handleCategorySubmit} className="flex items-center gap-2 mb-4">
+                <Input
+                    type="text"
+                    placeholder="Nom de la nouvelle catégorie"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    disabled={isLoadingCategories}
+                />
+                <Button type="submit" disabled={isLoadingCategories || !newCategoryName.trim()}>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Ajouter
+                </Button>
+            </form>
+            <div className="space-y-2">
+                {categories.length > 0 ? (
+                    categories.map(cat => (
+                        <div key={cat.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                            <span>{cat.name}</span>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              onClick={() => handleDeleteCategory(cat.id)}
+                              disabled={isDeletingCategory === cat.id}
+                              aria-label="Supprimer la catégorie"
+                            >
+                                {isDeletingCategory === cat.id ? "..." : <Trash2 className="h-4 w-4 text-destructive" />}
+                            </Button>
+                        </div>
+                    ))
+                ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">Aucune catégorie créée pour le moment.</p>
+                )}
+            </div>
         </CardContent>
       </Card>
     </div>
   )
 }
+
+    

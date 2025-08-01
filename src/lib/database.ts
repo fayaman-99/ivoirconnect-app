@@ -85,6 +85,18 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 // --- Fonctions pour les Catégories et Produits ---
 
 /**
+ * Récupère toutes les catégories pour un utilisateur donné.
+ */
+export const getCategories = async (userId: string): Promise<Category[]> => {
+    if (!userId) return [];
+    const categoriesCol = collection(db, "establishments", userId, "categories");
+    const categoriesQuery = query(categoriesCol, orderBy("createdAt", "asc"));
+    const categoriesSnapshot = await getDocs(categoriesQuery);
+    return categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+};
+
+
+/**
  * Récupère toutes les catégories et tous les produits associés, groupés par catégorie.
  * Trie les catégories et les produits par date de création.
  */
@@ -92,10 +104,7 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     if (!userId) return [];
     
     // 1. Récupérer les catégories, triées par date de création
-    const categoriesCol = collection(db, "establishments", userId, "categories");
-    const categoriesQuery = query(categoriesCol, orderBy("createdAt", "asc"));
-    const categoriesSnapshot = await getDocs(categoriesQuery);
-    const categories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+    const categories = await getCategories(userId);
 
     // 2. Récupérer les produits, triés par leur date de création
     const productsCol = collection(db, "establishments", userId, "products");
@@ -133,3 +142,5 @@ export const getProductById = async (userId: string, productId: string): Promise
     }
     return null;
 };
+
+    

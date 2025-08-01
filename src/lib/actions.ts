@@ -2,11 +2,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, storage, admin } from "./firebase-admin"; // Utiliser l'admin pour les actions serveur
-import { Product, EstablishmentSettings } from "./database";
+import { admin, db, storage } from "./firebase-admin";
+import { Product, EstablishmentSettings, Category } from "./database";
 
 // Type pour les données venant du formulaire
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'id' | 'userId'> & { id?: string };
+export type CategoryFormData = Omit<Category, 'id' | 'createdAt'>;
 
 
 export async function saveProductAction(formData: FormData, userId: string) {
@@ -60,7 +61,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
                 },
             });
             
-            // On rend l'image publique
             await bucketFile.makePublic();
             imageUrl = bucketFile.publicUrl();
             imagePath = path;
@@ -90,6 +90,8 @@ export async function saveProductAction(formData: FormData, userId: string) {
         await docRef.set(dataToSave, { merge: true });
         
         revalidatePath('/dashboard/products');
+        revalidatePath('/dashboard/settings');
+
 
         return { success: true, id: docId };
 
@@ -128,6 +130,7 @@ export async function deleteProductAction(productId: string, userId: string) {
         await productRef.delete();
         
         revalidatePath('/dashboard/products');
+        revalidatePath('/dashboard/settings');
         return { success: true };
 
     } catch (err: any) {
@@ -206,3 +209,80 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         return { error: err.message || "Une erreur inconnue est survenue." };
     }
 }
+
+
+export async function saveCategoryAction(categoryData: CategoryFormData, userId: string, categoryId?: string) {
+    if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
+    if (!categoryData.name?.trim()) return { error: "Le nom de la catégorie ne peut pas être vide." };
+
+    const docId = categoryId || db.collection(`establishments/${userId}/categories`).doc().id;
+    const docRef = db.doc(`establishments/${userId}/categories/${docId}`);
+
+    try {
+        const dataToSave: any = {
+            name: categoryData.name,
+        }
+
+        if (categoryId) { // Update
+            await docRef.update(dataToSave);
+        } else { // Create
+            dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
+            await docRef.set(dataToSave);
+        }
+
+        revalidatePath('/dashboard/settings');
+        revalidatePath('/dashboard/products');
+        
+        return { success: true, id: docId };
+
+    } catch (err: any) {
+        console.error("Erreur dans saveCategoryAction :", err);
+        return { error: err.message || "Une erreur inconnue est survenue." };
+    }
+}
+
+export async function deleteCategoryAction(categoryId: string, userId: string) {
+    if (!categoryId || !userId) {
+        return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+    }
+
+    const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
+    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
+    
+    try {
+        const batch = db.batch();
+
+        // 1. Find all products in the category
+        const productsSnapshot = await productsQuery.get();
+        
+        // 2. Delete associated product images from storage and add product deletion to batch
+        for (const productDoc of productsSnapshot.docs) {
+            const product = productDoc.data() as Product;
+            if (product.imagePath) {
+                try {
+                    await storage.bucket().file(product.imagePath).delete();
+                } catch (e: any) {
+                    if (e.code !== 404) console.warn(`Image ${product.imagePath} non trouvée pour suppression.`);
+                }
+            }
+            batch.delete(productDoc.ref);
+        }
+
+        // 3. Add category deletion to batch
+        batch.delete(categoryRef);
+
+        // 4. Commit the batch
+        await batch.commit();
+
+        revalidatePath('/dashboard/settings');
+        revalidatePath('/dashboard/products');
+
+        return { success: true };
+
+    } catch (err: any) {
+        console.error("Erreur dans deleteCategoryAction :", err);
+        return { error: err.message || "Une erreur inconnue est survenue lors de la suppression." };
+    }
+}
+
+    
