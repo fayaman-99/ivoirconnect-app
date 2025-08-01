@@ -137,6 +137,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
         return { success: true, id: docId };
 
     } catch (err: any) {
+        console.error("Erreur serveur saveProductAction:", err);
         return { error: err.message || "Une erreur inconnue est survenue." };
     }
 }
@@ -255,6 +256,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         return { success: true, newLogoUrl: logoUrl, newSlug: newSlug, oldSlug: currentData?.slug };
 
     } catch (err: any) {
+        console.error("Erreur serveur saveEstablishmentSettingsAction:", err);
         return { error: err.message || "Une erreur inconnue est survenue." };
     }
 }
@@ -283,19 +285,22 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
         return { success: true, id: docId };
 
     } catch (err: any) {
+        console.error("Erreur serveur saveCategoryAction:", err);
         return { error: err.message || "Une erreur inconnue est survenue." };
     }
 }
 
 export async function deleteCategoryAction(categoryId: string, userId: string) {
-    if (!categoryId || !userId) return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+    if (!categoryId || !userId) {
+        return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
+    }
 
     const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
     const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
 
     try {
-        const batch = db.batch();
         const productsSnapshot = await productsQuery.get();
+        const batch = db.batch();
 
         if (!productsSnapshot.empty) {
             const imageDeletionPromises: Promise<any>[] = [];
@@ -303,18 +308,26 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
                 const product = doc.data() as Product;
                 if (product.imagePath) {
                     const imageRef = storage.bucket().file(product.imagePath);
+                    // On ne bloque pas la suite si une image n'existe pas
                     imageDeletionPromises.push(imageRef.delete().catch(err => {
-                        if (err.code !== 404) console.error(`Failed to delete image ${product.imagePath}:`, err);
+                        if (err.code !== 404) {
+                           console.error(`Impossible de supprimer l'image ${product.imagePath}:`, err);
+                        }
                     }));
                 }
                 batch.delete(doc.ref);
             });
+            // Attendre que toutes les promesses de suppression d'image se terminent
             await Promise.all(imageDeletionPromises);
         }
         
+        // Supprimer la catégorie elle-même
         batch.delete(categoryRef);
+        
+        // Exécuter toutes les suppressions en une seule fois
         await batch.commit();
 
+        // Revalider les chemins après le succès de l'opération
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
         await revalidatePublicMenu(userId);
@@ -322,6 +335,7 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
         return { success: true };
 
     } catch (err: any) {
+        console.error("Erreur serveur deleteCategoryAction:", err);
         return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
     }
 }
@@ -346,6 +360,7 @@ export async function saveOrderAction(orderData: OrderFormData, userId: string) 
         await docRef.set(newOrder);
         return { success: true, orderId: docRef.id };
     } catch (err: any) {
+        console.error("Erreur serveur saveOrderAction:", err);
         return { error: err.message || "Une erreur inconnue est survenue lors de la création de la commande." };
     }
 }
@@ -361,21 +376,26 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
         revalidatePath('/dashboard');
         return { success: true };
     } catch (err: any) {
+        console.error("Erreur serveur updateOrderStatusAction:", err);
         return { error: "Une erreur est survenue lors de la mise à jour du statut." };
     }
 }
 
 export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean; error?: string }> {
+    if (!data.name || !data.email || !data.phone || !data.commerceName || !data.commerceType) {
+        return { success: false, error: "Veuillez remplir tous les champs obligatoires."};
+    }
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
             ...data,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            status: 'pending', // 'pending', 'contacted', 'closed'
         });
         return { success: true };
     } catch (error: any) {
         console.error("Erreur lors de l'enregistrement de la demande de contact:", error);
-        return { success: false, error: "Impossible d'enregistrer la demande de contact." };
+        return { success: false, error: "Impossible d'enregistrer la demande de contact pour le moment." };
     }
 }
 
@@ -392,8 +412,17 @@ const toMillis = (timestamp: any): number | null => {
 // Utilisé par la page serveur
 export const getSerializableMenuDataBySlug = async (slug: string) => {
     const establishmentsRef = db.collection('establishments');
-    const q = establishmentsRef.where('slug', '==', slug);
-    const snapshot = await q.get();
+    const q = establishmentsRef.where('slug', '==', slug).limit(1);
+    
+    let snapshot;
+    try {
+        snapshot = await q.get();
+    } catch (error) {
+        console.error("ERREUR FIRESTORE - getSerializableMenuDataBySlug (establishments):", error);
+        // Retourner une valeur qui mènera à une page 404.
+        return { settings: null, initialCategories: [], userId: null };
+    }
+
 
     if (snapshot.empty) {
         return { settings: null, initialCategories: [], userId: null };
@@ -403,56 +432,67 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
     const settings = establishmentDoc.data() as EstablishmentSettings;
     const userId = establishmentDoc.id;
 
-    const categoriesRef = db.collection(`establishments/${userId}/categories`);
-    const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
-    const categoriesSnapshot = await categoriesQuery.get();
-    const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    } as Category));
+    try {
+        const categoriesRef = db.collection(`establishments/${userId}/categories`);
+        const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
+        const categoriesSnapshot = await categoriesQuery.get();
+        const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as Category));
 
-    const productsRef = db.collection(`establishments/${userId}/products`);
-    const productsQuery = productsRef.orderBy("createdAt", "asc");
-    const productsSnapshot = await productsQuery.get();
-    const products: Product[] = productsSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    } as Product));
+        const productsRef = db.collection(`establishments/${userId}/products`);
+        const productsQuery = productsRef.orderBy("createdAt", "asc");
+        const productsSnapshot = await productsQuery.get();
+        const products: Product[] = productsSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as Product));
 
-    const categoryMap = new Map<string, Product[]>();
-    products.forEach(p => {
-        if (!p.categoryId) return;
-        if (!categoryMap.has(p.categoryId)) {
-            categoryMap.set(p.categoryId, []);
-        }
-        categoryMap.get(p.categoryId)!.push(p);
-    });
+        const categoryMap = new Map<string, Product[]>();
+        products.forEach(p => {
+            if (!p.categoryId) return;
+            if (!categoryMap.has(p.categoryId)) {
+                categoryMap.set(p.categoryId, []);
+            }
+            categoryMap.get(p.categoryId)!.push(p);
+        });
 
-    const categoriesWithProducts = categories.map(cat => ({
-        ...cat,
-        products: categoryMap.get(cat.id) || []
-    }));
+        const categoriesWithProducts = categories.map(cat => ({
+            ...cat,
+            products: categoryMap.get(cat.id) || []
+        }));
 
-    // Sérialisation des données pour le passage du serveur au client
-    const serializableSettings = {
-        ...settings,
-    };
+        // Sérialisation des données pour le passage du serveur au client
+        const serializableSettings = {
+            ...settings,
+        };
 
-    const serializableCategories = categoriesWithProducts.map(category => ({
-        ...category,
-        createdAt: toMillis(category.createdAt),
-        products: category.products.map(product => ({
-            ...product,
-            createdAt: toMillis(product.createdAt),
-            updatedAt: toMillis(product.updatedAt),
-        }))
-    }));
-    
-    return {
-        settings: serializableSettings,
-        initialCategories: serializableCategories,
-        userId: userId
-    };
+        const serializableCategories = categoriesWithProducts.map(category => ({
+            ...category,
+            createdAt: toMillis(category.createdAt),
+            products: category.products.map(product => ({
+                ...product,
+                createdAt: toMillis(product.createdAt),
+                updatedAt: toMillis(product.updatedAt),
+            }))
+        }));
+        
+        return {
+            settings: serializableSettings,
+            initialCategories: serializableCategories,
+            userId: userId
+        };
+
+    } catch (error) {
+        console.error(`ERREUR FIRESTORE - getSerializableMenuDataBySlug (user: ${userId}):`, error);
+        // Si les données du menu ne peuvent pas être chargées, on retourne au moins les paramètres
+        // pour que la page puisse s'afficher partiellement, ou on pourrait retourner null pour forcer un 404.
+        // Ici, on retourne les settings pour afficher l'en-tête, mais pas le menu.
+        return {
+            settings: { ...settings },
+            initialCategories: [],
+            userId: userId
+        };
+    }
 };
-
-    
