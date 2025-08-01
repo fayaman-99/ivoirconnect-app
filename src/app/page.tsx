@@ -32,7 +32,7 @@ export default function Home() {
                     La solution digitale pour votre commerce en Côte d'Ivoire
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl mx-auto">
-                    Générez votre menu digital, gérez vos produits et suivez vos commandes en temps réel. Simple, rapide et efficace.
+                    La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez des commandes en quelques clics. Simple, Rapide et Efficace
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
