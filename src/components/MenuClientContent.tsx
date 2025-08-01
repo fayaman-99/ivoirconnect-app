@@ -173,8 +173,8 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
         }}>
           <SheetTrigger asChild>
             <Button variant="outline" className="relative">
-              <ShoppingCart className="h-5 w-5 mr-2" />
-              Panier
+              <ShoppingCart className="h-5 w-5 md:mr-2" />
+              <span className="hidden md:inline">Panier</span>
               {cartItemCount > 0 && (
                 <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">
                   {cartItemCount}
@@ -187,7 +187,7 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
                 <SheetTitle>Votre Commande</SheetTitle>
             </SheetHeader>
             {orderStatus === 'success' ? (
-                <div className="flex flex-col items-center justify-center h-full text-center">
+                <div className="flex flex-col items-center justify-center h-full text-center p-4">
                     <CheckCircle className="w-16 h-16 text-green-500 mb-4" />
                     <h3 className="text-xl font-bold">Commande envoyée !</h3>
                     <p className="text-muted-foreground">Votre commande a été reçue avec succès.</p>
@@ -253,7 +253,7 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
                 </SheetFooter>
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-center">
+              <div className="flex flex-col items-center justify-center h-full text-center p-4">
                   <ShoppingCart className="w-16 h-16 text-muted-foreground mb-4" />
                   <h3 className="text-xl font-bold">Votre panier est vide</h3>
                   <p className="text-muted-foreground">Ajoutez des produits depuis le menu.</p>
@@ -266,24 +266,24 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
 
       <main className="flex-1 py-8 md:py-12">
         <div className="container px-4 md:px-6">
-          <div className="grid gap-8 md:grid-cols-[150px_1fr] lg:grid-cols-[200px_1fr]">
-            <aside>
+          <div className="grid gap-4 md:gap-8 md:grid-cols-[1fr] lg:grid-cols-[200px_1fr]">
+            <aside className="flex flex-col items-center md:items-start">
                 {settings.logoUrl ? (
                     <Image
                     src={settings.logoUrl}
                     alt={`Logo de ${settings.name}`}
                     width={200}
                     height={200}
-                    className="rounded-lg object-cover w-full aspect-square"
+                    className="rounded-lg object-cover w-32 h-32 md:w-full md:h-auto md:aspect-square"
                     priority
                     />
                 ) : (
-                   <div className="bg-muted rounded-lg w-full aspect-square flex items-center justify-center">
+                   <div className="bg-muted rounded-lg w-32 h-32 md:w-full md:aspect-square flex items-center justify-center">
                       <p className="text-sm text-muted-foreground">Pas de logo</p>
                    </div>
                 )}
             </aside>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 text-center md:text-left">
                 <div className="space-y-2">
                     <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl">{settings.name}</h1>
                     {settings.description && (
@@ -292,19 +292,19 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
                 </div>
                 <div className="space-y-2">
                     {settings.hours && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="flex items-center justify-center md:justify-start gap-2 text-sm text-muted-foreground">
                             <Clock className="h-4 w-4 flex-shrink-0" />
                             <p className="whitespace-pre-wrap">{settings.hours}</p>
                         </div>
                     )}
                     {settings.location && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="flex items-center justify-center md:justify-start gap-2 text-sm text-muted-foreground">
                             <MapPin className="h-4 w-4 flex-shrink-0" />
                             <p>{settings.location}</p>
                         </div>
                     )}
                 </div>
-                {settings.whatsappNumber && <WhatsAppButton phoneNumber={settings.whatsappNumber} />}
+                {settings.whatsappNumber && <div className="flex justify-center md:justify-start"><WhatsAppButton phoneNumber={settings.whatsappNumber} /></div>}
             </div>
           </div>
           
@@ -331,7 +331,7 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
                                               src={product.imageUrl}
                                               alt={`Photo de ${product.name}`}
                                               fill
-                                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                               className="rounded-t-lg object-cover"
                                             />
                                           </div>
@@ -361,7 +361,7 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
             ) : (
                 <Card>
                     <CardContent className="pt-6">
-                        <div className="flex flex-col items-center gap-2 text-center">
+                        <div className="flex flex-col items-center gap-2 text-center p-4">
                         <h3 className="text-xl font-bold tracking-tight">
                             Aucun produit disponible pour le moment
                         </h3>
@@ -382,3 +382,5 @@ export function MenuClientContent({ settings, initialCategories, establishmentId
     </div>
   )
 }
+
+    

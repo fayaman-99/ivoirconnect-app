@@ -134,9 +134,9 @@ export default function Dashboard() {
   return (
     <>
       <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-lg font-semibold md:text-2xl">Commandes</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
             <Button variant={filter === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('all')}>Toutes</Button>
             <Button variant={filter === 'pending' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('pending')}>En attente</Button>
             <Button variant={filter === 'completed' ? 'default' : 'outline'} size="sm" onClick={() => setFilter('completed')}>Terminées</Button>
@@ -157,7 +157,7 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border shadow-sm mt-4">
+        <div className="rounded-lg border shadow-sm mt-4 overflow-x-auto">
           <Table>
             <TableHeader>
                 <TableRow>
@@ -171,12 +171,12 @@ export default function Dashboard() {
             <TableBody>
                 {filteredOrders.map(order => (
                     <TableRow key={order.id}>
-                        <TableCell>
+                        <TableCell className="min-w-[200px]">
                             <div className="font-medium">{order.customerName || "N/A"}</div>
                             <div className="text-sm text-muted-foreground">{order.deliveryInfo}</div>
                             <div className="text-sm text-muted-foreground">{order.customerPhone || ""}</div>
                         </TableCell>
-                         <TableCell>
+                         <TableCell className="min-w-[200px]">
                             <ul className="space-y-1">
                                 {order.items.map(item => (
                                     <li key={item.productId} className="text-sm text-muted-foreground">
@@ -185,8 +185,8 @@ export default function Dashboard() {
                                 ))}
                             </ul>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{order.total} FCFA</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{formatTimestamp(order.createdAt)}</TableCell>
+                        <TableCell className="text-right font-medium min-w-[100px]">{order.total} FCFA</TableCell>
+                        <TableCell className="text-sm text-muted-foreground min-w-[150px]">{formatTimestamp(order.createdAt)}</TableCell>
                         <TableCell>
                            <Select value={order.status} onValueChange={(newStatus: OrderStatus) => handleStatusChange(order.id, newStatus)}>
                                 <SelectTrigger className="w-40">
@@ -215,3 +215,5 @@ export default function Dashboard() {
     </>
   )
 }
+
+    

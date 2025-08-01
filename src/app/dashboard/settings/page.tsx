@@ -40,7 +40,6 @@ export default function SettingsPage() {
   const [whatsappNumber, setWhatsappNumber] = useState("")
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
-  const [isLoadingSettings, setIsLoadingSettings] = useState(false)
   const [currentSlug, setCurrentSlug] = useState<string | undefined>("")
   
   // State for categories
@@ -272,7 +271,7 @@ export default function SettingsPage() {
           </CardContent>
           <CardFooter>
             <Button type="submit" disabled={isSaving}>
-              {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+              {isSaving ? 'Enregistrement...' : 'Enregistrer'}
             </Button>
           </CardFooter>
         </Card>
@@ -287,7 +286,7 @@ export default function SettingsPage() {
             <form onSubmit={handleCategorySubmit} className="flex items-center gap-2 mb-4">
                 <Input
                     type="text"
-                    placeholder="Nom de la nouvelle catégorie"
+                    placeholder="Nouvelle catégorie"
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
                     disabled={isLoadingCategories}

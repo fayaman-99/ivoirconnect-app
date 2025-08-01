@@ -14,10 +14,10 @@ import {
 } from "@/components/ui/card"
 import {
     getCategoriesAndProducts,
-    CategoryWithProducts,
     Category,
     Product
 } from "@/lib/client-database"
+import { CategoryWithProducts } from "@/lib/interfaces"
 import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
@@ -139,7 +139,7 @@ export default function ProductsPage() {
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
                 <Button onClick={() => handleOpenProductForm()} disabled={!hasCategories || !!editingProduct}>
                     <PlusCircle className="mr-2 h-4 w-4" /> 
-                    Ajouter un Produit
+                    Ajouter
                 </Button>
             </div>
              {!hasCategories && !editingProduct && (
@@ -188,7 +188,7 @@ export default function ProductsPage() {
                                 </CardHeader>
                                 <CardContent>
                                     {category.products.length > 0 ? (
-                                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                                             {category.products.map(product => (
                                                 <Card key={product.id} className={cn("flex flex-col", product.isOutOfStock && "opacity-50")}>
                                                     {product.imageUrl && (
@@ -258,3 +258,5 @@ export default function ProductsPage() {
         </>
     )
 }
+
+    

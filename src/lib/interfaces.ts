@@ -1,6 +1,5 @@
 
 // Ce fichier sert à définir les types de données partagés par toute l'application.
-import { z } from 'zod';
 
 export interface EstablishmentSettings {
   name: string;
@@ -64,3 +63,5 @@ export interface Order {
   status: 'pending' | 'completed' | 'cancelled';
   userId: string;
 }
+
+    

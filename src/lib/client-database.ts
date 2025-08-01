@@ -46,7 +46,7 @@ export const getEstablishmentSettings = async (userId: string): Promise<Establis
 
 export const getCategories = async (userId: string): Promise<Category[]> => {
     if (!userId) return [];
-    const categoriesCol = collection(db, "establishments", userId, "categories");
+    const categoriesCol = collection(db, `establishments/${userId}/categories`);
     const categoriesQuery = query(categoriesCol, orderBy("createdAt", "asc"));
     const categoriesSnapshot = await getDocs(categoriesQuery);
     return categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
@@ -57,13 +57,14 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     
     const categories = await getCategories(userId);
 
-    const productsCol = collection(db, "establishments", userId, "products");
+    const productsCol = collection(db, `establishments/${userId}/products`);
     const productsQuery = query(productsCol, orderBy("createdAt", "asc"));
     const productsSnapshot = await getDocs(productsQuery);
     const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
 
     const categoryMap = new Map<string, Product[]>();
     products.forEach(p => {
+        if (!p.categoryId) return;
         if (!categoryMap.has(p.categoryId)) {
             categoryMap.set(p.categoryId, []);
         }
@@ -78,3 +79,4 @@ export const getCategoriesAndProducts = async (userId: string): Promise<Category
     return result;
 };
 
+    

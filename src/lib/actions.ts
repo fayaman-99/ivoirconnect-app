@@ -3,10 +3,10 @@
 
 import { revalidatePath } from "next/cache";
 import { Order } from "./interfaces";
-import { db, storage } from './firebase-admin'; // Changé ici
-import { Category, CategoryWithProducts, EstablishmentSettings, Product, OrderItem } from './interfaces';
+import { db, storage } from './firebase-admin';
+import { Category, EstablishmentSettings, Product } from './interfaces';
 import { generateSlug } from './utils';
-
+import admin from 'firebase-admin';
 
 // --- Type Definitions ---
 export type CategoryFormData = { name: string };
@@ -265,9 +265,6 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
 
     const docId = categoryId || db.collection(`establishments/${userId}/categories`).doc().id;
     const docRef = db.doc(`establishments/${userId}/categories/${docId}`);
-    
-    // Ajout de "admin" pour utiliser FieldValue
-    const admin = (await import('firebase-admin')).default;
 
     try {
         const dataToSave: any = { name: categoryData.name };
@@ -334,9 +331,6 @@ export async function saveOrderAction(orderData: OrderFormData, userId: string) 
     if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
     if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
     
-    // Ajout de "admin" pour utiliser FieldValue
-    const admin = (await import('firebase-admin')).default;
-
     const total = orderData.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const docRef = db.collection(`establishments/${userId}/orders`).doc();
 
@@ -372,8 +366,6 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
 }
 
 export async function submitContactFormAction(data: ContactFormData): Promise<{ success: boolean; error?: string }> {
-    // Ajout de "admin" pour utiliser FieldValue
-    const admin = (await import('firebase-admin')).default;
     try {
         const contactRequestRef = db.collection('contactRequests').doc();
         await contactRequestRef.set({
@@ -429,13 +421,14 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
 
     const categoryMap = new Map<string, Product[]>();
     products.forEach(p => {
+        if (!p.categoryId) return;
         if (!categoryMap.has(p.categoryId)) {
             categoryMap.set(p.categoryId, []);
         }
         categoryMap.get(p.categoryId)!.push(p);
     });
 
-    const categoriesWithProducts: CategoryWithProducts[] = categories.map(cat => ({
+    const categoriesWithProducts = categories.map(cat => ({
         ...cat,
         products: categoryMap.get(cat.id) || []
     }));
@@ -461,3 +454,5 @@ export const getSerializableMenuDataBySlug = async (slug: string) => {
         userId: userId
     };
 };
+
+    
