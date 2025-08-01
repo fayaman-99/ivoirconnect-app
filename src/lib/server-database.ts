@@ -1,7 +1,6 @@
 
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { admin, db, storage, getMenuDataBySlug as getMenuDataBySlugFromAdmin } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./interfaces";
 
@@ -127,15 +126,6 @@ export async function saveProduct(formData: FormData, userId: string) {
         
         await docRef.set(dataToSave, { merge: true });
         
-        revalidatePath('/dashboard/products');
-        
-        // Revalidate menu path using slug
-        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
-        const slug = establishmentSnap.data()?.slug;
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
-
         return { success: true, id: docId };
 
     } catch (err: any) {
@@ -172,15 +162,7 @@ export async function deleteProduct(productId: string, userId: string) {
         }
         
         await productRef.delete();
-        
-        revalidatePath('/dashboard/products');
-        
-        // Revalidate menu path using slug
-        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
-        const slug = establishmentSnap.data()?.slug;
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
+
         return { success: true };
 
     } catch (err: any) {
@@ -276,15 +258,7 @@ export async function saveEstablishmentSettings(formData: FormData, userId: stri
 
         await docRef.set(dataToSave, { merge: true });
 
-        revalidatePath('/dashboard/settings');
-        if (currentData?.slug) {
-            revalidatePath(`/menu/${currentData.slug}`);
-        }
-        if(newSlug && newSlug !== currentData?.slug) {
-          revalidatePath(`/menu/${newSlug}`);
-        }
-
-        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug };
+        return { success: true, newLogoUrl: logoUrl, newSlug: newSlug, oldSlug: currentData?.slug };
 
     } catch (err: any) {
         console.error("Erreur dans saveEstablishmentSettingsAction :", err);
@@ -310,16 +284,6 @@ export async function saveCategory(categoryData: CategoryFormData, userId: strin
         } else {
             dataToSave.createdAt = admin.firestore.FieldValue.serverTimestamp();
             await docRef.set(dataToSave);
-        }
-
-        revalidatePath('/dashboard/settings');
-        revalidatePath('/dashboard/products');
-        
-        // Revalidate menu path using slug
-        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
-        const slug = establishmentSnap.data()?.slug;
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
         }
         
         return { success: true, id: docId };
@@ -369,15 +333,6 @@ export async function deleteCategory(categoryId: string, userId: string) {
         // 3. Exécuter le batch
         await batch.commit();
 
-        revalidatePath('/dashboard/settings');
-        revalidatePath('/dashboard/products');
-        
-        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
-        const slug = establishmentSnap.data()?.slug;
-        if (slug) {
-            revalidatePath(`/menu/${slug}`);
-        }
-
         return { success: true };
 
     } catch (err: any) {
@@ -406,7 +361,7 @@ export async function saveOrder(orderData: OrderFormData, userId: string) {
 
     try {
         await docRef.set(newOrder);
-        revalidatePath('/dashboard');
+        // La revalidation sera gérée côté client via l'action
         return { success: true, orderId: docRef.id };
     } catch (err: any) {
         console.error("Erreur dans saveOrderAction :", err);
@@ -423,7 +378,6 @@ export async function updateOrderStatus(orderId: string, newStatus: Order['statu
 
     try {
         await orderRef.update({ status: newStatus });
-        revalidatePath('/dashboard');
         return { success: true };
     } catch (err: any) {
         console.error(`Erreur dans updateOrderStatusAction pour la commande ${orderId}:`, err);
@@ -446,6 +400,7 @@ export async function getSerializableMenuDataBySlug(slug: string) {
         if (timestamp && typeof timestamp.toMillis === 'function') {
             return timestamp.toMillis();
         }
+        if(typeof timestamp === 'number') return timestamp; // Already serialized
         return null;
     };
 
@@ -467,6 +422,19 @@ export async function getSerializableMenuDataBySlug(slug: string) {
     };
 }
 
-    
 
-    
+/**
+ * Récupère le slug d'un établissement.
+ */
+export async function getEstablishmentSlug(userId: string): Promise<string | null> {
+    try {
+        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
+        if (establishmentSnap.exists) {
+            return establishmentSnap.data()?.slug || null;
+        }
+        return null;
+    } catch (error) {
+        console.error("Erreur pour récupérer le slug:", error);
+        return null;
+    }
+}
