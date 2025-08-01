@@ -51,6 +51,7 @@ const authAdmin = admin.auth();
 /**
  * Récupère les données d'un établissement (settings, categories, produits) par son slug.
  * CÔTÉ SERVEUR UNIQUEMENT
+ * Retourne des objets Firestore bruts (avec Timestamps).
  */
 export const getMenuDataBySlug = async (slug: string): Promise<{ settings: EstablishmentSettings | null, categories: CategoryWithProducts[], userId: string | null }> => {
     if (!slug) return { settings: null, categories: [], userId: null };
@@ -101,3 +102,5 @@ export {
   storage, 
   authAdmin 
 };
+
+    

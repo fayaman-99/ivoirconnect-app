@@ -1,6 +1,8 @@
 
+"use server";
+
 import { revalidatePath } from "next/cache";
-import { admin, db, storage } from "./firebase-admin";
+import { admin, db, storage, getMenuDataBySlug as getMenuDataBySlugFromAdmin } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./interfaces";
 
 type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId'> & { 
@@ -16,6 +18,21 @@ type OrderFormData = {
     paymentMethod: 'Espèce' | 'Mobile Money';
     items: OrderItem[];
 };
+
+
+// --- Helper pour la sérialisation ---
+const serializeFirestoreObject = (doc: any) => {
+    if (!doc) return doc;
+    const data = { id: doc.id, ...doc.data() };
+    for (const key in data) {
+        if (data[key] instanceof admin.firestore.Timestamp) {
+            // Convertit le timestamp en millisecondes
+            data[key] = data[key].toMillis();
+        }
+    }
+    return data;
+};
+
 
 // --- Helper ---
 const generateSlug = (name: string) => {
@@ -402,10 +419,10 @@ export async function updateOrderStatus(orderId: string, newStatus: Order['statu
         return { error: "Les informations sont incomplètes pour mettre à jour le statut." };
     }
 
+    const orderRef = db.doc(`establishments/${userId}/orders/${orderId}`);
+
     try {
-        const orderRef = db.doc(`establishments/${userId}/orders/${orderId}`);
         await orderRef.update({ status: newStatus });
-        
         revalidatePath('/dashboard');
         return { success: true };
     } catch (err: any) {
@@ -413,3 +430,33 @@ export async function updateOrderStatus(orderId: string, newStatus: Order['statu
         return { error: "Une erreur est survenue lors de la mise à jour du statut." };
     }
 }
+
+/**
+ * Récupère les données d'un établissement pour le menu public et s'assure qu'elles sont sérialisables.
+ */
+export async function getSerializableMenuDataBySlug(slug: string) {
+    const { settings, categories, userId } = await getMenuDataBySlugFromAdmin(slug);
+
+    if (!settings || !userId) {
+        return { settings: null, categories: [], userId: null };
+    }
+
+    const serializableSettings = { ...settings };
+    const serializableCategories = categories.map(category => ({
+        ...category,
+        createdAt: category.createdAt.toMillis(),
+        products: category.products.map(product => ({
+            ...product,
+            createdAt: product.createdAt.toMillis(),
+            updatedAt: product.updatedAt ? product.updatedAt.toMillis() : null
+        }))
+    }));
+    
+    return { 
+        settings: serializableSettings, 
+        categories: serializableCategories, 
+        userId 
+    };
+}
+
+    
