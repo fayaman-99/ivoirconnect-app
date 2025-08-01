@@ -8,20 +8,7 @@ import { z } from 'zod';
 import { GenerateDescriptionInputSchema, GenerateDescriptionInput } from '@/lib/interfaces';
 import { geminiPro } from '@genkit-ai/googleai';
 
-
-const descriptionGenerationPrompt = ai.definePrompt({
-    name: 'productDescriptionPrompt',
-    input: { schema: GenerateDescriptionInputSchema },
-    prompt: `Tu es un expert en marketing digital spécialisé dans l'agro-alimentaire en Côte d'Ivoire.
-    Génère une description de produit engageante, attrayante et marketing en 3 phrases maximum.
-    Utilise un ton qui donne envie au client d'acheter.
-
-    Nom du produit : {{{productName}}}
-    Catégorie : {{{categoryName}}}
-
-    Description générée :`,
-});
-
+// La définition du Flow est séparée de la fonction d'exportation pour une meilleure clarté.
 const generateDescriptionFlow = ai.defineFlow(
   {
     name: 'generateDescriptionFlow',
@@ -29,12 +16,22 @@ const generateDescriptionFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (input) => {
-    // Utilisation de ai.generate pour être explicite sur le modèle à utiliser
+    const { productName, categoryName } = input;
+
+    // Le prompt est maintenant construit et envoyé directement dans l'appel `generate`.
+    // C'est l'approche la plus directe et la plus fiable.
     const llmResponse = await ai.generate({
-        prompt: 'productDescriptionPrompt', // référence au nom du prompt défini ci-dessus
-        input,
-        model: geminiPro,
+      model: geminiPro,
+      prompt: `Tu es un expert en marketing digital spécialisé dans l'agro-alimentaire en Côte d'Ivoire.
+Génère une description de produit engageante, attrayante et marketing en 3 phrases maximum.
+Utilise un ton qui donne envie au client d'acheter.
+
+Nom du produit : ${productName}
+Catégorie : ${categoryName}
+
+Description générée :`,
     });
+
     return llmResponse.text;
   }
 );
