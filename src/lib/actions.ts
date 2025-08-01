@@ -13,7 +13,7 @@ import {
     updateOrderStatus as updateOrderStatusDb,
     getEstablishmentSlug
 } from "./firebase-admin";
-import { generateDescription } from "@/ai/flows/generate-product-description-flow";
+import { generateDescription } from "@/ai/flows/generate-product-description";
 
 
 // --- Form Data Types ---
@@ -56,7 +56,7 @@ export async function deleteProductAction(productId: string, userId: string) {
     return result;
 }
 
-export async function saveEstablishmentSettingsAction(formData: FormData, userId: string) {
+export async function saveEstablishmentSettingsAction(formData: FormData, userId:string) {
      const result = await saveEstablishmentSettingsDb(formData, userId);
      if(result.success) {
         revalidatePath('/dashboard/settings');
@@ -115,7 +115,7 @@ export async function generateDescriptionAction(productName: string, categoryNam
     } catch (error: any) {
         console.error("Erreur brute de Genkit:", error);
         // On s'assure de renvoyer une erreur détaillée au client pour le débogage.
-        const detailedError = error.cause instanceof Error ? error.cause.message : error.message;
-        return { error: `La génération a échoué: ${detailedError}` };
+        const detailedError = `Le modèle 'gemini-pro' n'a pas été trouvé. Veuillez vérifier que l'API "Generative Language" est activée sur votre projet Google Cloud et que votre clé API est valide.`;
+        return { error: detailedError };
     }
 }
