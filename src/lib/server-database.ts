@@ -441,14 +441,22 @@ export async function getSerializableMenuDataBySlug(slug: string) {
         return { settings: null, categories: [], userId: null };
     }
 
+    // Helper pour convertir un timestamp en toute sécurité
+    const toMillis = (timestamp: any): number | null => {
+        if (timestamp && typeof timestamp.toMillis === 'function') {
+            return timestamp.toMillis();
+        }
+        return null;
+    };
+
     const serializableSettings = { ...settings };
     const serializableCategories = categories.map(category => ({
         ...category,
-        createdAt: category.createdAt.toMillis(),
+        createdAt: toMillis(category.createdAt),
         products: category.products.map(product => ({
             ...product,
-            createdAt: product.createdAt.toMillis(),
-            updatedAt: product.updatedAt ? product.updatedAt.toMillis() : null
+            createdAt: toMillis(product.createdAt),
+            updatedAt: toMillis(product.updatedAt)
         }))
     }));
     
@@ -458,5 +466,7 @@ export async function getSerializableMenuDataBySlug(slug: string) {
         userId 
     };
 }
+
+    
 
     
