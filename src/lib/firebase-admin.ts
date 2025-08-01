@@ -1,4 +1,5 @@
 
+
 "use server";
 
 import admin from 'firebase-admin';
@@ -32,7 +33,7 @@ if (hasRequiredEnvVars && !getApps().length) {
     }
 } else if (!hasRequiredEnvVars) {
     console.error("--- VARIABLES D'ENVIRONNEMENT FIREBASE MANQUANTES ---");
-    console.error("Veuillez définir NEXT_PUBLIC_FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, et FIREBASE_PRIVATE_KEY dans votre fichier .env");
+    console.error("Veuillez définir NEXT_PUBLIC_FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, et FIREBASE_PRIVATE_KEY dans votre fichier .env.local");
     console.error("Les fonctionnalités back-end (actions) seront désactivées.");
 }
 

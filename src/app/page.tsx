@@ -1,5 +1,6 @@
+
 import { Button } from "@/components/ui/button";
-import { ArrowRight, ShoppingCart, BarChart, Settings } from 'lucide-react';
+import { ArrowRight, ShoppingCart, Settings } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -80,7 +81,7 @@ export default function Home() {
                 </p>
               </div>
                <div className="grid gap-1 text-center">
-                 <BarChart className="h-10 w-10 mx-auto text-primary"/>
+                 <Settings className="h-10 w-10 mx-auto text-primary"/>
                 <h3 className="text-xl font-bold">Suivi des Commandes</h3>
                 <p className="text-muted-foreground">
                   Un tableau de bord simple et intuitif pour visualiser et gérer toutes vos commandes.
