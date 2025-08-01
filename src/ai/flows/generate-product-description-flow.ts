@@ -5,7 +5,8 @@
  * Cette version utilise un appel direct et explicite à `ai.generate` pour une robustesse maximale,
  * en s'assurant que tous les arguments, y compris le modèle, sont correctement passés.
  */
-import { ai, geminiPro } from '@/ai/genkit';
+import { ai } from '@/ai/genkit';
+import { geminiPro } from '@genkit-ai/googleai'; // Importation directe depuis la source
 import { GenerateDescriptionInput } from '@/lib/interfaces';
 
 /**
