@@ -2,13 +2,11 @@
 'use server';
 /**
  * @fileOverview Flux Genkit pour la génération de descriptions de produits.
- * Cette version utilise un appel direct et explicite à `ai.generate` en passant
- * l'ID du modèle en tant que chaîne de caractères pour une fiabilité maximale.
+ * Cette version utilise un appel direct et explicite à `ai.generate` avec un identifiant de modèle
+ * en chaîne de caractères pour une robustesse maximale face aux problèmes de configuration.
  */
 import { ai } from '@/ai/genkit';
 import { GenerateDescriptionInput } from '@/lib/interfaces';
-import { geminiPro } from '@genkit-ai/googleai';
-
 
 /**
  * Génère une description de produit en utilisant un appel direct à l'API Genkit.
@@ -28,16 +26,26 @@ Catégorie : ${categoryName}
 
 Description générée :`;
 
-  // Appel direct et explicite à `ai.generate` avec l'ID du modèle correct.
-  // C'est la méthode la plus robuste pour éviter les erreurs de référence de modèle.
-  const llmResponse = await ai.generate({
-    model: 'gemini-pro',
-    prompt: prompt,
-    config: {
-        // Optionnel: vous pouvez ajouter une configuration de température ici si besoin
-        // temperature: 0.7
-    }
-  });
+  // Appel direct et explicite à `ai.generate` avec l'ID du modèle.
+  // Si cela échoue encore avec NOT_FOUND, le problème est lié à la configuration
+  // de la clé API ou du projet Google Cloud, pas au code.
+  try {
+    const llmResponse = await ai.generate({
+      model: 'gemini-pro',
+      prompt: prompt,
+      config: {
+        // La température peut être ajustée pour plus ou moins de créativité.
+        // temperature: 0.7 
+      }
+    });
 
-  return llmResponse.text;
+    return llmResponse.text;
+  } catch(error: any) {
+     console.error("Erreur brute de Genkit lors de la génération:", error);
+     // Renvoyer une erreur plus claire au client pour indiquer la cause probable
+     if (error.message.includes('NOT_FOUND') || error.message.includes('404')) {
+        throw new Error(`Le modèle 'gemini-pro' n'a pas été trouvé. Veuillez vérifier que l'API "Generative Language" est activée sur votre projet Google Cloud et que votre clé API est valide.`);
+     }
+     throw new Error(`La génération a échoué: ${error.message}`);
+  }
 }
