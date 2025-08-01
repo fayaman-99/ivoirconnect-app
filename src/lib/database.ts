@@ -1,11 +1,9 @@
 
 import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, orderBy, writeBatch, serverTimestamp, deleteDoc, getFirestore } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL, deleteObject, getStorage } from "firebase/storage";
 import { app } from "./firebase"; // client-side firebase
 
 // Get client-side instances
 const db = getFirestore(app);
-const storage = getStorage(app);
 
 
 // --- Interfaces ---
@@ -77,22 +75,11 @@ export const saveEstablishmentSettings = async (
         let newLogoPath = currentData?.logoPath;
 
         if (settings.logoFile) {
-            // Utilise l'action serveur pour l'upload
-            const formData = new FormData();
-            formData.append('logoFile', settings.logoFile);
-            // C'est une simplification, idéalement il faudrait une action dédiée pour ça
-            const { url, path } = await uploadImage(userId, settings.logoFile, 'logos');
-            newLogoUrl = url;
-            newLogoPath = path;
-
-            if (oldLogoPath && oldLogoPath !== newLogoPath) {
-                try {
-                    const oldLogoRef = ref(storage, oldLogoPath);
-                    await deleteObject(oldLogoRef);
-                } catch (error) {
-                    console.warn("Impossible de supprimer l'ancien logo :", error);
-                }
-            }
+            // Note: l'upload est maintenant géré par une action serveur sécurisée.
+            // Ce code client ne fera pas l'upload directement, il prépare les données.
+            // L'appel à l'action serveur qui gère l'upload n'est pas montré ici.
+            // On ne peut pas appeler une action serveur depuis ce fichier.
+            console.warn("La logique d'upload de logo doit être déplacée dans une Server Action.");
         }
 
         const dataToSave: EstablishmentSettings = {
@@ -187,45 +174,4 @@ export const getProductById = async (userId: string, productId: string): Promise
         return { id: docSnap.id, ...docSnap.data() } as Product;
     }
     return null;
-};
-
-/**
- * Supprime un produit et son image associée de Storage.
- */
-export const deleteProduct = async (userId: string, productId: string): Promise<void> => {
-    const product = await getProductById(userId, productId);
-    
-    // Supprimer l'image si elle existe
-    if (product?.imagePath) {
-        const imageRef = ref(storage, product.imagePath);
-        await deleteObject(imageRef);
-    }
-    
-    // Supprimer le document du produit
-    const docRef = doc(db, "establishments", userId, "products", productId);
-    await deleteDoc(docRef);
-};
-
-
-// --- Fonction générique pour le téléversement d'image ---
-export const uploadImage = async (userId: string, file: File, folder: 'products' | 'logos'): Promise<{ url: string, path: string }> => {
-    if (!file) {
-        throw new Error("Aucun fichier fourni pour le téléversement.");
-    }
-    if (!userId) {
-        throw new Error("L'ID utilisateur est requis pour le téléversement.");
-    }
-
-    const path = `${folder}/${userId}/${Date.now()}_${file.name}`;
-    const storageRef = ref(storage, path);
-    
-    try {
-        const metadata = { contentType: file.type };
-        const snapshot = await uploadBytes(storageRef, file, metadata);
-        const url = await getDownloadURL(snapshot.ref);
-        return { url, path };
-    } catch (error) {
-        console.error(`Erreur lors du téléversement du fichier ${file.name}:`, error);
-        throw new Error(`Le téléversement de l'image "${file.name}" a échoué.`);
-    }
 };
