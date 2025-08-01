@@ -4,7 +4,6 @@
 import { revalidatePath } from "next/cache";
 import { admin, db, storage } from "./firebase-admin";
 import { Product, EstablishmentSettings, Category, Order, OrderItem } from "./interfaces";
-import { updateOrderStatus as updateOrderStatusClient } from "./client-database";
 
 // --- Helper ---
 const generateSlug = (name: string) => {
@@ -409,9 +408,9 @@ export async function updateOrderStatusAction(orderId: string, newStatus: Order[
     }
 
     try {
-        // Cette fonction vient du client, mais nous l'appelons dans une action serveur.
-        // C'est ok car l'action elle-même est sur le serveur.
-        await db.doc(`establishments/${userId}/orders/${orderId}`).update({ status: newStatus });
+        const orderRef = db.doc(`establishments/${userId}/orders/${orderId}`);
+        await orderRef.update({ status: newStatus });
+        
         revalidatePath('/dashboard');
         return { success: true };
     } catch (err: any) {
