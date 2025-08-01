@@ -18,10 +18,21 @@ import {
     Category,
     Product
 } from "@/lib/client-database"
-import { PlusCircle, Edit } from "lucide-react"
+import { PlusCircle, Edit, Trash2 } from "lucide-react"
 import Image from "next/image"
 import { ProductForm } from "@/components/ProductForm"
 import { cn } from "@/lib/utils"
+import { deleteProductAction } from "@/lib/actions"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 // --- Type partiel pour la création/modification ---
 export type ProductFormData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
@@ -40,6 +51,9 @@ export default function ProductsPage() {
     
     // --- État pour le produit en cours d'édition/création ---
     const [editingProduct, setEditingProduct] = useState<Product | ProductFormData | null>(null)
+    const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+
 
     // --- Fonctions de données ---
     const fetchData = async () => {
@@ -95,6 +109,28 @@ export default function ProductsPage() {
         alert("Produit enregistré avec succès !");
     }
 
+    const handleDeleteProduct = async () => {
+        if (!user || !productToDelete) return;
+
+        setIsDeleting(true);
+        setError(null);
+        try {
+            const result = await deleteProductAction(productToDelete.id, user.uid);
+            if (result.error) throw new Error(result.error);
+            
+            setProductToDelete(null);
+            await fetchData();
+            alert(`Le produit "${productToDelete.name}" a été supprimé.`);
+        } catch (err: any) {
+            console.error("Erreur suppression produit:", err);
+            setError(err.message || "Une erreur est survenue lors de la suppression.");
+        } finally {
+            setIsDeleting(false);
+            setProductToDelete(null);
+        }
+    }
+
+
     const categories: Category[] = data.map(({ id, name, createdAt }) => ({ id, name, createdAt }))
     const hasCategories = categories.length > 0;
 
@@ -104,6 +140,7 @@ export default function ProductsPage() {
     }
 
     return (
+        <>
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-lg font-semibold md:text-2xl">Produits</h1>
@@ -183,9 +220,12 @@ export default function ProductsPage() {
                                                             <p className="text-sm font-bold text-destructive mt-2">EN RUPTURE</p>
                                                         )}
                                                     </CardContent>
-                                                    <CardFooter className="flex gap-2 bg-muted/50 p-2">
+                                                    <CardFooter className="flex justify-between bg-muted/50 p-2">
                                                         <Button variant="outline" size="sm" onClick={() => handleOpenProductForm(product)}>
                                                             <Edit className="mr-2 h-4 w-4" /> Modifier
+                                                        </Button>
+                                                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setProductToDelete(product)}>
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Supprimer
                                                         </Button>
                                                     </CardFooter>
                                                 </Card>
@@ -201,5 +241,27 @@ export default function ProductsPage() {
                 )
             )}
         </div>
+        <AlertDialog open={!!productToDelete} onOpenChange={(open) => !open && setProductToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Êtes-vous sûr ?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Cette action est irréversible et supprimera définitivement le produit 
+                        <span className="font-bold"> "{productToDelete?.name}"</span>.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setProductToDelete(null)}>Annuler</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleDeleteProduct}
+                        className="bg-destructive hover:bg-destructive/90"
+                        disabled={isDeleting}
+                    >
+                         {isDeleting ? "Suppression..." : "Oui, supprimer"}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </>
     )
 }

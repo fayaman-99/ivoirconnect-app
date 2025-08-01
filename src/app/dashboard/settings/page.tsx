@@ -16,8 +16,18 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getEstablishmentSettings, getCategories } from "@/lib/client-database"
-import { saveEstablishmentSettingsAction, saveCategoryAction } from "@/lib/actions"
-import { Copy, ExternalLink, PlusCircle } from "lucide-react"
+import { saveEstablishmentSettingsAction, saveCategoryAction, deleteCategoryAction } from "@/lib/actions"
+import { Copy, ExternalLink, PlusCircle, Trash2 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -36,6 +46,7 @@ export default function SettingsPage() {
   const [categories, setCategories] = useState<{id: string, name: string}[]>([])
   const [newCategoryName, setNewCategoryName] = useState("")
   const [isLoadingCategories, setIsLoadingCategories] = useState(false)
+  const [categoryToDelete, setCategoryToDelete] = useState<{id: string, name: string} | null>(null)
 
 
   // General state
@@ -150,6 +161,26 @@ export default function SettingsPage() {
     }
   }
 
+   const handleDeleteCategory = async () => {
+    if (!user || !categoryToDelete) return;
+    setIsLoadingCategories(true);
+    setError(null);
+    try {
+      const result = await deleteCategoryAction(categoryToDelete.id, user.uid);
+      if (result.error) throw new Error(result.error);
+      
+      setCategoryToDelete(null);
+      await fetchPageData();
+      alert(`La catégorie "${categoryToDelete.name}" et ses produits ont été supprimés.`);
+    } catch (err: any) {
+      console.error("Erreur suppression catégorie:", err);
+      setError("Catégories: " + err.message);
+    } finally {
+      setIsLoadingCategories(false);
+      setCategoryToDelete(null);
+    }
+  }
+
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -169,6 +200,7 @@ export default function SettingsPage() {
   }
 
   return (
+    <>
     <div className="grid gap-6">
        {error && (
         <Card className="bg-destructive/10 border-destructive">
@@ -257,6 +289,15 @@ export default function SettingsPage() {
                     categories.map(cat => (
                         <div key={cat.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
                             <span>{cat.name}</span>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setCategoryToDelete(cat)}
+                                disabled={isLoadingCategories}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
                         </div>
                     ))
                 ) : (
@@ -272,5 +313,28 @@ export default function SettingsPage() {
         </Button>
       </div>
     </div>
+    <AlertDialog open={!!categoryToDelete} onOpenChange={(open) => !open && setCategoryToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Êtes-vous absolument sûr ?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Cette action est irréversible. La suppression de la catégorie 
+                    <span className="font-bold"> "{categoryToDelete?.name}" </span>
+                    entraînera la suppression définitive de tous les produits qu'elle contient.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setCategoryToDelete(null)}>Annuler</AlertDialogCancel>
+                <AlertDialogAction
+                    onClick={handleDeleteCategory}
+                    className="bg-destructive hover:bg-destructive/90"
+                    disabled={isLoadingCategories}
+                >
+                    {isLoadingCategories ? "Suppression..." : "Oui, supprimer"}
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   )
 }
