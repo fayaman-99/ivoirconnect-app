@@ -29,7 +29,7 @@ export default function Home() {
               <div className="flex flex-col justify-center space-y-4 text-center items-center">
                 <div className="space-y-4">
                   <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none">
-                    La solution digitale pour votre commerce en Côte d'Ivoire
+                    La solution digitale pour votre commerce
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl mx-auto">
                     La plateforme tout-en-un pour les commerces, restaurants et boutiques de Côte d'Ivoire. Créez votre page, gérez vos produits et recevez des commandes en quelques clics. Simple, Rapide et Efficace
