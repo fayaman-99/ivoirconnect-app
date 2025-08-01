@@ -1,11 +1,11 @@
 
-'use server';
-import { genkit } from 'genkit';
+import { genkit, configureGenkit } from 'genkit';
 import { googleAI } from '@genkit-ai/googleai';
+import { defineFlow, definePrompt } from 'genkit/ai';
 
-// This is a server-only file.
-// With the `use server` directive, this file can be imported by client components.
-export const ai = genkit({
+// Ce fichier est uniquement pour la configuration côté serveur.
+// Il ne doit PAS contenir la directive 'use server'.
+export const ai = configureGenkit({
   plugins: [googleAI({ apiKey: process.env.GEMINI_API_KEY })],
   logLevel: 'debug',
   enableTracingAndMetrics: true,
