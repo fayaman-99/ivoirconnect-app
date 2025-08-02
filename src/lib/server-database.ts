@@ -1,6 +1,6 @@
 
 import { db, storage } from './firebase-admin';
-import { Product, ProductData, EstablishmentSettings, Category, CategoryWithProducts } from './interfaces';
+import { Product, EstablishmentSettings, Category, CategoryWithProducts, ProductData } from './interfaces';
 import { generateSlug } from './utils';
 import { revalidatePath } from 'next/cache';
 
@@ -271,37 +271,41 @@ export async function deleteCategoryAndProducts(categoryId: string, userId: stri
     if (!categoryId || !userId) {
         throw new Error("Les informations sont incomplètes pour supprimer la catégorie.");
     }
-    
-    // 1. Récupérer tous les produits de la catégorie
-    const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
+
+    const productsRef = db.collection(`establishments/${userId}/products`);
+    const productsQuery = productsRef.where('categoryId', '==', categoryId);
     const productsSnapshot = await productsQuery.get();
 
-    // 2. Supprimer les images et les documents des produits, un par un
-    if (!productsSnapshot.empty) {
-        for (const doc of productsSnapshot.docs) {
-            const product = doc.data() as Product;
-            
-            // Supprimer l'image du storage si elle existe
-            if (product.imagePath) {
-                try {
-                    await storage.bucket().file(product.imagePath).delete();
-                } catch (err: any) {
-                    // Ne pas bloquer si l'image n'existe pas
-                    if (err.code !== 404) {
-                        console.error(`Erreur suppression image ${product.imagePath}:`, err);
-                    }
+    // Supprimer les images du Storage (hors transaction)
+    for (const doc of productsSnapshot.docs) {
+        const product = doc.data() as Product;
+        if (product.imagePath) {
+            try {
+                await storage.bucket().file(product.imagePath).delete();
+            } catch (err: any) {
+                if (err.code !== 404) {
+                    console.error(`Erreur suppression image ${product.imagePath}:`, err);
                 }
             }
-            // Supprimer le document produit
-            await doc.ref.delete();
         }
     }
+    
+    // Utiliser un batch pour supprimer tous les documents de manière atomique
+    const batch = db.batch();
 
-    // 3. Supprimer le document de la catégorie
+    // Ajouter les produits au batch
+    productsSnapshot.docs.forEach(doc => {
+        batch.delete(doc.ref);
+    });
+
+    // Ajouter la catégorie au batch
     const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-    await categoryRef.delete();
+    batch.delete(categoryRef);
 
-    // 4. Revalider les chemins
+    // Exécuter le batch
+    await batch.commit();
+
+    // Revalider les chemins après la suppression réussie
     revalidatePath('/dashboard/settings');
     revalidatePath('/dashboard/products');
     await revalidatePublicMenu(userId);
