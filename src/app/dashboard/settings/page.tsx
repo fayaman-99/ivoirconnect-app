@@ -119,7 +119,7 @@ export default function SettingsPage() {
     }
 
     try {
-      const result = await saveEstablishmentSettingsAction(formData, user.uid);
+      const result = await saveEstablishmentSettingsAction(formData);
       if (result.error) throw new Error(result.error);
       
       if(result.newLogoUrl) {
@@ -148,7 +148,7 @@ export default function SettingsPage() {
     setIsLoadingCategories(true);
     setError(null);
     try {
-        const result = await saveCategoryAction({ name: newCategoryName }, user.uid);
+        const result = await saveCategoryAction({ name: newCategoryName });
         if (result.error) throw new Error(result.error);
         
         setNewCategoryName('');
@@ -164,11 +164,11 @@ export default function SettingsPage() {
   }
 
    const handleDeleteCategory = async () => {
-    if (!user || !categoryToDelete) return;
+    if (!categoryToDelete) return;
     setIsLoadingCategories(true);
     setError(null);
     try {
-      const result = await deleteCategoryAction(categoryToDelete.id, user.uid);
+      const result = await deleteCategoryAction(categoryToDelete.id);
       if (result.error) throw new Error(result.error);
       
       setCategoryToDelete(null);
@@ -345,3 +345,5 @@ export default function SettingsPage() {
     </>
   )
 }
+
+    
