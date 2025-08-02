@@ -4,70 +4,11 @@
 import { revalidatePath } from "next/cache";
 import { Order } from "./interfaces";
 import { db, storage } from './firebase-admin';
-import { Category, EstablishmentSettings, Product } from './interfaces';
-import { generateSlug } from './utils';
+import { EstablishmentSettings, ProductFormData, CategoryFormData, ContactFormData } from './interfaces';
+import { generateSlug, isSlugUnique } from './server-database'; // Import helpers from server-database
+import { deleteCategoryAndProducts } from "./server-database";
 import admin from 'firebase-admin';
 
-// --- Type Definitions ---
-export type CategoryFormData = { name: string };
-export type OrderFormData = {
-    customerName?: string;
-    deliveryInfo: string;
-    customerPhone?: string;
-    paymentMethod: 'Espèce' | 'Mobile Money';
-    items: {
-        productId: string;
-        name: string;
-        quantity: number;
-        price: number;
-    }[];
-};
-export interface ContactFormData {
-  name: string;
-  email: string;
-  phone: string;
-  commerceName: string;
-  commerceType: string;
-  message?: string;
-}
-
-type ProductData = Omit<Product, 'createdAt' | 'updatedAt' | 'userId' | 'id'> & { 
-    id?: string, 
-    imageUrl?: string, 
-    imagePath?: string 
-};
-type CategoryData = Omit<Category, 'id' | 'createdAt'>;
-
-
-// --- Helper Functions ---
-const isSlugUnique = async (slug: string, currentUserId: string): Promise<boolean> => {
-    const query = db.collection('establishments').where('slug', '==', slug);
-    const snapshot = await query.get();
-    if (snapshot.empty) {
-        return true;
-    }
-    return snapshot.docs.every(doc => doc.id === currentUserId);
-}
-
-const getEstablishmentSlug = async (userId: string): Promise<string | null> => {
-    try {
-        const establishmentSnap = await db.doc(`establishments/${userId}`).get();
-        if (establishmentSnap.exists) {
-            return establishmentSnap.data()?.slug || null;
-        }
-        return null;
-    } catch (error) {
-        console.error("Erreur pour récupérer le slug:", error);
-        return null;
-    }
-}
-
-async function revalidatePublicMenu(userId: string) {
-    const slug = await getEstablishmentSlug(userId);
-    if (slug) {
-        revalidatePath(`/menu/${slug}`);
-    }
-}
 
 export async function saveProductAction(formData: FormData, userId: string) {
     const imageFile = formData.get('imageFile') as File | null;
@@ -76,7 +17,7 @@ export async function saveProductAction(formData: FormData, userId: string) {
     if (!productDataJSON) return { error: "Les données du produit sont manquantes." };
     if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
     
-    let productData: ProductData;
+    let productData: ProductFormData;
     try {
         productData = JSON.parse(productDataJSON);
     } catch(e) {
@@ -132,7 +73,6 @@ export async function saveProductAction(formData: FormData, userId: string) {
         await docRef.set(dataToSave, { merge: true });
 
         revalidatePath('/dashboard/products');
-        await revalidatePublicMenu(userId);
         
         return { success: true, id: docId };
 
@@ -154,11 +94,10 @@ export async function deleteProductAction(productId: string, userId: string) {
         if (!productSnap.exists) {
             console.warn(`Tentative de suppression d'un produit non trouvé: ${productId}`);
             revalidatePath('/dashboard/products');
-            await revalidatePublicMenu(userId);
             return { success: true };
         }
         
-        const product = productSnap.data() as Product;
+        const product = productSnap.data() as ProductFormData;
 
         if (product.imagePath) {
             try {
@@ -173,7 +112,6 @@ export async function deleteProductAction(productId: string, userId: string) {
         await productRef.delete();
 
         revalidatePath('/dashboard/products');
-        await revalidatePublicMenu(userId);
         
         return { success: true };
 
@@ -207,7 +145,8 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
         let logoPath = currentData?.logoPath || "";
         let newSlug = currentData?.slug || "";
 
-        if (settingsData.name && (!currentData || currentData.name !== settingsData.name)) {
+        // Si le nom a changé, ou s'il n'y a pas encore de slug, on en génère un nouveau
+        if (settingsData.name && (!currentData || currentData.name !== settingsData.name || !currentData.slug)) {
             let baseSlug = generateSlug(settingsData.name);
             let potentialSlug = baseSlug;
             let counter = 1;
@@ -216,8 +155,6 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
                 counter++;
             }
             newSlug = potentialSlug;
-        } else if (!currentData?.slug && settingsData.name) {
-            newSlug = generateSlug(settingsData.name) + '-' + userId.substring(0,5);
         }
 
         if (logoFile && logoFile instanceof File) {
@@ -267,7 +204,7 @@ export async function saveEstablishmentSettingsAction(formData: FormData, userId
     }
 }
 
-export async function saveCategoryAction(categoryData: CategoryData, userId: string, categoryId?: string) {
+export async function saveCategoryAction(categoryData: CategoryFormData, userId: string, categoryId?: string) {
     if (!userId) return { error: "L'ID de l'utilisateur est manquant." };
     if (!categoryData.name?.trim()) return { error: "Le nom de la catégorie ne peut pas être vide." };
 
@@ -286,7 +223,6 @@ export async function saveCategoryAction(categoryData: CategoryData, userId: str
 
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        await revalidatePublicMenu(userId);
         
         return { success: true, id: docId };
 
@@ -300,46 +236,20 @@ export async function deleteCategoryAction(categoryId: string, userId: string) {
     if (!categoryId || !userId) {
         return { error: "Les informations sont incomplètes pour supprimer la catégorie." };
     }
-
     try {
-        const productsQuery = db.collection(`establishments/${userId}/products`).where('categoryId', '==', categoryId);
-        const productsSnapshot = await productsQuery.get();
-
-        if (!productsSnapshot.empty) {
-            for (const doc of productsSnapshot.docs) {
-                const product = doc.data() as Product;
-                const productRef = doc.ref;
-
-                if (product.imagePath) {
-                    try {
-                        await storage.bucket().file(product.imagePath).delete();
-                    } catch (error: any) {
-                        if (error.code !== 404) {
-                            console.error(`Impossible de supprimer l'image ${product.imagePath} pour le produit ${doc.id}. Erreur:`, error);
-                        }
-                    }
-                }
-                await productRef.delete();
-            }
-        }
+        await deleteCategoryAndProducts(categoryId, userId);
         
-        const categoryRef = db.doc(`establishments/${userId}/categories/${categoryId}`);
-        await categoryRef.delete();
-
         revalidatePath('/dashboard/settings');
         revalidatePath('/dashboard/products');
-        await revalidatePublicMenu(userId);
 
         return { success: true };
-
     } catch (err: any) {
-        console.error(`Erreur serveur deleteCategoryAction (catId: ${categoryId}):`, err);
+        console.error(`Erreur interne du serveur lors de la suppression de la catégorie:`, err);
         return { error: "Une erreur est survenue lors de la suppression de la catégorie et de ses produits." };
     }
 }
 
-
-export async function saveOrderAction(orderData: OrderFormData, userId: string) {
+export async function saveOrderAction(orderData: Omit<Order, 'id' | 'createdAt' | 'status' | 'total'>, userId: string) {
     if (!userId) return { error: "ID de l'établissement manquant." };
     if (!orderData.deliveryInfo) return { error: "L'adresse de livraison ou le numéro de table est obligatoire." };
     if (!orderData.items || orderData.items.length === 0) return { error: "La commande est vide." };
@@ -349,7 +259,6 @@ export async function saveOrderAction(orderData: OrderFormData, userId: string) 
 
     const newOrder: Omit<Order, 'id'> = {
         ...orderData,
-        userId,
         total,
         status: 'pending',
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -398,104 +307,3 @@ export async function submitContactFormAction(data: ContactFormData): Promise<{ 
         return { success: false, error: "Impossible d'enregistrer la demande de contact pour le moment." };
     }
 }
-
-// --- Menu Public Data Fetching ---
-const toMillis = (timestamp: any): number | null => {
-    if (!timestamp) return null;
-    if (timestamp && typeof timestamp.toMillis === 'function') {
-        return timestamp.toMillis();
-    }
-    if(typeof timestamp === 'number') return timestamp; // Already serialized
-    return null;
-};
-
-// Utilisé par la page serveur
-export const getSerializableMenuDataBySlug = async (slug: string) => {
-    const establishmentsRef = db.collection('establishments');
-    const q = establishmentsRef.where('slug', '==', slug).limit(1);
-    
-    let snapshot;
-    try {
-        snapshot = await q.get();
-    } catch (error) {
-        console.error("ERREUR FIRESTORE - getSerializableMenuDataBySlug (establishments):", error);
-        // Retourner une valeur qui mènera à une page 404.
-        return { settings: null, initialCategories: [], userId: null };
-    }
-
-
-    if (snapshot.empty) {
-        return { settings: null, initialCategories: [], userId: null };
-    }
-
-    const establishmentDoc = snapshot.docs[0];
-    const settings = establishmentDoc.data() as EstablishmentSettings;
-    const userId = establishmentDoc.id;
-
-    try {
-        const categoriesRef = db.collection(`establishments/${userId}/categories`);
-        const categoriesQuery = categoriesRef.orderBy("createdAt", "asc");
-        const categoriesSnapshot = await categoriesQuery.get();
-        const categories: Category[] = categoriesSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        } as Category));
-
-        const productsRef = db.collection(`establishments/${userId}/products`);
-        const productsQuery = productsRef.orderBy("createdAt", "asc");
-        const productsSnapshot = await productsQuery.get();
-        const products: Product[] = productsSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        } as Product));
-
-        const categoryMap = new Map<string, Product[]>();
-        products.forEach(p => {
-            if (!p.categoryId) return;
-            if (!categoryMap.has(p.categoryId)) {
-                categoryMap.set(p.categoryId, []);
-            }
-            categoryMap.get(p.categoryId)!.push(p);
-        });
-
-        const categoriesWithProducts = categories.map(cat => ({
-            ...cat,
-            products: categoryMap.get(cat.id) || []
-        }));
-
-        // Sérialisation des données pour le passage du serveur au client
-        const serializableSettings = {
-            ...settings,
-        };
-
-        const serializableCategories = categoriesWithProducts.map(category => ({
-            ...category,
-            createdAt: toMillis(category.createdAt),
-            products: category.products.map(product => ({
-                ...product,
-                createdAt: toMillis(product.createdAt),
-                updatedAt: toMillis(product.updatedAt),
-            }))
-        }));
-        
-        return {
-            settings: serializableSettings,
-            initialCategories: serializableCategories,
-            userId: userId
-        };
-
-    } catch (error) {
-        console.error(`ERREUR FIRESTORE - getSerializableMenuDataBySlug (user: ${userId}):`, error);
-        // Si les données du menu ne peuvent pas être chargées, on retourne au moins les paramètres
-        // pour que la page puisse s'afficher partiellement, ou on pourrait retourner null pour forcer un 404.
-        // Ici, on retourne les settings pour afficher l'en-tête, mais pas le menu.
-        return {
-            settings: { ...settings },
-            initialCategories: [],
-            userId: userId
-        };
-    }
-};
-
-    
-    

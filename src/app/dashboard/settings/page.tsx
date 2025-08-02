@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Category } from "@/lib/interfaces"
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -43,10 +44,10 @@ export default function SettingsPage() {
   const [currentSlug, setCurrentSlug] = useState<string | undefined>("")
   
   // State for categories
-  const [categories, setCategories] = useState<{id: string, name: string}[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [newCategoryName, setNewCategoryName] = useState("")
   const [isLoadingCategories, setIsLoadingCategories] = useState(false)
-  const [categoryToDelete, setCategoryToDelete] = useState<{id: string, name: string} | null>(null)
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null)
 
   // General state
   const [initialLoading, setInitialLoading] = useState(true)
@@ -151,7 +152,7 @@ export default function SettingsPage() {
         if (result.error) throw new Error(result.error);
         
         setNewCategoryName('');
-        await fetchPageData(); // Re-fetch all data to get the new category
+        await fetchPageData(); 
         alert("Catégorie ajoutée avec succès !");
 
     } catch(err: any) {
@@ -271,7 +272,7 @@ export default function SettingsPage() {
           </CardContent>
           <CardFooter>
             <Button type="submit" disabled={isSaving}>
-              {isSaving ? 'Enregistrement...' : 'Enregistrer'}
+              {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
             </Button>
           </CardFooter>
         </Card>
@@ -344,5 +345,3 @@ export default function SettingsPage() {
     </>
   )
 }
-
-    
